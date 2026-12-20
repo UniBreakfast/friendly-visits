@@ -1,0 +1,417 @@
+import React from 'react';
+import { Volume2, X } from 'lucide-react';
+import { UKRAINIAN_ALPHABET, getLetterVariant } from '../game/data';
+import {
+  createNumberIllustration,
+  getNextAlphabetVariantMap,
+  NumberIllustration,
+  shouldSpeakNumberSelection,
+  splitIntoBalancedRows,
+} from '../game/engine';
+import { soundEngine, spokenLetterLabel, spokenNumberLabel } from '../utils/sound';
+import { useMinWidth } from '../utils/useMinWidth';
+import { AlphabetIllustration, CountingObjectThumb } from './StoryIcons';
+
+interface AlphabetPlaygroundModalProps {
+  onClose: () => void;
+}
+
+const NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const NUMBER_WORDS: Record<number, string> = {
+  1: 'Один',
+  2: 'Два',
+  3: 'Три',
+  4: 'Чотири',
+  5: 'П’ять',
+  6: 'Шість',
+  7: 'Сім',
+  8: 'Вісім',
+  9: 'Дев’ять',
+  10: 'Десять',
+};
+
+export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProps) {
+  const [tab, setTab] = React.useState<'letters' | 'numbers'>('letters');
+  const [selectedLetter, setSelectedLetter] = React.useState(UKRAINIAN_ALPHABET[0]);
+  const [variantByLetter, setVariantByLetter] = React.useState<Record<string, number>>(() => ({
+    [UKRAINIAN_ALPHABET[0].letter]: 0,
+  }));
+  const [selectedNumber, setSelectedNumber] = React.useState<number>(3);
+  const [numberVisual, setNumberVisual] = React.useState<NumberIllustration>(() =>
+    createNumberIllustration(3)
+  );
+  const isWide = useMinWidth(640);
+  const singleGroupMaxPerRow = isWide ? 6 : 5;
+  const additionGroupMaxPerRow = isWide ? 5 : 4;
+
+  const activeVariantIndex = variantByLetter[selectedLetter.letter] ?? 0;
+  const activeVariant = getLetterVariant(selectedLetter, activeVariantIndex);
+
+  const speakLetterCard = (info: (typeof UKRAINIAN_ALPHABET)[number], word: string) => {
+    if (info.letter === 'Ь') {
+      soundEngine.speakUk(['М’який знак.', `У слові ${word}.`], 420);
+    } else if (info.letter === 'И') {
+      soundEngine.speakUk(['Літера И.', `У слові ${word}.`], 420);
+    } else {
+      soundEngine.speakUk([`Літера ${spokenLetterLabel(info.letter)}.`, word], 420);
+    }
+  };
+
+  const handleSelectLetter = (idx: number) => {
+    const info = UKRAINIAN_ALPHABET[idx];
+    const { nextMap, variantIndex } = getNextAlphabetVariantMap(variantByLetter, info.letter);
+    const chosenVariant = getLetterVariant(info, variantIndex);
+    setSelectedLetter(info);
+    setVariantByLetter(nextMap);
+    soundEngine.playCountNote((idx % 10) + 1);
+    speakLetterCard(info, chosenVariant.word);
+  };
+
+  const handleSelectNumber = (num: number) => {
+    const shouldSpeak = shouldSpeakNumberSelection(selectedNumber, num);
+    setSelectedNumber(num);
+    setNumberVisual(createNumberIllustration(num));
+    soundEngine.playCountNote(num);
+    if (shouldSpeak) {
+      soundEngine.speakUk([spokenNumberLabel(num)]);
+    }
+  };
+
+  const handleSwitchToNumbers = () => {
+    setTab('numbers');
+    setNumberVisual(createNumberIllustration(selectedNumber));
+  };
+
+  const visualDescription = numberVisual.expression
+    ? `Число ${selectedNumber}: ${numberVisual.expression}`
+    : `${selectedNumber} предметів`;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="alphabet-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#3B281E]/55 p-2.5 sm:p-4"
+    >
+      <div className="w-full max-w-4xl max-h-[94dvh] sm:max-h-[92dvh] rounded-3xl bg-[#FFF9EE] border-4 border-[#3B281E] shadow-xl flex flex-col overflow-hidden animate-pop-celebrate">
+        {/* Header */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 sm:gap-3 px-4 py-2.5 sm:px-6 sm:py-3.5 border-b-2 border-[#3B281E]/15 bg-[#F8EEDB]">
+          <h2 id="alphabet-title" className="font-display text-lg sm:text-2xl lg:text-3xl font-bold text-[#3B281E]">
+            Дзвінка Абетка та Цифри
+          </h2>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#EFE6D2]">
+              <button
+                type="button"
+                onClick={() => setTab('letters')}
+                className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-base font-extrabold cursor-pointer ${
+                  tab === 'letters' ? 'bg-[#2D6A4F] text-white shadow-sm' : 'text-[#3B281E]'
+                }`}
+              >
+                Літери (33)
+              </button>
+              <button
+                type="button"
+                onClick={handleSwitchToNumbers}
+                className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-base font-extrabold cursor-pointer ${
+                  tab === 'numbers' ? 'bg-[#2D6A4F] text-white shadow-sm' : 'text-[#3B281E]'
+                }`}
+              >
+                Цифри (1–10)
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Закрити абетку"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] hover:bg-[#FCEEE9] cursor-pointer"
+            >
+              <X className="w-5 h-5 sm:w-6 sm:h-6" />
+            </button>
+          </div>
+        </div>
+
+        {/* Body: pinned preview spotlight + independently scrollable grid */}
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          {tab === 'letters' ? (
+            <>
+              {/* Pinned Active Letter Spotlight */}
+              <div className="shrink-0 px-3.5 py-2.5 sm:px-6 sm:py-4 border-b border-[#3B281E]/12 bg-[#FFF9EE]">
+                <div
+                  data-testid="letter-spotlight"
+                  className="rounded-2xl bg-white border-2 border-[#3B281E]/15 p-3 sm:p-4 flex items-center justify-between gap-2.5 sm:gap-4"
+                >
+                  <div className="flex items-center gap-3 sm:gap-5 min-w-0 flex-1">
+                    <div className="w-14 h-14 sm:w-20 sm:h-20 shrink-0 rounded-2xl bg-[#FDF4E3] border-2 border-[#E9961A] flex items-center justify-center font-display text-3xl sm:text-5xl font-bold text-[#3B281E]">
+                      {selectedLetter.letter}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div
+                        data-testid="letter-active-word"
+                        className="font-display text-lg sm:text-2xl lg:text-3xl font-bold text-[#3B281E] truncate"
+                      >
+                        {activeVariant.word}
+                      </div>
+                      <p className="text-xs sm:text-base font-bold text-[#6E5849] mt-0.5 truncate">
+                        {activeVariant.spokenHint}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <AlphabetIllustration
+                      info={{
+                        ...selectedLetter,
+                        word: activeVariant.word,
+                        spokenHint: activeVariant.spokenHint,
+                        visual: activeVariant.visual,
+                        imageUrl: activeVariant.imageUrl,
+                      }}
+                      className="w-14 h-14 sm:w-20 sm:h-20"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => speakLetterCard(selectedLetter, activeVariant.word)}
+                      aria-label={`Послухати літеру ${selectedLetter.letter}`}
+                      className="flex items-center justify-center gap-2 w-11 h-11 sm:w-auto sm:h-auto sm:px-4 sm:py-3 rounded-xl bg-[#2D6A4F] text-white font-extrabold text-base hover:bg-[#23563F] cursor-pointer"
+                    >
+                      <Volume2 className="w-5 h-5" />
+                      <span className="hidden sm:inline">Послухати</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Scrollable 33-Letter Ukrainian Grid */}
+              <div
+                data-testid="alphabet-letters-scroll"
+                className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3.5 sm:px-6 sm:py-5"
+              >
+                <div className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-9 gap-2.5">
+                  {UKRAINIAN_ALPHABET.map((item, idx) => {
+                    const isActive = item.letter === selectedLetter.letter;
+                    return (
+                      <button
+                        key={item.letter}
+                        type="button"
+                        onClick={() => handleSelectLetter(idx)}
+                        aria-label={`Літера ${item.letter} — ${item.word}, ${item.secondWord.word}, ${item.thirdWord.word}`}
+                        className={`h-14 sm:h-16 rounded-2xl font-display text-2xl sm:text-3xl font-bold border-2 transition-transform active:scale-95 cursor-pointer ${
+                          isActive
+                            ? 'bg-[#2D6A4F] text-white border-[#1B4332] shadow-md scale-[1.03]'
+                            : 'bg-white text-[#3B281E] border-[#3B281E]/20 hover:bg-[#FDF4E3]'
+                        }`}
+                      >
+                        {item.letter}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Pinned Active Number Spotlight */}
+              <div className="shrink-0 max-h-[34dvh] overflow-y-auto px-3.5 py-2.5 sm:px-6 sm:py-4 border-b border-[#3B281E]/12 bg-[#FFF9EE]">
+                <div className="rounded-2xl bg-white border-2 border-[#3B281E]/15 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+                  <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 flex-1 min-w-[13.75rem]">
+                    <div className="w-14 h-14 sm:w-20 sm:h-20 shrink-0 rounded-2xl bg-[#EBF6FA] border-2 border-[#3A86A8] flex items-center justify-center font-display text-3xl sm:text-5xl font-bold text-[#3B281E] tabular-nums">
+                      {selectedNumber}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-2.5">
+                        <div className="font-display text-xl sm:text-3xl font-bold text-[#3B281E]">
+                          {NUMBER_WORDS[selectedNumber]}
+                        </div>
+                        {numberVisual.expression && (
+                          <span
+                            data-testid="number-expression"
+                            className="px-2.5 py-0.5 rounded-lg bg-[#FDF4E3] border border-[#E9961A]/50 font-display text-sm sm:text-base font-bold text-[#6E5849] tabular-nums"
+                          >
+                            {numberVisual.expression}
+                          </span>
+                        )}
+                      </div>
+
+                      <div
+                        data-testid="number-visual-items"
+                        data-variant={numberVisual.variant}
+                        className="flex flex-wrap items-center gap-2 mt-2"
+                        aria-label={visualDescription}
+                      >
+                        {numberVisual.variant === 'simple' && (
+                          <div className="flex flex-col items-center gap-2">
+                            {splitIntoBalancedRows(
+                              Array.from({ length: numberVisual.firstGroupCount }, (_, i) => i),
+                              singleGroupMaxPerRow
+                            ).map((row, rowIdx) => (
+                              <div key={`sr-${rowIdx}`} data-row-index={rowIdx} className="flex items-center justify-center gap-2">
+                                {row.map((i) => (
+                                  <CountingObjectThumb
+                                    key={`s-${i}`}
+                                    item={numberVisual.firstItem}
+                                    className="w-10 h-10 sm:w-12 sm:h-12 md:w-13 md:h-13"
+                                  />
+                                ))}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {numberVisual.variant === 'addition' && numberVisual.secondItem && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-col items-center gap-1.5">
+                              {splitIntoBalancedRows(
+                                Array.from({ length: numberVisual.firstGroupCount }, (_, i) => i),
+                                additionGroupMaxPerRow
+                              ).map((row, rowIdx) => (
+                                <div key={`a1r-${rowIdx}`} className="flex items-center justify-center gap-1.5">
+                                  {row.map((i) => (
+                                    <CountingObjectThumb
+                                      key={`a1-${i}`}
+                                      item={numberVisual.firstItem}
+                                      className="w-10 h-10 sm:w-12 sm:h-12 md:w-13 md:h-13"
+                                    />
+                                  ))}
+                                </div>
+                              ))}
+                            </div>
+                            <span className="font-display text-2xl font-bold text-[#2D6A4F] px-1 select-none">
+                              +
+                            </span>
+                            <div className="flex flex-col items-center gap-1.5">
+                              {splitIntoBalancedRows(
+                                Array.from({ length: numberVisual.secondGroupCount }, (_, i) => i),
+                                additionGroupMaxPerRow
+                              ).map((row, rowIdx) => (
+                                <div key={`a2r-${rowIdx}`} className="flex items-center justify-center gap-1.5">
+                                  {row.map((i) => (
+                                    <CountingObjectThumb
+                                      key={`a2-${i}`}
+                                      item={numberVisual.secondItem!}
+                                      className="w-10 h-10 sm:w-12 sm:h-12 md:w-13 md:h-13"
+                                    />
+                                  ))}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {numberVisual.variant === 'subtraction' && (
+                          <div className="flex flex-col items-center gap-2">
+                            {splitIntoBalancedRows(
+                              [
+                                ...Array.from({ length: numberVisual.firstGroupCount }, (_, i) => ({
+                                  kind: 'keep' as const,
+                                  i,
+                                })),
+                                ...Array.from({ length: numberVisual.secondGroupCount }, (_, i) => ({
+                                  kind: 'cross' as const,
+                                  i,
+                                })),
+                              ],
+                              singleGroupMaxPerRow
+                            ).map((row, rowIdx) => (
+                              <div key={`subr-${rowIdx}`} data-row-index={rowIdx} className="flex items-center justify-center gap-2">
+                                {row.map((entry) =>
+                                  entry.kind === 'keep' ? (
+                                    <CountingObjectThumb
+                                      key={`sub-keep-${entry.i}`}
+                                      item={numberVisual.firstItem}
+                                      className="w-10 h-10 sm:w-12 sm:h-12 md:w-13 md:h-13"
+                                    />
+                                  ) : (
+                                    <span
+                                      key={`sub-cross-${entry.i}`}
+                                      data-crossed="true"
+                                      className="relative inline-flex items-center justify-center"
+                                    >
+                                      <CountingObjectThumb
+                                        item={numberVisual.firstItem}
+                                        dimmed
+                                        className="w-10 h-10 sm:w-12 sm:h-12 md:w-13 md:h-13"
+                                      />
+                                      <svg
+                                        viewBox="0 0 40 40"
+                                        className="absolute inset-0 w-full h-full pointer-events-none"
+                                        aria-hidden="true"
+                                      >
+                                        <line
+                                          x1="6"
+                                          y1="6"
+                                          x2="34"
+                                          y2="34"
+                                          stroke="#D95D39"
+                                          strokeWidth="3.8"
+                                          strokeLinecap="round"
+                                        />
+                                        <line
+                                          x1="34"
+                                          y1="6"
+                                          x2="6"
+                                          y2="34"
+                                          stroke="#D95D39"
+                                          strokeWidth="3.8"
+                                          strokeLinecap="round"
+                                        />
+                                      </svg>
+                                    </span>
+                                  )
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playCountNote(selectedNumber);
+                      soundEngine.speakUk([spokenNumberLabel(selectedNumber)]);
+                    }}
+                    aria-label={`Послухати число ${selectedNumber}`}
+                    className="shrink-0 flex items-center gap-2 px-4 py-2.5 sm:px-5 sm:py-3.5 rounded-xl bg-[#2D6A4F] text-white font-extrabold text-sm sm:text-base hover:bg-[#23563F] cursor-pointer"
+                  >
+                    <Volume2 className="w-5 h-5" />
+                    <span>Послухати</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Scrollable Numbers 1–10 Grid */}
+              <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3.5 sm:px-6 sm:py-5">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  {NUMBERS.map((num) => {
+                    const isActive = num === selectedNumber;
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        onClick={() => handleSelectNumber(num)}
+                        aria-label={`Число ${num} — ${NUMBER_WORDS[num]}`}
+                        className={`py-4 px-3 rounded-2xl border-2 flex flex-col items-center gap-1 transition-transform active:scale-95 cursor-pointer ${
+                          isActive
+                            ? 'bg-[#2D6A4F] text-white border-[#1B4332] shadow-md'
+                            : 'bg-white text-[#3B281E] border-[#3B281E]/20 hover:bg-[#EBF6FA]'
+                        }`}
+                      >
+                        <span className="font-display text-4xl font-bold tabular-nums">{num}</span>
+                        <span className="text-sm font-extrabold">{NUMBER_WORDS[num]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

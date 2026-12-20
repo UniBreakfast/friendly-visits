@@ -1,0 +1,1834 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  AnimalId,
+  UKRAINIAN_ALPHABET,
+  ANIMALS,
+  COUNTING_OBJECTS,
+  RETURN_GIFT_NAMES,
+  TREATS,
+  VISIT_SCENE_IMAGES,
+  getAnimalById,
+  getLetterInfo,
+  getLetterVariant,
+  getLetterVariants,
+  getTreatById,
+  getTreatForAnimalVisit,
+  getVisitSceneImageUrl,
+  inflectByGender,
+} from './data';
+import { prepareSpeechText, spokenLetterLabel, spokenNumberLabel } from '../utils/sound';
+import {
+  PUZZLE_STAR_COST,
+  buildJigsawPiecePath,
+  centerPositionsInTable,
+  countUniqueGroups,
+  createInitialScatteredPositions,
+  generateJigsawEdges,
+  getAllMemoryItems,
+  getMemoryIdByImageUrl,
+  getMemoryItemById,
+  getPuzzleOptionsForMemory,
+  getStoryDisplayMemoryId,
+  incrementPuzzleCompleted,
+  makeCottageMemoryId,
+  makeOtherAlphabetMemoryId,
+  makeOtherAnimalMemoryId,
+  makeOtherItemMemoryId,
+  makeStoryMemoryId,
+  makeVisitMemoryId,
+  normalizeUnlockedMemoryIds,
+  shufflePuzzlePieces,
+  snapAndMergeGroup,
+  tryPurchasePuzzle,
+  unlockMemoryIds,
+} from './puzzles';
+import {
+  UI_SCALE_CHOICES,
+  aggregateGiftShelf,
+  applyVisitCompletion,
+  createInitialProgress,
+  createLetterPictureChallenge,
+  createNumberIllustration,
+  createPackingTrayState,
+  createVisitMission,
+  evaluateBasketCount,
+  evaluateDoorKnock,
+  evaluateHostPrepTap,
+  evaluateLetterChoice,
+  evaluateLetterPictureTap,
+  formatUkrainianPlural,
+  getAnimalTreatTurnCount,
+  getBasketTreatCount,
+  getCelebrateSpeechChunks,
+  getLetterMatchMode,
+  getNextAlphabetVariantMap,
+  getNextLockedAnimal,
+  moveTrayTreatToBasket,
+  SECRET_UNLOCK_SCALE_SEQUENCE,
+  normalizeUiScale,
+  pickRandomInitialVisitPair,
+  pickRandomNextHost,
+  pickReturnGiftVisual,
+  pickVisitSceneStyle,
+  recordSecretUnlockScaleTap,
+  returnBasketTreatToTray,
+  selectGuestShiftingPreviousToHost,
+  selectUkrainianPluralForm,
+  shouldSpeakNumberSelection,
+  splitIntoBalancedRows,
+  unlockAllAnimalsAndStories,
+  wordContainsLetter,
+} from './engine';
+import {
+  ANIMAL_STORIES,
+  AnimalStory,
+  canOpenStoryChooser,
+  getOrderedStoriesForVisitChooser,
+  getReadStoriesByAuthor,
+  getStoriesForVisitPair,
+  getStoryForVisit,
+  getStoryParagraphTurns,
+  hasStoriesForVisitPair,
+  isStoryRead,
+  shouldShowStoryButton,
+  updateReadStoryIds,
+} from './stories';
+import { STORY_ILLUSTRATIONS, getStoryIllustration } from './storyIllustrations';
+import {
+  ANIMAL_SYLLABLES,
+  HOUSE_SYLLABLES,
+  RETURN_GIFT_SYLLABLES,
+  SYLLABLE_TARGET_KINDS,
+  TREAT_SYLLABLES,
+  createSyllableChallenge,
+  evaluateSyllableTap,
+} from './syllables';
+import { detectSmartCropRect, scaleCropRect } from './smartCrop';
+import { isIOSUserAgent, isStandaloneDisplayMode } from '../utils/usePWAInstall';
+
+test('Ukrainian alphabet contains all 33 standard letters including Ґ, Є, І, Ї', () => {
+  assert.equal(UKRAINIAN_ALPHABET.length, 33);
+  const letters = UKRAINIAN_ALPHABET.map((entry) => entry.letter);
+  for (const required of ['А', 'Ґ', 'Є', 'І', 'Ї', 'Ь', 'Ю', 'Я']) {
+    assert.ok(letters.includes(required), `Missing Ukrainian letter: ${required}`);
+  }
+});
+
+test('Ukrainian plural formatting and grammatical gender inflections work for all animals', () => {
+  const forms: [string, string, string] = ['яблучко', 'яблучка', 'яблучок'];
+  assert.equal(formatUkrainianPlural(1, forms), '1 яблучко');
+  assert.equal(formatUkrainianPlural(2, forms), '2 яблучка');
+  assert.equal(formatUkrainianPlural(4, forms), '4 яблучка');
+  assert.equal(formatUkrainianPlural(5, forms), '5 яблучок');
+  assert.equal(formatUkrainianPlural(11, forms), '11 яблучок');
+
+  const knockForms: [string, string, string] = ['раз', 'рази', 'разів'];
+  assert.equal(`${spokenNumberLabel(1)} ${selectUkrainianPluralForm(1, knockForms)}`, 'Один раз');
+  assert.equal(`${spokenNumberLabel(2)} ${selectUkrainianPluralForm(2, knockForms)}`, 'Два рази');
+  assert.equal(`${spokenNumberLabel(3)} ${selectUkrainianPluralForm(3, knockForms)}`, 'Три рази');
+  assert.equal(`${spokenNumberLabel(4)} ${selectUkrainianPluralForm(4, knockForms)}`, 'Чотири рази');
+  assert.equal(`${spokenNumberLabel(5)} ${selectUkrainianPluralForm(5, knockForms)}`, 'П’ять разів');
+  assert.equal(`${spokenNumberLabel(10)} ${selectUkrainianPluralForm(10, knockForms)}`, 'Десять разів');
+  assert.equal(selectUkrainianPluralForm(11, knockForms), 'разів');
+  assert.equal(selectUkrainianPluralForm(12, knockForms), 'разів');
+  assert.equal(selectUkrainianPluralForm(21, knockForms), 'раз');
+  assert.equal(selectUkrainianPluralForm(22, knockForms), 'рази');
+
+  const fox = getAnimalById('fox');
+  const bunny = getAnimalById('bunny');
+  const owl = getAnimalById('owl');
+  assert.equal(inflectByGender(fox.gender, { m: 'радий', f: 'рада', n: 'раде' }), 'рада');
+  assert.equal(inflectByGender(bunny.gender, { m: 'радий', f: 'рада', n: 'раде' }), 'радий');
+  assert.equal(inflectByGender(owl.gender, { m: 'радий', f: 'рада', n: 'раде' }), 'раде');
+});
+
+test('Toddler mission stays within 1-5 range, has no hostPrep, and provides distinct choices', () => {
+  const mission = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.42);
+  assert.ok(mission.targetCount >= 1 && mission.targetCount <= 5);
+  assert.equal(mission.letterChoices.length, 3);
+  assert.ok(mission.letterChoices.includes(mission.targetLetter));
+  assert.equal(new Set(mission.letterChoices).size, 3);
+  assert.ok(mission.doorNumberChoices.includes(mission.targetCount));
+  assert.notEqual(mission.guestId, mission.hostId);
+  assert.equal(mission.hostPrep, null);
+});
+
+test('Explorer mission scales up to 10, prepares guest favorite treat with independent count, and alternates hostPrep modes', () => {
+  const m0 = createVisitMission('hedgehog', 'fox', 'explorer', 0, () => 0.4);
+  const m1 = createVisitMission('fox', 'bear', 'explorer', 1, () => 0.4);
+  const m2 = createVisitMission('squirrel', 'bunny', 'explorer', 2, () => 0.4);
+  const m3 = createVisitMission('owl', 'hedgehog', 'explorer', 3, () => 0.4);
+
+  assert.ok(m0.hostPrep && m0.hostPrep.mode === 'clear_extras' && m0.hostPrep.topic === 'letter');
+  assert.equal(m0.hostPrep.guestTreatId, getAnimalById('hedgehog').favoriteTreatId);
+  assert.equal(m0.hostPrep.targetLabel, getTreatById(getAnimalById('hedgehog').favoriteTreatId).letter);
+
+  assert.ok(m1.hostPrep && m1.hostPrep.mode === 'set_table' && m1.hostPrep.topic === 'number');
+  assert.equal(m1.hostPrep.guestTreatId, getAnimalById('fox').favoriteTreatId);
+  assert.notEqual(m1.hostPrep.preparedCount, m1.targetCount);
+  assert.equal(m1.hostPrep.targetLabel, String(m1.hostPrep.preparedCount));
+
+  assert.ok(m2.hostPrep && m2.hostPrep.mode === 'clear_extras' && m2.hostPrep.topic === 'number');
+  assert.notEqual(m2.hostPrep.preparedCount, m2.targetCount);
+
+  assert.ok(m3.hostPrep && m3.hostPrep.mode === 'set_table' && m3.hostPrep.topic === 'letter');
+  assert.equal(m3.hostPrep.guestTreatId, getAnimalById('owl').favoriteTreatId);
+
+  const mission = createVisitMission('bear', 'fox', 'explorer', 10, () => 0.99);
+  assert.ok(mission.targetCount >= 2 && mission.targetCount <= 10);
+  assert.equal(mission.letterChoices.length, 4);
+  assert.ok(mission.letterChoices.includes(mission.targetLetter));
+  assert.equal(new Set(mission.letterChoices).size, 4);
+});
+
+test('Host preparation evaluation handles clear_extras and set_table accurately', () => {
+  const clearMission = createVisitMission('bunny', 'bear', 'explorer', 0, () => 0.25);
+  const clearChallenge = clearMission.hostPrep!;
+  const neededItem = clearChallenge.items.find((i) => i.isNeeded)!;
+  const extraItems = clearChallenge.items.filter((i) => !i.isNeeded);
+
+  const badClear = evaluateHostPrepTap(clearChallenge, neededItem.id, []);
+  assert.equal(badClear.accepted, false);
+  assert.equal(badClear.completed, false);
+
+  let clearedIds: string[] = [];
+  for (let i = 0; i < extraItems.length; i++) {
+    const res = evaluateHostPrepTap(clearChallenge, extraItems[i].id, clearedIds);
+    assert.equal(res.accepted, true);
+    clearedIds = res.nextIds;
+    assert.equal(res.completed, i === extraItems.length - 1);
+  }
+
+  const setMission = createVisitMission('bunny', 'bear', 'explorer', 1, () => 0.35);
+  const setChallenge = setMission.hostPrep!;
+  const neededItems = setChallenge.items.filter((i) => i.isNeeded);
+  const wrongItem = setChallenge.items.find((i) => !i.isNeeded)!;
+
+  const badPick = evaluateHostPrepTap(setChallenge, wrongItem.id, []);
+  assert.equal(badPick.accepted, false);
+  assert.equal(badPick.completed, false);
+
+  let placedIds: string[] = [];
+  for (let i = 0; i < neededItems.length; i++) {
+    const res = evaluateHostPrepTap(setChallenge, neededItems[i].id, placedIds);
+    assert.equal(res.accepted, true);
+    placedIds = res.nextIds;
+    assert.equal(res.completed, i === neededItems.length - 1);
+  }
+});
+
+test('Evaluation helpers validate letters, basket count, and door knocks accurately', () => {
+  const mission = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.2);
+  const wrongLetter = mission.letterChoices.find((l) => l !== mission.targetLetter)!;
+
+  assert.equal(evaluateLetterChoice(mission, mission.targetLetter).correct, true);
+  assert.equal(evaluateLetterChoice(mission, wrongLetter).correct, false);
+
+  assert.equal(evaluateBasketCount(mission, mission.targetCount).status, 'exact');
+  assert.equal(evaluateBasketCount(mission, mission.targetCount - 1).status, 'too_few');
+  assert.equal(evaluateBasketCount(mission, mission.targetCount + 1).status, 'too_many');
+
+  assert.equal(evaluateDoorKnock(mission, 0).status, 'waiting');
+  assert.equal(evaluateDoorKnock(mission, mission.targetCount).status, 'opened');
+  assert.equal(evaluateDoorKnock(mission, mission.targetCount + 1).status, 'overshot');
+});
+
+test('Completing visits grants stars, two-way gifts, and unlocks new animal friends in randomized animalOrder', () => {
+  let progress = createInitialProgress('toddler', () => 0.42);
+  assert.equal(progress.animalOrder.length, ANIMALS.length);
+  assert.equal(ANIMALS.length, 9);
+  assert.equal(progress.unlockedAnimals.length, 2);
+  assert.deepEqual(progress.unlockedAnimals, progress.animalOrder.slice(0, 2));
+  assert.equal(getNextLockedAnimal(0, progress.animalOrder)?.animalId, progress.animalOrder[2]);
+
+  // Verify two different RNG seeds can produce different animal sequences
+  const orderA = createInitialProgress('toddler', () => 0.1).animalOrder;
+  const orderB = createInitialProgress('toddler', () => 0.9).animalOrder;
+  assert.notDeepEqual(orderA, orderB);
+
+  const mission1 = createVisitMission(
+    progress.unlockedAnimals[0],
+    progress.unlockedAnimals[1],
+    'toddler',
+    0,
+    () => 0.3
+  );
+  const res1 = applyVisitCompletion(progress, mission1, 1000);
+  progress = res1.nextProgress;
+  assert.equal(res1.newlyUnlockedAnimalId, null);
+  assert.equal(progress.visitsCompleted, 1);
+  assert.equal(progress.stars, 1);
+  assert.equal(progress.giftShelf.length, 2); // 1 given + 1 received
+
+  const mission2 = createVisitMission(
+    progress.unlockedAnimals[1],
+    progress.unlockedAnimals[0],
+    'toddler',
+    1,
+    () => 0.5
+  );
+  const res2 = applyVisitCompletion(progress, mission2, 2000);
+  progress = res2.nextProgress;
+  assert.equal(res2.newlyUnlockedAnimalId, progress.animalOrder[2]);
+  assert.ok(progress.unlockedAnimals.includes(progress.animalOrder[2]));
+
+  // Complete up to 14 visits to unlock all 9 animals
+  for (let i = 2; i < 14; i++) {
+    const m = createVisitMission(
+      progress.unlockedAnimals[0],
+      progress.unlockedAnimals[1],
+      'toddler',
+      i,
+      () => 0.4
+    );
+    progress = applyVisitCompletion(progress, m, 3000 + i * 100).nextProgress;
+  }
+  assert.equal(progress.unlockedAnimals.length, ANIMALS.length);
+  assert.equal(getNextLockedAnimal(progress.visitsCompleted, progress.animalOrder), null);
+});
+
+test('All 33 Ukrainian letters and numbers 1-10 have explicit spoken labels without TTS abbreviation traps', () => {
+  for (const entry of UKRAINIAN_ALPHABET) {
+    assert.ok(spokenLetterLabel(entry.letter).length > 0);
+  }
+  assert.equal(spokenLetterLabel('М'), 'Ем');
+  assert.equal(spokenLetterLabel('Ґ'), 'Ґе');
+  assert.equal(spokenLetterLabel('Ь'), 'М’який знак');
+  assert.equal(spokenNumberLabel(3), 'Три');
+  assert.equal(spokenNumberLabel(10), 'Десять');
+
+  assert.equal(prepareSpeechText('Літера О.'), 'Літера о!');
+  assert.equal(prepareSpeechText('Літера, О.'), 'Літера, о!');
+  assert.equal(prepareSpeechText('Літера І.'), 'Літера і!');
+  assert.equal(
+    prepareSpeechText('Яку літеру ми запам’ятали на листівочці?'),
+    'Яку літеру ми запам’ятали на листі\u0301вочці?'
+  );
+  assert.equal(prepareSpeechText('Обери число з листівочки'), 'Обери число з листі\u0301вочки');
+  assert.equal(prepareSpeechText('Солодка малинка'), 'Солодка мали\u0301нка');
+  assert.equal(prepareSpeechText('Запам’ятай запрошення!'), 'Запам’ята\u0301й запрошення!');
+  assert.equal(prepareSpeechText("запам'ятай"), "запам'ята\u0301й");
+  assert.equal(prepareSpeechText('Медова цукерка'), 'Медова цуке\u0301рка');
+  assert.equal(prepareSpeechText('Оленятко дуже раде'), 'Оленя\u0301тко дуже раде');
+  assert.equal(prepareSpeechText('Грибочок'), 'Грибо\u0301чок');
+  assert.equal(prepareSpeechText('Совеня дуже раде подарунку!'), 'Совеня\u0301 дуже раде подарунку!');
+  assert.equal(prepareSpeechText('Ми біля хатинки Совеняти!'), 'Ми біля хатинки Совеня\u0301ти!');
+  assert.equal(prepareSpeechText('Ескімо'), 'Ескімо\u0301');
+  assert.equal(prepareSpeechText('Індик'), 'Інди\u0301к');
+  assert.equal(prepareSpeechText('Свіжа капустка'), 'Свіжа капу\u0301стка');
+  assert.equal(prepareSpeechText('Рум’яний пиріжок'), 'Рум’яний пиріжо\u0301к');
+  assert.equal(prepareSpeechText('Яблучний пеньок'), 'Яблучний пеньо\u0301к');
+  assert.equal(prepareSpeechText('на пеньок'), 'на пеньо\u0301к');
+  assert.equal(prepareSpeechText('Узвар'), 'Узва\u0301р');
+  assert.equal(prepareSpeechText('Автобус'), 'Авто\u0301бус');
+  assert.equal(prepareSpeechText('Горішок'), 'Горі\u0301шок');
+  assert.equal(prepareSpeechText('Лимон'), 'Лимо\u0301н');
+  assert.equal(prepareSpeechText('Чобіток'), 'Чобіто\u0301к');
+  assert.equal(prepareSpeechText('Ця літера потрібна для гостя! Залиш на столі!'), 'Ця літера потрібна для гостя! Зали\u0301ш на столі!');
+  assert.equal(prepareSpeechText('залиш першу'), 'зали\u0301ш першу');
+  assert.equal(prepareSpeechText('Залишилося прибрати 2'), 'Залишилося прибрати 2');
+  assert.equal(prepareSpeechText('Ведмедик любить малинку'), 'Ведмедик любить мали\u0301нку');
+  assert.equal(prepareSpeechText('Оленятко любить цукерку'), 'Оленя\u0301тко любить цуке\u0301рку');
+  assert.equal(prepareSpeechText('Зайчик любить капустку'), 'Зайчик любить капу\u0301стку');
+  assert.equal(prepareSpeechText('Це Диня — на літеру Д.'), 'Це Диня — на літеру Де');
+  assert.equal(prepareSpeechText('Шукаємо'), 'Шука\u0301ємо');
+  assert.equal(prepareSpeechText('Шукаймо слова на літеру М!'), 'Шука\u0301ймо слова на літеру Ем!');
+  assert.equal(prepareSpeechText('Шукаймо слова на літеру А!'), 'Шука\u0301ймо слова на літеру а!');
+  assert.equal(prepareSpeechText('на літеру О.'), 'на літеру о!');
+  assert.equal(prepareSpeechText('Борсучок'), 'Борсучо\u0301к');
+  assert.equal(prepareSpeechText('Ми біля хатинки Борсучка!'), 'Ми біля хатинки Борсучка\u0301!');
+  assert.equal(prepareSpeechText('для Борсучку'), 'для Борсучку\u0301');
+  assert.equal(prepareSpeechText('Прибери зайві літери!'), 'Прибери\u0301 зайві літери!');
+  assert.equal(
+    prepareSpeechText('Порахуй частування і прибери зайві числа!'),
+    'Порахуй частування і прибери\u0301 зайві числа!'
+  );
+  assert.equal(getTreatById('honey').treatWord, 'Медок');
+  assert.equal(getTreatById('pear').accusativeTreatWord, 'грушку');
+  assert.equal(getTreatById('pear').accusativeGiftTitle, 'соковиту грушку');
+  assert.equal(getTreatById('carrot').accusativeTreatWord, 'моркву');
+  for (const treat of TREATS) {
+    assert.ok(treat.accusativeTreatWord.length > 0, `Missing accusativeTreatWord for ${treat.id}`);
+    assert.ok(treat.accusativeGiftTitle.length > 0, `Missing accusativeGiftTitle for ${treat.id}`);
+  }
+  const honeyMission = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.4);
+  assert.equal(honeyMission.targetLetterWord, 'Медок');
+});
+
+test('COUNTING_OBJECTS excludes all animals and cottages and has 37 unique items', () => {
+  assert.equal(COUNTING_OBJECTS.length, 37);
+  const ids = new Set(COUNTING_OBJECTS.map((o) => o.id));
+  assert.equal(ids.size, 37);
+  for (const obj of COUNTING_OBJECTS) {
+    assert.ok(!obj.imageUrl.includes('animal_'), `Unexpected animal image: ${obj.imageUrl}`);
+    assert.ok(!obj.imageUrl.includes('cottage_'), `Unexpected cottage image: ${obj.imageUrl}`);
+    for (const excluded of ['alpha_ye', 'alpha_u', 'alpha_soft', 'alpha_i']) {
+      assert.ok(!obj.imageUrl.includes(excluded), `Excluded animal alphabet image: ${obj.imageUrl}`);
+    }
+  }
+});
+
+test('createNumberIllustration produces equal-probability simple, addition, and subtraction variants', () => {
+  const fixedRng = (first: number, rest = 0.25) => {
+    let called = false;
+    return () => {
+      if (!called) {
+        called = true;
+        return first;
+      }
+      return rest;
+    };
+  };
+
+  // For target >= 2, [0, 1/3) -> simple, [1/3, 2/3) -> addition, [2/3, 1) -> subtraction
+  const simple = createNumberIllustration(7, fixedRng(0.1));
+  assert.equal(simple.variant, 'simple');
+  assert.equal(simple.expression, null);
+  assert.equal(simple.firstGroupCount, 7);
+  assert.equal(simple.secondGroupCount, 0);
+  assert.equal(simple.secondItem, null);
+
+  const addition = createNumberIllustration(7, fixedRng(0.45));
+  assert.equal(addition.variant, 'addition');
+  assert.ok(addition.firstGroupCount >= 1 && addition.secondGroupCount >= 1);
+  assert.equal(addition.firstGroupCount + addition.secondGroupCount, 7);
+  assert.ok(addition.secondItem && addition.secondItem.id !== addition.firstItem.id);
+  assert.equal(addition.expression, `${addition.firstGroupCount} + ${addition.secondGroupCount}`);
+
+  const subtraction = createNumberIllustration(7, fixedRng(0.8));
+  assert.equal(subtraction.variant, 'subtraction');
+  assert.equal(subtraction.firstGroupCount, 7);
+  assert.ok(subtraction.secondGroupCount >= 1);
+  assert.equal(subtraction.secondItem, null);
+  assert.equal(
+    subtraction.expression,
+    `${7 + subtraction.secondGroupCount} - ${subtraction.secondGroupCount}`
+  );
+
+  // Target 1 splits evenly between simple and subtraction
+  const oneSimple = createNumberIllustration(1, fixedRng(0.2));
+  assert.equal(oneSimple.variant, 'simple');
+  assert.equal(oneSimple.expression, null);
+  assert.equal(oneSimple.firstGroupCount, 1);
+
+  const oneSub = createNumberIllustration(1, fixedRng(0.75));
+  assert.equal(oneSub.variant, 'subtraction');
+  assert.equal(oneSub.firstGroupCount, 1);
+  assert.ok(oneSub.secondGroupCount >= 1);
+  assert.equal(oneSub.expression, `${1 + oneSub.secondGroupCount} - ${oneSub.secondGroupCount}`);
+});
+
+test('Every animal has two distinct favorite treats that alternate across visits', () => {
+  for (const animal of ANIMALS) {
+    assert.equal(animal.favoriteTreatIds.length, 2, `${animal.id} should have 2 treats`);
+    assert.notEqual(
+      animal.favoriteTreatIds[0],
+      animal.favoriteTreatIds[1],
+      `${animal.id} treats should be distinct`
+    );
+    assert.equal(getTreatForAnimalVisit(animal, 0).id, animal.favoriteTreatIds[0]);
+    assert.equal(getTreatForAnimalVisit(animal, 1).id, animal.favoriteTreatIds[1]);
+    assert.equal(getTreatForAnimalVisit(animal, 2).id, animal.favoriteTreatIds[0]);
+  }
+
+  const bear = getAnimalById('bear');
+  const bunny = getAnimalById('bunny');
+  const m0 = createVisitMission('bunny', 'bear', 'explorer', 0, () => 0.4, 0, 0);
+  const m1 = createVisitMission('bunny', 'bear', 'explorer', 1, () => 0.4, 1, 1);
+  const m2 = createVisitMission('bunny', 'bear', 'explorer', 2, () => 0.4, 2, 2);
+
+  assert.equal(m0.treatId, bear.favoriteTreatIds[0]);
+  assert.equal(m1.treatId, bear.favoriteTreatIds[1]);
+  assert.equal(m2.treatId, bear.favoriteTreatIds[0]);
+  assert.equal(m0.hostPrep?.guestTreatId, bunny.favoriteTreatIds[0]);
+  assert.equal(m1.hostPrep?.guestTreatId, bunny.favoriteTreatIds[1]);
+  assert.equal(m2.hostPrep?.guestTreatId, bunny.favoriteTreatIds[0]);
+
+  let progress = createInitialProgress('toddler', () => 0.2);
+  assert.equal(getAnimalTreatTurnCount(progress.giftShelf, 'bear'), 0);
+  progress = applyVisitCompletion(progress, m0, 1000).nextProgress;
+  assert.equal(getAnimalTreatTurnCount(progress.giftShelf, 'bear'), 1);
+  progress = applyVisitCompletion(progress, m1, 2000).nextProgress;
+  assert.equal(getAnimalTreatTurnCount(progress.giftShelf, 'bear'), 2);
+});
+
+test('pickRandomNextHost excludes nextGuestId and picks randomly across unlocked animals', () => {
+  const unlocked = ['bunny', 'bear', 'fox', 'owl'] as const;
+  const candidates = ['bunny', 'bear', 'owl'];
+
+  const pickedFirst = pickRandomNextHost([...unlocked], 'fox', () => 0.0);
+  const pickedMid = pickRandomNextHost([...unlocked], 'fox', () => 0.5);
+  const pickedLast = pickRandomNextHost([...unlocked], 'fox', () => 0.99);
+
+  assert.equal(pickedFirst, candidates[0]);
+  assert.equal(pickedMid, candidates[1]);
+  assert.equal(pickedLast, candidates[2]);
+  assert.notEqual(pickedFirst, 'fox');
+  assert.notEqual(pickedMid, 'fox');
+  assert.notEqual(pickedLast, 'fox');
+});
+
+test('All 33 Ukrainian letters have three distinct words and existing illustrations', () => {
+  for (const entry of UKRAINIAN_ALPHABET) {
+    const variants = getLetterVariants(entry);
+    assert.equal(variants.length, 3);
+    assert.ok(entry.word.length > 0);
+    assert.ok(entry.secondWord.word.length > 0);
+    assert.ok(entry.thirdWord.word.length > 0);
+
+    const uniqueWords = new Set(variants.map((v) => v.word));
+    const uniqueImages = new Set(variants.map((v) => v.imageUrl));
+    assert.equal(uniqueWords.size, 3, `${entry.letter} must have 3 distinct words`);
+    assert.equal(uniqueImages.size, 3, `${entry.letter} must have 3 distinct illustrations`);
+
+    if (entry.letter !== 'И' && entry.letter !== 'Ь') {
+      for (const v of variants) {
+        assert.equal(
+          v.word.charAt(0).toUpperCase(),
+          entry.letter,
+          `Word "${v.word}" must start with "${entry.letter}"`
+        );
+      }
+    }
+
+    for (const v of variants) {
+      const diskPath = path.join(process.cwd(), v.imageUrl.replace(/^\//, ''));
+      assert.ok(fs.existsSync(diskPath), `Missing image file on disk for ${entry.letter}: ${diskPath}`);
+    }
+
+    assert.equal(getLetterVariant(entry, 0).word, entry.word);
+    assert.equal(getLetterVariant(entry, 1).word, entry.secondWord.word);
+    assert.equal(getLetterVariant(entry, 2).word, entry.thirdWord.word);
+  }
+});
+
+test('createVisitMission can select all three alphabet words', () => {
+  const lowRngMission = createVisitMission('bunny', 'bear', 'toddler', 1, () => 0.05);
+  const midRngMission = createVisitMission('bunny', 'bear', 'toddler', 1, () => 0.45);
+  const highRngMission = createVisitMission('bunny', 'bear', 'toddler', 1, () => 0.85);
+
+  const lowInfo = getLetterInfo(lowRngMission.targetLetter);
+  const midInfo = getLetterInfo(midRngMission.targetLetter);
+  const highInfo = getLetterInfo(highRngMission.targetLetter);
+
+  assert.equal(lowRngMission.targetLetterWord, lowInfo.word);
+  assert.equal(lowRngMission.targetLetterImageUrl, lowInfo.imageUrl);
+  assert.equal(midRngMission.targetLetterWord, midInfo.secondWord.word);
+  assert.equal(midRngMission.targetLetterImageUrl, midInfo.secondWord.imageUrl);
+  assert.equal(highRngMission.targetLetterWord, highInfo.thirdWord.word);
+  assert.equal(highRngMission.targetLetterImageUrl, highInfo.thirdWord.imageUrl);
+});
+
+test('getNextAlphabetVariantMap cycles through 0, 1, 2 per letter', () => {
+  let map: Record<string, number> = { А: 0 };
+
+  const b1 = getNextAlphabetVariantMap(map, 'Б');
+  assert.equal(b1.variantIndex, 0);
+  map = b1.nextMap;
+
+  const a2 = getNextAlphabetVariantMap(map, 'А');
+  assert.equal(a2.variantIndex, 1);
+  map = a2.nextMap;
+
+  const a3 = getNextAlphabetVariantMap(map, 'А');
+  assert.equal(a3.variantIndex, 2);
+  map = a3.nextMap;
+
+  const a4 = getNextAlphabetVariantMap(map, 'А');
+  assert.equal(a4.variantIndex, 0);
+  map = a4.nextMap;
+
+  const b2 = getNextAlphabetVariantMap(map, 'Б');
+  assert.equal(b2.variantIndex, 1);
+});
+
+test('createVisitMission alternates choose_letter and pick_pictures with 6 valid options', () => {
+  const m0 = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.2);
+  const m1 = createVisitMission('bunny', 'bear', 'toddler', 1, () => 0.2);
+  const m3 = createVisitMission('bunny', 'bear', 'explorer', 3, () => 0.8);
+
+  assert.equal(m0.letterChallengeType, 'choose_letter');
+  assert.equal(m1.letterChallengeType, 'pick_pictures');
+  assert.equal(m3.letterChallengeType, 'pick_pictures');
+
+  assert.equal(m1.letterPictureTargetCount, 2);
+  assert.equal(m3.letterPictureTargetCount, 3);
+
+  for (const mission of [m1, m3]) {
+    assert.equal(mission.letterPictureOptions.length, 6);
+    const targets = mission.letterPictureOptions.filter((o) => o.isTarget);
+    const distractors = mission.letterPictureOptions.filter((o) => !o.isTarget);
+    assert.equal(targets.length, mission.letterPictureTargetCount);
+    assert.equal(distractors.length, 6 - mission.letterPictureTargetCount);
+    assert.equal(new Set(mission.letterPictureOptions.map((o) => o.word)).size, 6);
+
+    for (const t of targets) {
+      assert.equal(t.letter, mission.targetLetter);
+      assert.equal(t.word.charAt(0).toUpperCase(), mission.targetLetter);
+    }
+    for (const d of distractors) {
+      assert.notEqual(d.letter, mission.targetLetter);
+      assert.notEqual(d.word.charAt(0).toUpperCase(), mission.targetLetter);
+    }
+  }
+
+  const picOptions = createLetterPictureChallenge('К', 3, () => 0.4);
+  const targetPics = picOptions.filter((o) => o.isTarget);
+  const distractorPic = picOptions.find((o) => !o.isTarget)!;
+
+  const badTap = evaluateLetterPictureTap(picOptions, 3, [], distractorPic.id);
+  assert.equal(badTap.accepted, false);
+  assert.equal(badTap.completed, false);
+  assert.deepEqual(badTap.nextIds, []);
+  assert.deepEqual(badTap.spokenChunks, [
+    `Це ${distractorPic.word}, на літеру ${spokenLetterLabel(distractorPic.letter)}.`,
+    'Шукаймо слова на літеру Ка!',
+  ]);
+
+  let selected: string[] = [];
+  for (let i = 0; i < targetPics.length; i++) {
+    const res = evaluateLetterPictureTap(picOptions, 3, selected, targetPics[i].id);
+    assert.equal(res.accepted, true);
+    selected = res.nextIds;
+    assert.equal(res.completed, i === targetPics.length - 1);
+  }
+});
+
+test('shouldSpeakNumberSelection speaks only when switching to a different number', () => {
+  assert.equal(shouldSpeakNumberSelection(3, 5), true);
+  assert.equal(shouldSpeakNumberSelection(5, 5), false);
+  assert.equal(shouldSpeakNumberSelection(5, 2), true);
+  assert.equal(shouldSpeakNumberSelection(3, 3), false);
+});
+
+test('All 9 animals have existing storybook watercolor portraits, cottage, and door images on disk', () => {
+  for (const animal of ANIMALS) {
+    assert.ok(animal.imageUrl, `${animal.id} must have an imageUrl`);
+    const portraitPath = path.join(process.cwd(), animal.imageUrl.replace(/^\//, ''));
+    const cottagePath = path.join(process.cwd(), animal.cottageImageUrl.replace(/^\//, ''));
+    const doorPath = path.join(process.cwd(), animal.doorImageUrl.replace(/^\//, ''));
+    assert.ok(fs.existsSync(portraitPath), `Missing portrait for ${animal.id}: ${portraitPath}`);
+    assert.ok(fs.existsSync(cottagePath), `Missing cottage for ${animal.id}: ${cottagePath}`);
+    assert.ok(fs.existsSync(doorPath), `Missing door for ${animal.id}: ${doorPath}`);
+  }
+});
+
+test('Bespoke dual-character visit scenes exist on disk for all 72 distinct (guest, host) pairs and return null for self-visits', () => {
+  let pairCount = 0;
+  for (const guest of ANIMALS) {
+    for (const host of ANIMALS) {
+      if (guest.id === host.id) {
+        assert.equal(getVisitSceneImageUrl(guest.id, host.id), null);
+        continue;
+      }
+      pairCount += 1;
+      const url = getVisitSceneImageUrl(guest.id, host.id);
+      assert.ok(url, `Expected bespoke visit scene for ${guest.id} -> ${host.id}`);
+      const diskPath = path.join(process.cwd(), url.replace(/^\//, ''));
+      assert.ok(fs.existsSync(diskPath), `Missing bespoke visit scene file: ${diskPath}`);
+    }
+  }
+
+  assert.equal(pairCount, 72);
+  assert.equal(Object.keys(VISIT_SCENE_IMAGES).length, 72);
+});
+
+test('pickVisitSceneStyle randomly chooses between custom_interior and cottage_overlay when interior exists', () => {
+  assert.equal(pickVisitSceneStyle(false, () => 0.1), 'cottage_overlay');
+  assert.equal(pickVisitSceneStyle(true, () => 0.1), 'custom_interior');
+  assert.equal(pickVisitSceneStyle(true, () => 0.8), 'cottage_overlay');
+
+  const interiorMission = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.2);
+  const exteriorMission = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.9);
+  assert.equal(interiorMission.sceneStyle, 'custom_interior');
+  assert.equal(exteriorMission.sceneStyle, 'cottage_overlay');
+});
+
+test('aggregateGiftShelf collapses duplicate gifts and totals counts per gift across filters', () => {
+  const entries = [
+    {
+      id: '1',
+      direction: 'given' as const,
+      giftVisual: 'apple' as const,
+      title: '2 яблучка',
+      count: 2,
+      letter: 'Я',
+      partnerAnimalId: 'hedgehog' as const,
+      timestamp: 100,
+    },
+    {
+      id: '2',
+      direction: 'given' as const,
+      giftVisual: 'apple' as const,
+      title: '3 яблучка',
+      count: 3,
+      letter: 'Я',
+      partnerAnimalId: 'hedgehog' as const,
+      timestamp: 200,
+    },
+    {
+      id: '3',
+      direction: 'received' as const,
+      giftVisual: 'apple' as const,
+      title: 'Медове яблучко',
+      count: 1,
+      letter: 'Я',
+      partnerAnimalId: 'hedgehog' as const,
+      timestamp: 201,
+    },
+    {
+      id: '4',
+      direction: 'received' as const,
+      giftVisual: 'star' as const,
+      title: 'Чарівна зірочка',
+      count: 1,
+      letter: 'Я',
+      partnerAnimalId: 'bunny' as const,
+      timestamp: 150,
+    },
+    {
+      id: '5',
+      direction: 'received' as const,
+      giftVisual: 'star' as const,
+      title: 'Чарівна зірочка',
+      count: 1,
+      letter: 'Я',
+      partnerAnimalId: 'fox' as const,
+      timestamp: 300,
+    },
+  ];
+
+  const all = aggregateGiftShelf(entries, 'all');
+  assert.equal(all.length, 2);
+  assert.equal(all[0].giftVisual, 'star');
+  assert.equal(all[0].totalCount, 2);
+  assert.equal(all[0].title, '2 зірочки');
+  assert.deepEqual(all[0].receivedPartnerIds, ['bunny', 'fox']);
+
+  assert.equal(all[1].giftVisual, 'apple');
+  assert.equal(all[1].totalCount, 6);
+  assert.equal(all[1].givenCount, 5);
+  assert.equal(all[1].receivedCount, 1);
+  assert.equal(all[1].title, '6 яблучок');
+
+  const receivedOnly = aggregateGiftShelf(entries, 'received');
+  assert.equal(receivedOnly.length, 2);
+  assert.equal(receivedOnly[1].totalCount, 1);
+  assert.equal(receivedOnly[1].title, '1 яблучко');
+
+  const givenOnly = aggregateGiftShelf(entries, 'given');
+  assert.equal(givenOnly.length, 1);
+  assert.equal(givenOnly[0].totalCount, 5);
+  assert.equal(givenOnly[0].title, '5 яблучок');
+});
+
+test('Packing tray and basket preserve exact slot positions without shifting remaining treats', () => {
+  let state = createPackingTrayState(6);
+  assert.deepEqual(state.traySlots, [true, true, true, true, true, true]);
+  assert.deepEqual(state.basketSlots, [null, null, null, null, null, null]);
+  assert.equal(getBasketTreatCount(state), 0);
+
+  // Clicking slot 2 removes ONLY slot 2 from the tray, leaving slot 2 empty and 0,1,3,4,5 intact
+  let step = moveTrayTreatToBasket(state, 2);
+  assert.equal(step.moved, true);
+  assert.equal(step.basketCount, 1);
+  state = step.nextState;
+  assert.deepEqual(state.traySlots, [true, true, false, true, true, true]);
+  assert.deepEqual(state.basketSlots, [2, null, null, null, null, null]);
+
+  // Clicking slot 0 removes ONLY slot 0 from the tray
+  step = moveTrayTreatToBasket(state, 0);
+  state = step.nextState;
+  assert.deepEqual(state.traySlots, [false, true, false, true, true, true]);
+  assert.deepEqual(state.basketSlots, [2, 0, null, null, null, null]);
+
+  // Clicking slot 4 removes ONLY slot 4 from the tray
+  step = moveTrayTreatToBasket(state, 4);
+  state = step.nextState;
+  assert.deepEqual(state.traySlots, [false, true, false, true, false, true]);
+  assert.deepEqual(state.basketSlots, [2, 0, 4, null, null, null]);
+
+  // Clicking an already-empty tray slot is a no-op
+  const noop = moveTrayTreatToBasket(state, 2);
+  assert.equal(noop.moved, false);
+
+  // Clicking basket slot 0 removes ONLY basket slot 0, leaving basket slots 1 and 2 in place
+  // and returning the treat to its original tray slot 2
+  const ret = returnBasketTreatToTray(state, 0);
+  assert.equal(ret.moved, true);
+  assert.equal(ret.basketCount, 2);
+  state = ret.nextState;
+  assert.deepEqual(state.basketSlots, [null, 0, 4, null, null, null]);
+  assert.deepEqual(state.traySlots, [false, true, true, true, false, true]);
+});
+
+test('splitIntoBalancedRows distributes items evenly across 1, 2, or 3 rows without 1-2 item orphan rows', () => {
+  const mk = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+  assert.deepEqual(splitIntoBalancedRows([], 4), []);
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(4), 4).map((r) => r.length),
+    [4]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(5), 4).map((r) => r.length),
+    [3, 2]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(6), 4).map((r) => r.length),
+    [3, 3]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(7), 4).map((r) => r.length),
+    [4, 3]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(9), 4).map((r) => r.length),
+    [3, 3, 3]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(10), 4).map((r) => r.length),
+    [4, 3, 3]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(11), 4).map((r) => r.length),
+    [4, 4, 3]
+  );
+
+  // maxPerRow = 5 (host prep & numbers visual)
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(6), 5).map((r) => r.length),
+    [3, 3]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(7), 5).map((r) => r.length),
+    [4, 3]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(9), 5).map((r) => r.length),
+    [5, 4]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(11), 5).map((r) => r.length),
+    [4, 4, 3]
+  );
+
+  // maxPerRow = 6 (wide screens: 6 -> 6, 9 -> 5+4, 11 -> 6+5, 12 -> 6+6)
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(6), 6).map((r) => r.length),
+    [6]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(9), 6).map((r) => r.length),
+    [5, 4]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(11), 6).map((r) => r.length),
+    [6, 5]
+  );
+  assert.deepEqual(
+    splitIntoBalancedRows(mk(12), 6).map((r) => r.length),
+    [6, 6]
+  );
+});
+
+test('pickRandomInitialVisitPair selects a random distinct guest and host among unlocked animals', () => {
+  const unlocked: AnimalId[] = ['bunny', 'bear', 'fox', 'hedgehog'];
+  const seenPairs = new Set<string>();
+
+  for (let i = 0; i < 20; i++) {
+    const rngVal = (i * 0.17) % 1;
+    const pair = pickRandomInitialVisitPair(unlocked, () => rngVal);
+    assert.ok(unlocked.includes(pair.guestId));
+    assert.ok(unlocked.includes(pair.hostId));
+    assert.notEqual(pair.guestId, pair.hostId);
+    seenPairs.add(`${pair.guestId}->${pair.hostId}`);
+  }
+  assert.ok(seenPairs.size > 1, 'Expected multiple distinct pairs across seeds');
+
+  // With two unlocked animals, both directions can be chosen
+  const pairA = pickRandomInitialVisitPair(['bunny', 'bear'], () => 0.1);
+  const pairB = pickRandomInitialVisitPair(['bunny', 'bear'], () => 0.9);
+  assert.deepEqual(pairA, { guestId: 'bunny', hostId: 'bear' });
+  assert.deepEqual(pairB, { guestId: 'bear', hostId: 'bunny' });
+});
+
+test('Hosts have an expanded assortment of return gifts and pickReturnGiftVisual avoids repeating already received items', () => {
+  const uniqueAcrossHosts = new Set<string>();
+  for (const animal of ANIMALS) {
+    assert.ok(
+      animal.returnGiftIds.length >= 8,
+      `Expected >= 8 return gifts for ${animal.id}, got ${animal.returnGiftIds.length}`
+    );
+    for (const giftId of animal.returnGiftIds) {
+      assert.ok(RETURN_GIFT_NAMES[giftId], `Missing RETURN_GIFT_NAMES entry for ${giftId}`);
+      assert.equal(getTreatById(giftId).id, giftId, `Missing TREATS entry for ${giftId}`);
+      uniqueAcrossHosts.add(giftId);
+    }
+  }
+  assert.ok(
+    uniqueAcrossHosts.size >= 34,
+    `Expected >= 34 distinct return gifts across all hosts, got ${uniqueAcrossHosts.size}`
+  );
+  assert.ok(TREATS.length >= 43, `Expected >= 43 total treat/gift items, got ${TREATS.length}`);
+
+  for (const file of [
+    '/src/assets/images/items/music_box.jpg',
+    '/src/assets/images/items/kite.jpg',
+    '/src/assets/images/items/pinwheel.jpg',
+    '/src/assets/images/items/wreath.jpg',
+    '/src/assets/images/items/umbrella.jpg',
+    '/src/assets/images/items/compass.jpg',
+  ]) {
+    const absPath = path.join(process.cwd(), file.replace(/^\//, ''));
+    assert.ok(fs.existsSync(absPath), `Missing generated gift image on disk: ${file}`);
+  }
+
+  const bear = getAnimalById('bear');
+  const firstSeven = bear.returnGiftIds.slice(0, 7);
+  const eighth = bear.returnGiftIds[7];
+  assert.equal(pickReturnGiftVisual(bear, 0, firstSeven, () => 0), eighth);
+
+  const missionWithHistory = createVisitMission('bunny', 'bear', 'toddler', 2, () => 0, 0, 0, firstSeven);
+  assert.equal(missionWithHistory.returnGiftVisual, eighth);
+});
+
+test('getCelebrateSpeechChunks announces the gifted surprise item right after "сюрприз" and stresses new gift words cleanly', () => {
+  const fox = getAnimalById('fox');
+  const chunks = getCelebrateSpeechChunks(fox, 'Музична скринька');
+  assert.deepEqual(chunks, [
+    'Ура!',
+    'Лисичка дуже рада подарунку!',
+    'І дарує тобі сюрприз!',
+    'Це музична скринька!',
+  ]);
+  assert.equal(prepareSpeechText('Це музична скринька!'), 'Це музи\u0301чна скринька!');
+  assert.equal(prepareSpeechText('Це веселий вітрячок!'), 'Це веселий вітрячо\u0301к!');
+  assert.equal(prepareSpeechText('Це квітковий віночок!'), 'Це квітковий віно\u0301чок!');
+  assert.equal(prepareSpeechText('Це веселкова парасолька!'), 'Це веселкова парасо\u0301лька!');
+  assert.equal(prepareSpeechText('Це стигла вишенька!'), 'Це стигла ви\u0301шенька!');
+  assert.equal(prepareSpeechText('Це лісова іграшка!'), 'Це лісова і\u0301грашка!');
+});
+
+test('Complete 144-story collection covers all 72 animal pairs x 2 roles with 6-7 richer paragraphs and single-story lock', () => {
+  assert.equal(ANIMAL_STORIES.length, 144);
+
+  const ids = new Set<string>();
+  const numbers = new Set<number>();
+  const titles = new Set<string>();
+  const keyTuples = new Set<string>();
+
+  for (let i = 0; i < ANIMAL_STORIES.length; i++) {
+    const story = ANIMAL_STORIES[i];
+    assert.equal(story.number, i + 1, `Expected story at index ${i} to be #${i + 1}, got #${story.number}`);
+    assert.ok(!ids.has(story.id), `Duplicate story id: ${story.id}`);
+    assert.ok(!numbers.has(story.number), `Duplicate story number: ${story.number}`);
+    assert.ok(!titles.has(story.title), `Duplicate story title: ${story.title}`);
+    ids.add(story.id);
+    numbers.add(story.number);
+    titles.add(story.title);
+
+    assert.notEqual(story.guestId, story.hostId);
+    assert.equal(
+      story.narratorId,
+      story.narratorRole === 'guest' ? story.guestId : story.hostId
+    );
+    assert.equal(
+      story.listenerId,
+      story.narratorRole === 'guest' ? story.hostId : story.guestId
+    );
+
+    const tupleKey = `${story.guestId}->${story.hostId}:${story.narratorRole}`;
+    assert.ok(!keyTuples.has(tupleKey), `Duplicate pair+role tuple: ${tupleKey}`);
+    keyTuples.add(tupleKey);
+
+    assert.ok(
+      story.paragraphs.length >= 6 && story.paragraphs.length <= 7,
+      `Story #${story.number} should have 6-7 paragraphs, got ${story.paragraphs.length}`
+    );
+
+    const wordCount = story.paragraphs
+      .join(' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
+    assert.ok(
+      wordCount >= 220,
+      `Story #${story.number} should have >= 220 words for longer paragraphs, got ${wordCount}`
+    );
+  }
+
+  // Verify every single one of the 72 distinct (guestId, hostId) pairs has both Guest and Host stories
+  let pairCount = 0;
+  for (const guest of ANIMALS) {
+    for (const host of ANIMALS) {
+      if (guest.id === host.id) continue;
+      pairCount += 1;
+      const pairStories = getStoriesForVisitPair(guest.id, host.id);
+      assert.ok(pairStories.guestStory, `Missing guest story for ${guest.id} -> ${host.id}`);
+      assert.ok(pairStories.hostStory, `Missing host story for ${guest.id} -> ${host.id}`);
+      assert.equal(pairStories.guestStory.narratorId, guest.id);
+      assert.equal(pairStories.guestStory.listenerId, host.id);
+      assert.equal(pairStories.hostStory.narratorId, host.id);
+      assert.equal(pairStories.hostStory.listenerId, guest.id);
+      assert.equal(hasStoriesForVisitPair(guest.id, host.id), true);
+      assert.equal(getStoryForVisit(guest.id, host.id, 'guest')?.id, pairStories.guestStory.id);
+      assert.equal(getStoryForVisit(guest.id, host.id, 'host')?.id, pairStories.hostStory.id);
+      assert.equal(shouldShowStoryButton(0, guest.id, host.id), true);
+      assert.equal(shouldShowStoryButton(1, guest.id, host.id), false);
+    }
+  }
+  assert.equal(pairCount, 72);
+
+  // Verify one-story-per-visit chooser lock
+  const sampleStory = getStoryForVisit('bear', 'fox', 'guest');
+  assert.ok(sampleStory);
+  assert.equal(canOpenStoryChooser(0, 'bear', 'fox', null), true);
+  assert.equal(canOpenStoryChooser(0, 'bear', 'fox', sampleStory), false);
+  assert.equal(canOpenStoryChooser(1, 'bear', 'fox', null), false);
+});
+
+test('PWA icon assets exist on disk and device detection helpers work reliably', () => {
+  for (const iconFile of [
+    'public/favicon.ico',
+    'public/pwa-192x192.png',
+    'public/pwa-512x512.png',
+    'public/pwa-maskable-512x512.png',
+    'public/apple-touch-icon.png',
+  ]) {
+    const absPath = path.join(process.cwd(), iconFile);
+    assert.ok(fs.existsSync(absPath), `Missing PWA icon on disk: ${iconFile}`);
+    assert.ok(fs.statSync(absPath).size > 500, `PWA icon file looks empty: ${iconFile}`);
+  }
+
+  assert.equal(
+    isIOSUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)'),
+    true
+  );
+  assert.equal(
+    isIOSUserAgent('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)'),
+    true
+  );
+  assert.equal(
+    isIOSUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36'),
+    false
+  );
+  assert.equal(isStandaloneDisplayMode(), false);
+});
+
+test('Story completion tracking, author collection lookup, and unread-first visit chooser ordering work cleanly', () => {
+  const initial = createInitialProgress('toddler', () => 0.42);
+  assert.deepEqual(initial.readStoryIds, []);
+
+  const guestStory = getStoryForVisit('bunny', 'squirrel', 'guest')!;
+  const hostStory = getStoryForVisit('bunny', 'squirrel', 'host')!;
+  assert.ok(guestStory && hostStory);
+
+  // Neither read: guest first, neither flagged read or recommended-new
+  const bothUnread = getOrderedStoriesForVisitChooser('bunny', 'squirrel', []);
+  assert.equal(bothUnread.length, 2);
+  assert.equal(bothUnread[0].story.id, guestStory.id);
+  assert.equal(bothUnread[1].story.id, hostStory.id);
+  assert.equal(bothUnread[0].isRead, false);
+  assert.equal(bothUnread[0].isRecommendedNew, false);
+
+  // Mark guest story read (and test idempotency)
+  let readIds = updateReadStoryIds([], guestStory.id, true);
+  readIds = updateReadStoryIds(readIds, guestStory.id, true);
+  assert.deepEqual(readIds, [guestStory.id]);
+  assert.equal(isStoryRead(readIds, guestStory.id), true);
+  assert.equal(isStoryRead(readIds, hostStory.id), false);
+
+  // Author collection lookup returns bunny's story under bunny, not squirrel
+  const bunnyCollection = getReadStoriesByAuthor(readIds, 'bunny');
+  assert.deepEqual(
+    bunnyCollection.map((s) => s.id),
+    [guestStory.id]
+  );
+  assert.deepEqual(getReadStoriesByAuthor(readIds, 'squirrel'), []);
+
+  // Repeat analogous visit (bunny -> squirrel): unread host story MUST come BEFORE read guest story
+  const hostFirst = getOrderedStoriesForVisitChooser('bunny', 'squirrel', readIds);
+  assert.equal(hostFirst[0].story.id, hostStory.id);
+  assert.equal(hostFirst[0].isRead, false);
+  assert.equal(hostFirst[0].isRecommendedNew, true);
+  assert.equal(hostFirst[1].story.id, guestStory.id);
+  assert.equal(hostFirst[1].isRead, true);
+  assert.equal(hostFirst[1].isRecommendedNew, false);
+
+  // Reverse case: only host story is read -> unread guest story stays first and is recommended
+  const onlyHostRead = updateReadStoryIds([], hostStory.id, true);
+  const guestFirst = getOrderedStoriesForVisitChooser('bunny', 'squirrel', onlyHostRead);
+  assert.equal(guestFirst[0].story.id, guestStory.id);
+  assert.equal(guestFirst[0].isRead, false);
+  assert.equal(guestFirst[0].isRecommendedNew, true);
+  assert.equal(guestFirst[1].story.id, hostStory.id);
+  assert.equal(guestFirst[1].isRead, true);
+
+  // Both read: preserves standard guest -> host order, both flagged read
+  const bothReadIds = updateReadStoryIds(readIds, hostStory.id, true);
+  const bothRead = getOrderedStoriesForVisitChooser('bunny', 'squirrel', bothReadIds);
+  assert.equal(bothRead[0].story.id, guestStory.id);
+  assert.equal(bothRead[1].story.id, hostStory.id);
+  assert.equal(bothRead[0].isRead, true);
+  assert.equal(bothRead[1].isRead, true);
+  assert.equal(bothRead[0].isRecommendedNew, false);
+
+  // Unchecking removes story from read list cleanly
+  const afterUncheck = updateReadStoryIds(bothReadIds, guestStory.id, false);
+  assert.deepEqual(afterUncheck, [hostStory.id]);
+});
+
+test('selectGuestShiftingPreviousToHost moves previous guest into host slot on guest switch', () => {
+  const unlocked: AnimalId[] = ['bunny', 'bear', 'squirrel', 'owl', 'badger'];
+
+  // owl -> badger, select squirrel => squirrel -> owl
+  const afterPickSquirrel = selectGuestShiftingPreviousToHost(
+    { guestId: 'owl', hostId: 'badger' },
+    'squirrel',
+    unlocked
+  );
+  assert.deepEqual(afterPickSquirrel, { guestId: 'squirrel', hostId: 'owl' });
+
+  // squirrel -> owl, select current host (owl) => owl -> squirrel (clean swap)
+  const afterPickCurrentHost = selectGuestShiftingPreviousToHost(
+    afterPickSquirrel,
+    'owl',
+    unlocked
+  );
+  assert.deepEqual(afterPickCurrentHost, { guestId: 'owl', hostId: 'squirrel' });
+
+  // Selecting same guest preserves distinct host
+  const afterSameGuest = selectGuestShiftingPreviousToHost(
+    { guestId: 'owl', hostId: 'squirrel' },
+    'owl',
+    unlocked
+  );
+  assert.deepEqual(afterSameGuest, { guestId: 'owl', hostId: 'squirrel' });
+});
+
+test('Letters И and Ь use contains-letter pick_pictures challenges with distractors omitting the letter', () => {
+  assert.equal(getLetterMatchMode('И'), 'contains');
+  assert.equal(getLetterMatchMode('Ь'), 'contains');
+  assert.equal(getLetterMatchMode('К'), 'starts_with');
+  assert.equal(getLetterMatchMode('А'), 'starts_with');
+
+  for (const letter of ['И', 'Ь'] as const) {
+    for (const targetCount of [2, 3] as const) {
+      const options = createLetterPictureChallenge(letter, targetCount, () => 0.37);
+      assert.equal(options.length, 6);
+      const targets = options.filter((o) => o.isTarget);
+      const distractors = options.filter((o) => !o.isTarget);
+      assert.equal(targets.length, targetCount);
+      assert.equal(distractors.length, 6 - targetCount);
+      assert.equal(new Set(options.map((o) => o.word)).size, 6);
+
+      for (const t of targets) {
+        assert.equal(t.letter, letter);
+        assert.equal(
+          wordContainsLetter(t.word, letter),
+          true,
+          `Target word "${t.word}" must contain "${letter}"`
+        );
+      }
+      for (const d of distractors) {
+        assert.notEqual(d.letter, letter);
+        assert.equal(
+          wordContainsLetter(d.word, letter),
+          false,
+          `Distractor word "${d.word}" must NOT contain "${letter}"`
+        );
+      }
+
+      // Verify distractor tap feedback & completion speech use contains phrasing (no "на літеру Ь")
+      const distractor = distractors[0]!;
+      const badTap = evaluateLetterPictureTap(options, targetCount, [], distractor.id);
+      assert.equal(badTap.accepted, false);
+      assert.ok(!badTap.message.includes('на літеру'));
+      assert.ok(badTap.spokenChunks.every((c) => !c.includes('на літеру')));
+
+      let selected: string[] = [];
+      for (let i = 0; i < targets.length; i++) {
+        const goodTap = evaluateLetterPictureTap(options, targetCount, selected, targets[i].id);
+        assert.equal(goodTap.accepted, true);
+        selected = goodTap.nextIds;
+        if (i === targets.length - 1) {
+          assert.equal(goodTap.completed, true);
+          assert.ok(!goodTap.message.includes('на літеру'));
+          assert.ok(goodTap.spokenChunks.every((c) => !c.includes('на літеру')));
+        }
+      }
+    }
+  }
+
+  // Verify explorer mode can draw И (idx 10/33 ≈ 0.32) and Ь (idx 30/33 ≈ 0.92) in createVisitMission
+  const missionY = createVisitMission('bunny', 'bear', 'explorer', 1, () => 0.32);
+  assert.equal(missionY.targetLetter, 'И');
+  assert.equal(missionY.letterChallengeType, 'pick_pictures');
+  assert.ok(missionY.letterPictureOptions.filter((o) => o.isTarget).every((o) => wordContainsLetter(o.word, 'И')));
+  assert.ok(missionY.letterPictureOptions.filter((o) => !o.isTarget).every((o) => !wordContainsLetter(o.word, 'И')));
+
+  const missionSoft = createVisitMission('bunny', 'bear', 'explorer', 1, () => 0.92);
+  assert.equal(missionSoft.targetLetter, 'Ь');
+  assert.equal(missionSoft.letterChallengeType, 'pick_pictures');
+  assert.ok(missionSoft.letterPictureOptions.filter((o) => o.isTarget).every((o) => wordContainsLetter(o.word, 'Ь')));
+  assert.ok(missionSoft.letterPictureOptions.filter((o) => !o.isTarget).every((o) => !wordContainsLetter(o.word, 'Ь')));
+});
+
+test('UI scale choices and normalizeUiScale default to auto and validate persistent presets', () => {
+  const initial = createInitialProgress('toddler', () => 0.42);
+  assert.equal(initial.uiScale, 'auto');
+
+  assert.deepEqual(
+    UI_SCALE_CHOICES.map((c) => c.value),
+    ['auto', 0.75, 0.85, 1, 1.15]
+  );
+
+  assert.equal(normalizeUiScale('auto'), 'auto');
+  assert.equal(normalizeUiScale(0.75), 0.75);
+  assert.equal(normalizeUiScale(0.85), 0.85);
+  assert.equal(normalizeUiScale(1), 1);
+  assert.equal(normalizeUiScale(1.15), 1.15);
+
+  assert.equal(normalizeUiScale(undefined), 'auto');
+  assert.equal(normalizeUiScale(null), 'auto');
+  assert.equal(normalizeUiScale(0.5), 'auto');
+  assert.equal(normalizeUiScale('1.15'), 'auto');
+});
+
+test('getStoryParagraphTurns identifies narrator and listener dialogue turns and flags only the first paragraph of consecutive runs', () => {
+  for (const story of ANIMAL_STORIES) {
+    const turns = getStoryParagraphTurns(story);
+    assert.equal(turns.length, story.paragraphs.length);
+    assert.equal(turns[0].speakerRole, 'narrator', `Expected ${story.id} p0 to be narrator`);
+    assert.equal(turns[0].isFirstInSequence, true);
+
+    const listenerTurns = turns.filter((t) => t.speakerRole === 'listener');
+    assert.equal(
+      listenerTurns.length,
+      1,
+      `Expected 1 listener reply paragraph in ${story.id}, got ${listenerTurns.length}`
+    );
+
+    const lIdx = listenerTurns[0].index;
+    assert.ok(lIdx >= 2 && lIdx <= turns.length - 2, `Unexpected listener index ${lIdx} in ${story.id}`);
+    assert.equal(turns[lIdx].speakerId, story.listenerId);
+    assert.equal(turns[lIdx].isFirstInSequence, true);
+
+    for (let i = 1; i < turns.length; i++) {
+      const expectedFirst = turns[i].speakerRole !== turns[i - 1].speakerRole;
+      assert.equal(turns[i].isFirstInSequence, expectedFirst, `Mismatch isFirstInSequence in ${story.id} at ${i}`);
+    }
+  }
+
+  // Consecutive multi-paragraph turns for both narrator and listener show avatar only on the 1st of each run
+  const syntheticStory: AnimalStory = {
+    id: 'synthetic',
+    number: 999,
+    guestId: 'bunny',
+    hostId: 'bear',
+    narratorRole: 'guest',
+    narratorId: 'bunny',
+    listenerId: 'bear',
+    category: 'character_virtues',
+    topic: 'Test',
+    title: 'Test',
+    paragraphs: [
+      '— Привіт! — усміхнувся Зайчик.',
+      '— Продовжую думку.',
+      '— Справді? — здивувався Ведмедик.',
+      '— І ще раз перепитав. — кивнув Ведмедик.',
+      '— Так! — відповів Зайчик.',
+      '— Ось так усе й було.',
+    ],
+  };
+
+  const turns = getStoryParagraphTurns(syntheticStory);
+  assert.deepEqual(
+    turns.map((t) => ({ role: t.speakerRole, first: t.isFirstInSequence })),
+    [
+      { role: 'narrator', first: true },
+      { role: 'narrator', first: false },
+      { role: 'listener', first: true },
+      { role: 'listener', first: false },
+      { role: 'narrator', first: true },
+      { role: 'narrator', first: false },
+    ]
+  );
+});
+
+test('Every story illustration uses an existing raster watercolor asset on disk with zero vector placeholders', () => {
+  const validStoryIds = new Set(ANIMAL_STORIES.map((s) => s.id));
+  const entries = Object.entries(STORY_ILLUSTRATIONS);
+  assert.equal(entries.length, ANIMAL_STORIES.length, `Expected all ${ANIMAL_STORIES.length} stories illustrated, got ${entries.length}`);
+  assert.equal(entries.length, 144);
+
+  for (const [storyId, spec] of entries) {
+    assert.ok(validStoryIds.has(storyId), `Unknown storyId in STORY_ILLUSTRATIONS: ${storyId}`);
+    assert.equal(spec.kind, 'image');
+    assert.ok(spec.caption.trim().length > 0, `Empty caption for ${storyId}`);
+    assert.ok(spec.alt.trim().length > 0, `Empty alt text for ${storyId}`);
+    assert.ok(
+      spec.imageUrl.startsWith('/src/assets/images/') && !spec.imageUrl.endsWith('.svg'),
+      `Story illustration must be a raster image, got ${spec.imageUrl}`
+    );
+    const absPath = path.join(process.cwd(), spec.imageUrl.replace(/^\//, ''));
+    assert.ok(fs.existsSync(absPath), `Missing raster illustration on disk for ${storyId}: ${absPath}`);
+  }
+
+  for (const expectedId of [
+    '003_bunny_to_hedgehog_guest',
+    '004_bunny_to_squirrel_guest',
+    '005_bunny_to_owl_guest',
+    '007_bunny_to_badger_guest',
+    '009_bunny_to_bear_host',
+    '011_bunny_to_hedgehog_host',
+    '012_bunny_to_squirrel_host',
+    '013_bunny_to_owl_host',
+    '014_bunny_to_mouse_host',
+    '015_bunny_to_badger_host',
+    '016_bunny_to_deer_host',
+    '018_bear_to_fox_guest',
+    '019_bear_to_hedgehog_guest',
+    '020_bear_to_squirrel_guest',
+    '021_bear_to_owl_guest',
+    '022_bear_to_mouse_guest',
+    '024_bear_to_deer_guest',
+    '025_bear_to_bunny_host',
+    '026_bear_to_fox_host',
+    '027_bear_to_hedgehog_host',
+    '029_bear_to_owl_host',
+    '030_bear_to_mouse_host',
+    '032_bear_to_deer_host',
+    '033_fox_to_bunny_guest',
+    '034_fox_to_bear_guest',
+    '036_fox_to_squirrel_guest',
+    '037_fox_to_owl_guest',
+    '038_fox_to_mouse_guest',
+    '040_fox_to_deer_guest',
+    '041_fox_to_bunny_host',
+    '044_fox_to_squirrel_host',
+    '045_fox_to_owl_host',
+    '046_fox_to_mouse_host',
+    '047_fox_to_badger_host',
+    '048_fox_to_deer_host',
+    '049_hedgehog_to_bunny_guest',
+    '052_hedgehog_to_squirrel_guest',
+    '053_hedgehog_to_owl_guest',
+    '054_hedgehog_to_mouse_guest',
+    '055_hedgehog_to_badger_guest',
+    '056_hedgehog_to_deer_guest',
+    '057_hedgehog_to_bunny_host',
+    '059_hedgehog_to_fox_host',
+    '060_hedgehog_to_squirrel_host',
+    '061_hedgehog_to_owl_host',
+    '064_hedgehog_to_deer_host',
+    '066_squirrel_to_bear_guest',
+    '069_squirrel_to_owl_guest',
+    '070_squirrel_to_mouse_guest',
+    '071_squirrel_to_badger_guest',
+    '072_squirrel_to_deer_guest',
+    '073_squirrel_to_bunny_host',
+    '074_squirrel_to_bear_host',
+    '076_squirrel_to_hedgehog_host',
+    '077_squirrel_to_owl_host',
+    '079_squirrel_to_badger_host',
+    '080_squirrel_to_deer_host',
+    '081_owl_to_bunny_guest',
+    '082_owl_to_bear_guest',
+    '085_owl_to_squirrel_guest',
+    '088_owl_to_deer_guest',
+    '089_owl_to_bunny_host',
+    '091_owl_to_fox_host',
+    '092_owl_to_hedgehog_host',
+    '094_owl_to_mouse_host',
+    '095_owl_to_badger_host',
+    '096_owl_to_deer_host',
+    '097_mouse_to_bunny_guest',
+    '098_mouse_to_bear_guest',
+    '100_mouse_to_hedgehog_guest',
+    '101_mouse_to_squirrel_guest',
+    '103_mouse_to_badger_guest',
+    '104_mouse_to_deer_guest',
+    '106_mouse_to_bear_host',
+    '108_mouse_to_hedgehog_host',
+    '109_mouse_to_squirrel_host',
+    '110_mouse_to_owl_host',
+    '112_mouse_to_deer_host',
+    '113_badger_to_bunny_guest',
+    '114_badger_to_bear_guest',
+    '115_badger_to_fox_guest',
+    '116_badger_to_hedgehog_guest',
+    '117_badger_to_squirrel_guest',
+    '118_badger_to_owl_guest',
+    '119_badger_to_mouse_guest',
+    '120_badger_to_deer_guest',
+    '122_badger_to_bear_host',
+    '123_badger_to_fox_host',
+    '124_badger_to_hedgehog_host',
+    '125_badger_to_squirrel_host',
+    '127_badger_to_mouse_host',
+    '128_badger_to_deer_host',
+    '129_deer_to_bunny_guest',
+    '130_deer_to_bear_guest',
+    '131_deer_to_fox_guest',
+    '132_deer_to_hedgehog_guest',
+    '133_deer_to_squirrel_guest',
+    '134_deer_to_owl_guest',
+    '135_deer_to_mouse_guest',
+    '136_deer_to_badger_guest',
+    '139_deer_to_fox_host',
+    '141_deer_to_squirrel_host',
+    '142_deer_to_owl_host',
+    '143_deer_to_mouse_host',
+    '144_deer_to_badger_host',
+  ]) {
+    const spec = getStoryIllustration(expectedId);
+    assert.ok(spec, `Expected watercolor illustration for ${expectedId}`);
+  }
+
+  assert.equal(getStoryIllustration('094_owl_to_mouse_host')?.imageUrl.includes('items/compass.jpg'), true);
+  assert.equal(getStoryIllustration('083_owl_to_fox_guest')?.imageUrl.includes('stories/083_seven_color_rainbow.jpg'), true);
+  assert.equal(getStoryIllustration('001_bunny_to_bear_guest')?.imageUrl.includes('stories/001_carrot_pie_tea.jpg'), true);
+  assert.equal(getStoryIllustration('008_bunny_to_deer_guest')?.imageUrl.includes('stories/008_pocket_flashlight_bush.jpg'), true);
+  assert.equal(getStoryIllustration('028_bear_to_squirrel_host')?.imageUrl.includes('stories/028_toothbrush_morning_smile.jpg'), true);
+  assert.equal(getStoryIllustration('067_squirrel_to_fox_guest')?.imageUrl.includes('stories/067_pinecone_garland_oak.jpg'), true);
+  assert.equal(getStoryIllustration('131_deer_to_fox_guest')?.imageUrl.includes('stories/131_goldfinch_outside_window.jpg'), true);
+  for (const story of ANIMAL_STORIES) {
+    assert.ok(getStoryIllustration(story.id), `Every story must be illustrated: missing ${story.id}`);
+  }
+});
+
+test('Secret scale sequence unlocks all animals and all 144 stories only when exact sequence completes', () => {
+  assert.deepEqual(SECRET_UNLOCK_SCALE_SEQUENCE, [1.15, 0.75, 1.15, 0.85, 1.15, 1, 1.15, 'auto']);
+
+  // Noisy taps before the exact sequence do not prevent matching once exact sequence completes
+  let history: ReturnType<typeof normalizeUiScale>[] = [];
+  for (const noise of [0.75, 0.85, 1, 1.15, 1] as const) {
+    const step = recordSecretUnlockScaleTap(history, noise);
+    assert.equal(step.unlocked, false);
+    history = step.nextHistory;
+  }
+
+  // Wrong step in the middle does not unlock
+  for (const broken of [1.15, 0.75, 1.15, 1, 1.15, 1, 1.15, 'auto'] as const) {
+    const step = recordSecretUnlockScaleTap(history, broken);
+    assert.equal(step.unlocked, false);
+    history = step.nextHistory;
+  }
+
+  // Exact sequence triggers unlock on final 'auto' step and clears buffer
+  for (let i = 0; i < SECRET_UNLOCK_SCALE_SEQUENCE.length; i++) {
+    const step = recordSecretUnlockScaleTap(history, SECRET_UNLOCK_SCALE_SEQUENCE[i]);
+    if (i < SECRET_UNLOCK_SCALE_SEQUENCE.length - 1) {
+      assert.equal(step.unlocked, false);
+    } else {
+      assert.equal(step.unlocked, true);
+      assert.deepEqual(step.nextHistory, []);
+    }
+    history = step.nextHistory;
+  }
+
+  // unlockAllAnimalsAndStories unlocks all 9 animals in animalOrder and all 144 stories
+  const fresh = createInitialProgress('toddler', () => 0.42);
+  assert.equal(fresh.unlockedAnimals.length, 2);
+  assert.equal(fresh.readStoryIds.length, 0);
+
+  const unlocked = unlockAllAnimalsAndStories(
+    { ...fresh, readStoryIds: ['094_owl_to_mouse_host'] },
+    ANIMAL_STORIES.map((s) => s.id),
+    5000
+  );
+  assert.equal(unlocked.unlockedAnimals.length, ANIMALS.length);
+  assert.deepEqual(unlocked.unlockedAnimals, fresh.animalOrder);
+  assert.ok(unlocked.visitsCompleted >= 14);
+  assert.equal(getNextLockedAnimal(unlocked.visitsCompleted, unlocked.animalOrder), null);
+  assert.equal(unlocked.readStoryIds.length, ANIMAL_STORIES.length);
+  assert.equal(new Set(unlocked.readStoryIds).size, 144);
+  assert.equal(unlocked.readStoryIds[0], '094_owl_to_mouse_host');
+
+  // Verify every single gift/treat variant is unlocked in giftShelf (all, received, given)
+  const allGifts = aggregateGiftShelf(unlocked.giftShelf, 'all');
+  const receivedGifts = aggregateGiftShelf(unlocked.giftShelf, 'received');
+  const givenGifts = aggregateGiftShelf(unlocked.giftShelf, 'given');
+  assert.equal(allGifts.length, TREATS.length);
+  assert.equal(receivedGifts.length, TREATS.length);
+  const expectedGivenVisuals = new Set(ANIMALS.flatMap((a) => a.favoriteTreatIds));
+  assert.equal(givenGifts.length, expectedGivenVisuals.size);
+
+  // Triggering a second time is idempotent and does not duplicate gift entries
+  const unlockedAgain = unlockAllAnimalsAndStories(
+    unlocked,
+    ANIMAL_STORIES.map((s) => s.id),
+    6000
+  );
+  assert.equal(unlockedAgain.giftShelf.length, unlocked.giftShelf.length);
+  assert.equal(unlockedAgain.readStoryIds.length, unlocked.readStoryIds.length);
+  assert.equal(unlocked.unlockedMemoryIds.length, getAllMemoryItems().length);
+});
+
+test('Memories gallery tracks 300 unique scenes with Інші category, aspect/size grids, and free-form neighbor snapping', () => {
+  const allMemories = getAllMemoryItems();
+  assert.equal(allMemories.length, 9 + 72 + 113 + (9 + 27 + 70));
+  assert.equal(new Set(allMemories.map((m) => m.id)).size, 300);
+
+  const byCat = {
+    cottage: allMemories.filter((m) => m.category === 'cottage'),
+    visit: allMemories.filter((m) => m.category === 'visit'),
+    story: allMemories.filter((m) => m.category === 'story'),
+    other: allMemories.filter((m) => m.category === 'other'),
+  };
+  assert.equal(byCat.cottage.length, 9);
+  assert.equal(byCat.visit.length, 72);
+  assert.equal(byCat.story.length, 113);
+  assert.equal(byCat.other.length, 106);
+
+  // Every story tab item must be a true /stories/ landscape illustration
+  for (const s of byCat.story) {
+    assert.ok(s.imageUrl.includes('/stories/'), `Unexpected non-story URL in Історії: ${s.imageUrl}`);
+    assert.equal(s.aspect, 'landscape');
+  }
+
+  // Reused small story image (006 -> items/carrot.jpg) routes to Інші, never Історії
+  assert.equal(getStoryDisplayMemoryId('006_bunny_to_mouse_guest'), makeOtherItemMemoryId('carrot'));
+  assert.equal(getStoryDisplayMemoryId('001_bunny_to_bear_guest'), makeStoryMemoryId('001_bunny_to_bear_guest'));
+  assert.equal(getMemoryIdByImageUrl('/src/assets/images/animals/bunny.jpg'), makeOtherAnimalMemoryId('bunny'));
+  assert.equal(getMemoryIdByImageUrl('/src/assets/images/alphabet/a_1.jpg'), makeOtherAlphabetMemoryId('a_1'));
+  assert.equal(getMemoryIdByImageUrl('/src/assets/images/items/compass.jpg'), makeOtherItemMemoryId('compass'));
+
+  const cottageId = makeCottageMemoryId('bunny');
+  const visitId = makeVisitMemoryId('bunny', 'bear');
+  const storyId = makeStoryMemoryId('001_bunny_to_bear_guest');
+  const smallItemId = makeOtherItemMemoryId('carrot');
+  const animalId = makeOtherAnimalMemoryId('fox');
+
+  // Unlock deduplicates and ignores invalid IDs
+  const unlocked = unlockMemoryIds([], [cottageId, visitId, 'invalid:id', cottageId]);
+  assert.deepEqual(unlocked, [cottageId, visitId]);
+
+  // Normalize migrates old saved story:<reused> IDs into other:... IDs and backfills read stories
+  const backfilled = normalizeUnlockedMemoryIds(
+    [cottageId, 'story:006_bunny_to_mouse_guest'],
+    ['001_bunny_to_bear_guest', '010_bunny_to_fox_host']
+  );
+  assert.deepEqual(backfilled, [
+    cottageId,
+    makeOtherItemMemoryId('carrot'),
+    storyId,
+    makeOtherItemMemoryId('cabbage'),
+  ]);
+
+  // Aspect & size-tier puzzle grid options
+  const cottageOpts = getPuzzleOptionsForMemory(getMemoryItemById(cottageId)!);
+  assert.deepEqual(cottageOpts.map((o) => `${o.cols}x${o.rows}`), ['2x2', '3x3', '4x4', '5x5', '6x6']);
+  assert.ok(cottageOpts.every((o) => o.cols === o.rows));
+
+  const animalOpts = getPuzzleOptionsForMemory(getMemoryItemById(animalId)!);
+  assert.deepEqual(animalOpts.map((o) => `${o.cols}x${o.rows}`), ['2x2', '3x3', '4x4', '5x5', '6x6']);
+
+  const smallOpts = getPuzzleOptionsForMemory(getMemoryItemById(smallItemId)!);
+  assert.deepEqual(smallOpts.map((o) => `${o.cols}x${o.rows}`), ['2x2', '3x3', '4x4', '5x5']);
+  assert.ok(smallOpts.every((o) => o.cols === o.rows));
+
+  const storyOpts = getPuzzleOptionsForMemory(getMemoryItemById(storyId)!);
+  assert.deepEqual(storyOpts.map((o) => `${o.cols}x${o.rows}`), ['3x2', '4x3', '5x4', '6x4', '8x6']);
+  assert.ok(storyOpts.every((o) => o.cols !== o.rows));
+
+  // Purchase rejects mismatched grid sizes for image aspect/tier
+  assert.equal(tryPurchasePuzzle(10, [], cottageId, 6, 100).reason, 'invalid_grid');
+  assert.equal(tryPurchasePuzzle(10, [], smallItemId, 36, 100).reason, 'invalid_grid');
+  assert.equal(tryPurchasePuzzle(10, [], storyId, 4, 100).reason, 'invalid_grid');
+
+  // Cannot buy puzzle with fewer than 3 stars
+  const failPoor = tryPurchasePuzzle(2, [], cottageId, 4, 100);
+  assert.equal(failPoor.ok, false);
+  assert.equal(failPoor.reason, 'not_enough_stars');
+  assert.equal(failPoor.nextStars, 2);
+
+  // Small item puzzles cost 2 stars
+  assert.equal(tryPurchasePuzzle(1, [], smallItemId, 4, 100).reason, 'not_enough_stars');
+  const boughtSmall = tryPurchasePuzzle(2, [], smallItemId, 4, 100);
+  assert.equal(boughtSmall.ok, true);
+  assert.equal(boughtSmall.nextStars, 0);
+
+  // Buying large puzzle costs exactly 3 stars and stores exact grid
+  const bought = tryPurchasePuzzle(10, [], storyId, 48, 200);
+  assert.equal(bought.ok, true);
+  assert.equal(bought.nextStars, 10 - PUZZLE_STAR_COST);
+  assert.equal(bought.nextPurchasedPuzzles.length, 1);
+  assert.equal(bought.puzzle?.cols, 8);
+  assert.equal(bought.puzzle?.rows, 6);
+
+  // Duplicate purchase is blocked without spending extra stars
+  const dup = tryPurchasePuzzle(bought.nextStars, bought.nextPurchasedPuzzles, storyId, 48, 300);
+  assert.equal(dup.ok, false);
+  assert.equal(dup.reason, 'already_owned');
+  assert.equal(dup.nextStars, bought.nextStars);
+
+  // Completion count increments cleanly
+  const completedList = incrementPuzzleCompleted(bought.nextPurchasedPuzzles, bought.puzzle!.id);
+  assert.equal(completedList[0].completedCount, 1);
+
+  // Interlocking jigsaw edges match perfectly along every interior seam and stay flat on borders
+  const cols = 4;
+  const rows = 3;
+  const edges = generateJigsawEdges(cols, rows, 'test-seed');
+  assert.equal(edges.length, cols * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const e = edges[r * cols + c];
+      if (r === 0) assert.equal(e.top, 0);
+      else assert.equal(e.top, -edges[(r - 1) * cols + c].bottom);
+      if (c === 0) assert.equal(e.left, 0);
+      else assert.equal(e.left, -edges[r * cols + (c - 1)].right);
+      if (r === rows - 1) assert.equal(e.bottom, 0);
+      if (c === cols - 1) assert.equal(e.right, 0);
+      const pathStr = buildJigsawPiecePath(c * 100, r * 100, 100, 100, e);
+      assert.ok(pathStr.startsWith('M ') && pathStr.endsWith('Z'));
+    }
+  }
+
+  // Shuffle returns a permutation never left already solved
+  const shuffled = shufflePuzzlePieces(6, () => 0.9999);
+  assert.equal(shuffled.length, 6);
+  assert.equal(new Set(shuffled).size, 6);
+  assert.equal(shuffled.every((v, i) => v === i), false);
+
+  // Free-form scatter keeps pieces inside table bounds
+  const scattered = createInitialScatteredPositions(2, 2, 800, 600, 120, 120, 24, () => 0.5);
+  assert.equal(scattered.length, 4);
+  for (const p of scattered) {
+    assert.ok(p.x >= 24 && p.x <= 800 - 24 - 120);
+    assert.ok(p.y >= 24 && p.y <= 600 - 24 - 120);
+  }
+
+  // Free-form magnetic snapping merges adjacent neighbors and ignores non-neighbors
+  const basePos = [
+    { x: 100, y: 100 }, // (0,0)
+    { x: 214, y: 106 }, // (0,1) slightly off ideal (200,100) by ~15px
+    { x: 500, y: 100 }, // (1,0) far away
+    { x: 200, y: 100 }, // (1,1) right next to (0,0) but NOT orthogonal neighbor of (0,0)!
+  ];
+  const noSnap = snapAndMergeGroup(basePos, [0, 1, 2, 3], 3, 2, 2, 100, 100, 30);
+  assert.equal(noSnap.snapped, false);
+
+  const snap1 = snapAndMergeGroup(basePos, [0, 1, 2, 3], 1, 2, 2, 100, 100, 30);
+  assert.equal(snap1.snapped, true);
+  assert.equal(snap1.groupIds[0], snap1.groupIds[1]);
+  assert.equal(snap1.positions[1].x, 200);
+  assert.equal(snap1.positions[1].y, 100);
+  assert.equal(countUniqueGroups(snap1.groupIds), 3);
+
+  // Snap whole 2-piece group down onto matching row 1 pieces when aligned
+  const readyFinal = [
+    { x: 100, y: 100 },
+    { x: 200, y: 100 },
+    { x: 105, y: 196 },
+    { x: 205, y: 196 },
+  ];
+  const snap2 = snapAndMergeGroup(readyFinal, [1, 1, 2, 2], 1, 2, 2, 100, 100, 30);
+  assert.equal(snap2.snapped, true);
+  assert.equal(countUniqueGroups(snap2.groupIds), 1);
+
+  const centered = centerPositionsInTable(snap2.positions, 600, 600, 100, 100);
+  assert.equal(centered[0].x, 200);
+  assert.equal(centered[0].y, 200);
+});
+
+test('Syllable dictionaries, challenge creation, evaluation, and explorer Step 4 branching work accurately', () => {
+  const norm = (s: string) => s.toLocaleLowerCase('uk').replace(/-/g, '').replace(/\s+/g, ' ').trim();
+
+  // Every animal full name & houseName matches its multi-word syllable breakdown
+  for (const animal of ANIMALS) {
+    assert.ok(ANIMAL_SYLLABLES[animal.id]?.length >= 2, `Missing ANIMAL_SYLLABLES for ${animal.id}`);
+    const fullAnimalReconstructed = ANIMAL_SYLLABLES[animal.id].map((w) => w.join('')).join(' ');
+    assert.equal(
+      norm(fullAnimalReconstructed),
+      norm(animal.name),
+      `Mismatch for animal full name ${animal.id}: got "${fullAnimalReconstructed}", expected "${animal.name}"`
+    );
+
+    assert.ok(HOUSE_SYLLABLES[animal.id]?.length >= 2, `Missing HOUSE_SYLLABLES for ${animal.id}`);
+    const houseReconstructed = HOUSE_SYLLABLES[animal.id].map((w) => w.join('')).join(' ');
+    assert.equal(
+      norm(houseReconstructed),
+      norm(animal.houseName),
+      `Mismatch for house ${animal.id}`
+    );
+  }
+
+  // Every treat giftTitle & return gift name matches its multi-word syllable breakdown
+  for (const treat of TREATS) {
+    assert.ok(TREAT_SYLLABLES[treat.id]?.length >= 2, `Missing multi-word TREAT_SYLLABLES for ${treat.id}`);
+    const giftReconstructed = TREAT_SYLLABLES[treat.id].map((w) => w.join('')).join(' ');
+    assert.equal(
+      norm(giftReconstructed),
+      norm(treat.giftTitle),
+      `Mismatch for treat giftTitle ${treat.id}: got "${giftReconstructed}", expected "${treat.giftTitle}"`
+    );
+
+    assert.ok(RETURN_GIFT_SYLLABLES[treat.id]?.length >= 2, `Missing multi-word RETURN_GIFT_SYLLABLES for ${treat.id}`);
+    const returnReconstructed = RETURN_GIFT_SYLLABLES[treat.id].map((w) => w.join('')).join(' ');
+    assert.equal(
+      norm(returnReconstructed),
+      norm(RETURN_GIFT_NAMES[treat.id]),
+      `Mismatch for return gift ${treat.id}: got "${returnReconstructed}", expected "${RETURN_GIFT_NAMES[treat.id]}"`
+    );
+  }
+
+  // Challenge works for all 5 target kinds with full multi-word phrases and non-overlapping distractors
+  for (const kind of SYLLABLE_TARGET_KINDS) {
+    const ch = createSyllableChallenge('bunny', 'bear', 'honey', 'cocoa', () => 0.37, kind);
+    assert.equal(ch.kind, kind);
+    assert.ok(ch.wordGroups.length >= 2, `Expected multi-word phrase for ${kind}`);
+    assert.ok(ch.flatSyllables.length >= 4);
+    const expectedDistractors = ch.flatSyllables.length <= 3 ? 2 : ch.flatSyllables.length <= 5 ? 1 : 0;
+    assert.equal(ch.tiles.length, ch.flatSyllables.length + expectedDistractors);
+
+    const tileTexts = ch.tiles.map((t) => t.text);
+    for (const s of ch.flatSyllables) {
+      assert.ok(tileTexts.includes(s), `Missing syllable "${s}" in tiles for kind ${kind}`);
+    }
+    if (ch.flatSyllables.length > 1) {
+      assert.notDeepEqual(tileTexts.slice(0, ch.flatSyllables.length), ch.flatSyllables);
+    }
+  }
+
+  // Evaluation handles duplicate syllables (ТЕП·ЛЕ КА·КА·О) and rejects wrong taps
+  const cocoaCh = createSyllableChallenge('bunny', 'bear', 'honey', 'cocoa', () => 0.42, 'return_gift');
+  assert.deepEqual(cocoaCh.flatSyllables, ['ТЕП', 'ЛЕ', 'КА', 'КА', 'О']);
+  const tepTile = cocoaCh.tiles.find((t) => t.text === 'ТЕП')!;
+  const leTile = cocoaCh.tiles.find((t) => t.text === 'ЛЕ')!;
+  const kaTiles = cocoaCh.tiles.filter((t) => t.text === 'КА');
+  const oTile = cocoaCh.tiles.find((t) => t.text === 'О')!;
+  assert.equal(kaTiles.length, 2);
+
+  // Wrong syllable first
+  const wrongFirst = evaluateSyllableTap(cocoaCh, [], oTile.id);
+  assert.equal(wrongFirst.accepted, false);
+  assert.equal(wrongFirst.completed, false);
+  assert.ok(wrongFirst.message.length > 0);
+
+  const s1 = evaluateSyllableTap(cocoaCh, [], tepTile.id);
+  assert.equal(s1.accepted, true);
+  const s2 = evaluateSyllableTap(cocoaCh, s1.nextPlacedIds, leTile.id);
+  assert.equal(s2.accepted, true);
+
+  // Second КА tile works for slot 2, then first КА tile for slot 3, then О for slot 4
+  const s3 = evaluateSyllableTap(cocoaCh, s2.nextPlacedIds, kaTiles[1].id);
+  assert.equal(s3.accepted, true);
+  assert.equal(s3.completed, false);
+
+  const dupTap = evaluateSyllableTap(cocoaCh, s3.nextPlacedIds, kaTiles[1].id);
+  assert.equal(dupTap.accepted, false);
+  assert.equal(dupTap.message, '');
+
+  const s4 = evaluateSyllableTap(cocoaCh, s3.nextPlacedIds, kaTiles[0].id);
+  assert.equal(s4.accepted, true);
+  assert.equal(s4.completed, false);
+
+  const s5 = evaluateSyllableTap(cocoaCh, s4.nextPlacedIds, oTile.id);
+  assert.equal(s5.accepted, true);
+  assert.equal(s5.completed, true);
+  assert.equal(s5.message, cocoaCh.spokenSuccess);
+
+  // Mission branching: toddler stays null; explorer chooses syllables (<0.5) or host_prep (>=0.5)
+  const toddler = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.2);
+  assert.equal(toddler.explorerStep4Type, null);
+  assert.equal(toddler.syllableChallenge, null);
+
+  const explorerSyl = createVisitMission('bunny', 'bear', 'explorer', 0, () => 0.2);
+  assert.equal(explorerSyl.explorerStep4Type, 'syllables');
+  assert.ok(explorerSyl.syllableChallenge !== null);
+
+  const explorerPrep = createVisitMission('bunny', 'bear', 'explorer', 0, () => 0.8);
+  assert.equal(explorerPrep.explorerStep4Type, 'host_prep');
+  assert.ok(explorerPrep.syllableChallenge !== null);
+});
+
+test('detectSmartCropRect and scaleCropRect trim margins/frames cleanly without cutting full-bleed art or cool skies', () => {
+  const makeBuffer = (w: number, h: number, fill: [number, number, number]) => {
+    const buf = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      buf[i * 4] = fill[0];
+      buf[i * 4 + 1] = fill[1];
+      buf[i * 4 + 2] = fill[2];
+      buf[i * 4 + 3] = 255;
+    }
+    return buf;
+  };
+  const paintRect = (
+    buf: Uint8ClampedArray,
+    w: number,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    rgb: [number, number, number],
+    texture = false
+  ) => {
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const i = (y * w + x) * 4;
+        const delta = texture ? ((x * 13 + y * 29) % 35) - 17 : 0;
+        buf[i] = Math.max(0, Math.min(255, rgb[0] + delta));
+        buf[i + 1] = Math.max(0, Math.min(255, rgb[1] + delta));
+        buf[i + 2] = Math.max(0, Math.min(255, rgb[2] + delta));
+      }
+    }
+  };
+
+  const w = 200;
+  const h = 150;
+
+  // 1. Full-bleed dark/saturated texture -> untouched
+  const fullBleed = makeBuffer(w, h, [72, 110, 62]);
+  paintRect(fullBleed, w, 0, 0, w, h, [72, 110, 62], true);
+  const fullCrop = detectSmartCropRect(fullBleed, w, h);
+  assert.equal(fullCrop.wasCropped, false);
+  assert.deepEqual({ x: fullCrop.x, y: fullCrop.y, width: fullCrop.width, height: fullCrop.height }, { x: 0, y: 0, width: w, height: h });
+
+  // 2. Cream margin around painted interior -> cleanly trimmed on all 4 sides
+  const creamMargin = makeBuffer(w, h, [246, 239, 224]);
+  paintRect(creamMargin, w, 18, 12, 180, 136, [95, 135, 78], true);
+  const marginCrop = detectSmartCropRect(creamMargin, w, h);
+  assert.equal(marginCrop.wasCropped, true);
+  assert.ok(marginCrop.x >= 16 && marginCrop.x <= 19, `x=${marginCrop.x}`);
+  assert.ok(marginCrop.y >= 10 && marginCrop.y <= 13, `y=${marginCrop.y}`);
+  assert.ok(marginCrop.x + marginCrop.width >= 179 && marginCrop.x + marginCrop.width <= 182);
+  assert.ok(marginCrop.y + marginCrop.height >= 135 && marginCrop.y + marginCrop.height <= 138);
+
+  // 3. Thin decorative ink frame surrounded by cream paper -> bridges frame line to the painting
+  const framed = makeBuffer(w, h, [248, 242, 228]);
+  // 2px dark ink frame around [10..190, 8..142]
+  paintRect(framed, w, 10, 8, 190, 10, [68, 52, 42]);
+  paintRect(framed, w, 10, 140, 190, 142, [68, 52, 42]);
+  paintRect(framed, w, 10, 8, 12, 142, [68, 52, 42]);
+  paintRect(framed, w, 188, 8, 190, 142, [68, 52, 42]);
+  // Inner painting starts after 4px cream gap
+  paintRect(framed, w, 18, 16, 182, 134, [112, 92, 64], true);
+  const framedCrop = detectSmartCropRect(framed, w, h);
+  assert.equal(framedCrop.wasCropped, true);
+  assert.ok(framedCrop.x >= 15 && framedCrop.x <= 19, `framed x=${framedCrop.x}`);
+  assert.ok(framedCrop.y >= 13 && framedCrop.y <= 17, `framed y=${framedCrop.y}`);
+
+  // 4. Top/bottom-only cream bands with pale cool blue sky right below -> preserves sky and full left/right
+  const topBottom = makeBuffer(w, h, [246, 239, 224]);
+  paintRect(topBottom, w, 0, 22, w, 75, [202, 224, 244]); // pale cool blue sky (b - r = 42 > 12)
+  paintRect(topBottom, w, 0, 75, w, 126, [88, 142, 74], true); // meadow to left/right edges
+  const tbCrop = detectSmartCropRect(topBottom, w, h);
+  assert.equal(tbCrop.wasCropped, true);
+  assert.equal(tbCrop.x, 0);
+  assert.equal(tbCrop.width, w);
+  assert.ok(tbCrop.y >= 20 && tbCrop.y <= 23, `tb y=${tbCrop.y}`);
+  assert.ok(tbCrop.y + tbCrop.height >= 125 && tbCrop.y + tbCrop.height <= 128);
+
+  // 5. scaleCropRect maps coordinates proportionally back to native image dimensions
+  const scaled = scaleCropRect({ x: 20, y: 15, width: 160, height: 120, wasCropped: true }, 200, 150, 1200, 900);
+  assert.deepEqual(scaled, { x: 120, y: 90, width: 960, height: 720, wasCropped: true });
+  const untouched = scaleCropRect(fullCrop, w, h, 1200, 896);
+  assert.deepEqual(untouched, { x: 0, y: 0, width: 1200, height: 896, wasCropped: false });
+});

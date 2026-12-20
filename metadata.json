@@ -1,0 +1,8 @@
+{
+  "name": "Звірята в гості",
+  "description": "Весела дитяча навчальна гра про лісових звірят, що ходять у гості з подарунками, тренуючи пам'ять, цифри, лічбу та український алфавіт.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

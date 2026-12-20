@@ -1,0 +1,501 @@
+import React from 'react';
+import {
+  AnimalCharacter,
+  CountingObjectInfo,
+  GiftVisualId,
+  UkrainianLetterInfo,
+  getVisitSceneImageUrl,
+} from '../game/data';
+import { VisitSceneStyle } from '../game/engine';
+import { makeCottageMemoryId, makeVisitMemoryId } from '../game/puzzles';
+import { useLongPressZoom } from './ImageZoomModal';
+import { useRecordMemoryShown } from './MemoryTrackerContext';
+
+const GIFT_RASTER_IMAGES: Record<GiftVisualId, string> = {
+  carrot: '/src/assets/images/items/carrot.jpg',
+  honey: '/src/assets/images/items/honey.jpg',
+  berry: '/src/assets/images/items/berry.jpg',
+  apple: '/src/assets/images/items/apple.jpg',
+  nut: '/src/assets/images/items/nut.jpg',
+  donut: '/src/assets/images/items/donut.jpg',
+  bell: '/src/assets/images/items/bell.jpg',
+  book: '/src/assets/images/items/book.jpg',
+  star: '/src/assets/images/items/star.jpg',
+  balloon: '/src/assets/images/items/balloon.jpg',
+  lantern: '/src/assets/images/items/lantern.jpg',
+  scarf: '/src/assets/images/items/scarf.jpg',
+  cheese: '/src/assets/images/alphabet/y_1.jpg',
+  cake: '/src/assets/images/alphabet/t_1.jpg',
+  candy: '/src/assets/images/alphabet/ts_1.jpg',
+  teapot: '/src/assets/images/alphabet/ch_1.jpg',
+  mitten: '/src/assets/images/alphabet/r_1.jpg',
+  necklace: '/src/assets/images/alphabet/n_1.jpg',
+  cabbage: '/src/assets/images/items/cabbage.jpg',
+  raspberry: '/src/assets/images/items/raspberry.jpg',
+  pie: '/src/assets/images/items/pie.jpg',
+  pear: '/src/assets/images/items/pear.jpg',
+  hazelnut: '/src/assets/images/items/hazelnut.jpg',
+  cookie: '/src/assets/images/items/cookie.jpg',
+  bun: '/src/assets/images/items/bun.jpg',
+  cocoa: '/src/assets/images/items/cocoa.jpg',
+  cherry: '/src/assets/images/items/cherry.jpg',
+  music_box: '/src/assets/images/items/music_box.jpg',
+  kite: '/src/assets/images/items/kite.jpg',
+  pinwheel: '/src/assets/images/items/pinwheel.jpg',
+  wreath: '/src/assets/images/items/wreath.jpg',
+  umbrella: '/src/assets/images/items/umbrella.jpg',
+  compass: '/src/assets/images/items/compass.jpg',
+  paints: '/src/assets/images/alphabet/f_1.jpg',
+  pencil: '/src/assets/images/alphabet/o_1.jpg',
+  tulip: '/src/assets/images/alphabet/t_2.jpg',
+  yoyo: '/src/assets/images/alphabet/j_2.jpg',
+  cap: '/src/assets/images/alphabet/sh_3.jpg',
+  boots: '/src/assets/images/alphabet/ch_3.jpg',
+  sled: '/src/assets/images/alphabet/ge_3.jpg',
+  rainbow: '/src/assets/images/alphabet/v_3.jpg',
+  icecream: '/src/assets/images/alphabet/e_1.jpg',
+  toy: '/src/assets/images/alphabet/i_1.jpg',
+};
+
+const GIFT_ALT_LABELS: Record<GiftVisualId, string> = {
+  carrot: 'Морквинка',
+  honey: 'Баночка меду',
+  berry: 'Лісові суниці',
+  apple: 'Солодке яблучко',
+  nut: 'Золоті жолуді',
+  donut: 'Теплий бублик',
+  bell: 'Дзвіночок',
+  book: 'Книжечка казок',
+  star: 'Чарівна зірочка',
+  balloon: 'Повітряна кулька',
+  lantern: 'Ліхтарик',
+  scarf: 'Пухнастий шарфик',
+  cheese: 'Запашний сирок',
+  cake: 'Святковий тортик',
+  candy: 'Медова цукерка',
+  teapot: 'Блакитний чайничок',
+  mitten: 'Теплі рукавички',
+  necklace: 'Яскраве намисто',
+  cabbage: 'Свіжа капустка',
+  raspberry: 'Солодка малинка',
+  pie: 'Рум’яний пиріжок',
+  pear: 'Соковита грушка',
+  hazelnut: 'Лісовий горішок',
+  cookie: 'Зоряне печиво',
+  bun: 'Пухка булочка',
+  cocoa: 'Тепле какао',
+  cherry: 'Стигла вишенька',
+  music_box: 'Музична скринька',
+  kite: 'Повітряний змій',
+  pinwheel: 'Веселий вітрячок',
+  wreath: 'Квітковий віночок',
+  umbrella: 'Веселкова парасолька',
+  compass: 'Лісовий компас',
+  paints: 'Яскраві фарби',
+  pencil: 'Чарівний олівець',
+  tulip: 'Весняний тюльпан',
+  yoyo: 'Веселе йо-йо',
+  cap: 'Тепла шапочка',
+  boots: 'Казковий чобіток',
+  sled: 'Дерев’яні санчата',
+  rainbow: 'Веселковий малюнок',
+  icecream: 'Морозиво ескімо',
+  toy: 'Лісова іграшка',
+};
+
+export function OwlCharacterSvg({ className = 'w-full h-full' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 180 180" className={className} aria-hidden="true">
+      <rect width="180" height="180" rx="24" fill="#F6F1E6" />
+      <ellipse cx="90" cy="154" rx="44" ry="10" fill="#E3DAC8" />
+      <ellipse cx="90" cy="105" rx="46" ry="48" fill="#6B75A8" stroke="#3B281E" strokeWidth="3.5" />
+      <ellipse cx="90" cy="116" rx="31" ry="33" fill="#F3E7D3" />
+      <path d="M72 106 Q80 112 88 106 M92 106 Q100 112 108 106 M78 122 Q90 128 102 122" fill="none" stroke="#C5B59B" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M46 92 Q32 114 52 134 Q58 118 56 98 Z" fill="#545E91" stroke="#3B281E" strokeWidth="3" />
+      <path d="M134 92 Q148 114 128 134 Q122 118 124 98 Z" fill="#545E91" stroke="#3B281E" strokeWidth="3" />
+      <path d="M52 60 L44 38 L68 52 Z" fill="#545E91" stroke="#3B281E" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M128 60 L136 38 L112 52 Z" fill="#545E91" stroke="#3B281E" strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="72" cy="76" r="20" fill="#FFF9EE" stroke="#3B281E" strokeWidth="3" />
+      <circle cx="108" cy="76" r="20" fill="#FFF9EE" stroke="#3B281E" strokeWidth="3" />
+      <circle cx="73" cy="76" r="8" fill="#3B281E" />
+      <circle cx="107" cy="76" r="8" fill="#3B281E" />
+      <circle cx="76" cy="73" r="3" fill="#FFFFFF" />
+      <circle cx="110" cy="73" r="3" fill="#FFFFFF" />
+      <ellipse cx="56" cy="88" rx="6" ry="4" fill="#F29B8E" opacity="0.7" />
+      <ellipse cx="124" cy="88" rx="6" ry="4" fill="#F29B8E" opacity="0.7" />
+      <path d="M84 82 L96 82 L90 94 Z" fill="#E9961A" stroke="#3B281E" strokeWidth="2.5" strokeLinejoin="round" />
+      <circle cx="72" cy="76" r="16" fill="none" stroke="#C97B1A" strokeWidth="2.5" />
+      <circle cx="108" cy="76" r="16" fill="none" stroke="#C97B1A" strokeWidth="2.5" />
+      <line x1="88" y1="76" x2="92" y2="76" stroke="#C97B1A" strokeWidth="2.5" />
+      <path d="M74 44 L90 36 L106 44 L90 52 Z" fill="#E9961A" stroke="#3B281E" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M72 150 L68 156 M76 150 L76 157 M80 150 L84 156" stroke="#E9961A" strokeWidth="3" strokeLinecap="round" />
+      <path d="M100 150 L96 156 M104 150 L104 157 M108 150 L112 156" stroke="#E9961A" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function DeerCharacterSvg({ className = 'w-full h-full' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 180 180" className={className} aria-hidden="true">
+      <rect width="180" height="180" rx="24" fill="#FAF1E8" />
+      <ellipse cx="90" cy="154" rx="44" ry="10" fill="#E6D8C8" />
+      {/* Ears */}
+      <ellipse cx="48" cy="64" rx="18" ry="11" transform="rotate(-22 48 64)" fill="#C98A4E" stroke="#3B281E" strokeWidth="3" />
+      <ellipse cx="132" cy="64" rx="18" ry="11" transform="rotate(22 132 64)" fill="#C98A4E" stroke="#3B281E" strokeWidth="3" />
+      <ellipse cx="49" cy="65" rx="10" ry="5" transform="rotate(-22 49 65)" fill="#F3C5B6" />
+      <ellipse cx="131" cy="65" rx="10" ry="5" transform="rotate(22 131 65)" fill="#F3C5B6" />
+      {/* Body */}
+      <path d="M62 110 Q90 98 118 110 L124 148 Q90 156 56 148 Z" fill="#C98A4E" stroke="#3B281E" strokeWidth="3.2" strokeLinejoin="round" />
+      <ellipse cx="90" cy="132" rx="17" ry="18" fill="#FBF2E4" />
+      {/* Spots */}
+      <circle cx="68" cy="122" r="3.5" fill="#FFF7EB" />
+      <circle cx="112" cy="124" r="3.5" fill="#FFF7EB" />
+      <circle cx="72" cy="136" r="2.8" fill="#FFF7EB" />
+      <circle cx="108" cy="138" r="2.8" fill="#FFF7EB" />
+      {/* Head */}
+      <ellipse cx="90" cy="78" rx="34" ry="30" fill="#D59659" stroke="#3B281E" strokeWidth="3.2" />
+      <ellipse cx="90" cy="89" rx="20" ry="15" fill="#FBF2E4" />
+      {/* Forehead spots */}
+      <circle cx="78" cy="59" r="3" fill="#FFF7EB" />
+      <circle cx="102" cy="59" r="3" fill="#FFF7EB" />
+      <circle cx="90" cy="54" r="2.5" fill="#FFF7EB" />
+      {/* Eyes */}
+      <circle cx="74" cy="74" r="6" fill="#3B281E" />
+      <circle cx="106" cy="74" r="6" fill="#3B281E" />
+      <circle cx="76" cy="72" r="2.2" fill="#FFFFFF" />
+      <circle cx="108" cy="72" r="2.2" fill="#FFFFFF" />
+      {/* Cheeks & Nose & Smile */}
+      <ellipse cx="64" cy="84" rx="5.5" ry="3.5" fill="#F29B8E" opacity="0.7" />
+      <ellipse cx="116" cy="84" rx="5.5" ry="3.5" fill="#F29B8E" opacity="0.7" />
+      <ellipse cx="90" cy="86" rx="5" ry="3.8" fill="#3B281E" />
+      <path d="M84 93 Q90 98 96 93" fill="none" stroke="#3B281E" strokeWidth="2.5" strokeLinecap="round" />
+      {/* Sky-blue ribbon bow */}
+      <path d="M74 104 L90 111 L74 118 Z" fill="#63A8D1" stroke="#3B281E" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M106 104 L90 111 L106 118 Z" fill="#63A8D1" stroke="#3B281E" strokeWidth="2.5" strokeLinejoin="round" />
+      <circle cx="90" cy="111" r="4.5" fill="#88C5E8" stroke="#3B281E" strokeWidth="2.3" />
+    </svg>
+  );
+}
+
+function AnimalFallbackSvg({ animalId }: { animalId: AnimalCharacter['id'] }) {
+  if (animalId === 'deer') {
+    return <DeerCharacterSvg className="w-full h-full" />;
+  }
+  return <OwlCharacterSvg className="w-full h-full" />;
+}
+
+export function MysteryFriendBadge({ className = 'w-20 h-20' }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`relative overflow-hidden rounded-full border-3 border-dashed border-[#3B281E]/30 bg-[#EFE6D2] flex items-center justify-center select-none ${className}`}
+    >
+      <span className="font-display text-3xl font-bold text-[#6E5849]">?</span>
+    </div>
+  );
+}
+
+export function AnimalPortrait({
+  animal,
+  className = 'w-24 h-24',
+  locked = false,
+}: {
+  animal: AnimalCharacter;
+  className?: string;
+  locked?: boolean;
+}) {
+  const [imgFailed, setImgFailed] = React.useState(false);
+  const longPressProps = useLongPressZoom({
+    title: animal.name,
+    subtitle: locked
+      ? 'Ще відкриється на галявині'
+      : `Хатинка №${animal.houseNumber} · ${animal.houseName}`,
+    imageUrl: imgFailed ? undefined : animal.imageUrl,
+    alt: animal.name,
+    locked,
+    fallbackSvg: <AnimalFallbackSvg animalId={animal.id} />,
+    softBgHex: animal.softBgHex,
+    isPortrait: true,
+  });
+
+  return (
+    <div
+      {...longPressProps}
+      data-zoomable="true"
+      className={`relative overflow-hidden rounded-full border-4 border-white shadow-sm flex items-center justify-center touch-callout-none select-none cursor-pointer ${className}`}
+      style={{ backgroundColor: animal.softBgHex }}
+    >
+      {animal.imageUrl && !imgFailed ? (
+        <img
+          src={animal.imageUrl}
+          alt={animal.name}
+          draggable={false}
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className={`w-full h-full object-cover pointer-events-none select-none ${locked ? 'grayscale opacity-45 contrast-75' : ''}`}
+        />
+      ) : (
+        <div className={`w-full h-full pointer-events-none select-none ${locked ? 'grayscale opacity-45' : ''}`}>
+          <AnimalFallbackSvg animalId={animal.id} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TreatFallbackSvg({ visual, className }: { visual: GiftVisualId; className: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <rect x="10" y="18" width="44" height="36" rx="8" fill="#FDF4E3" stroke="#3B281E" strokeWidth="2.8" />
+      <path d="M32 18 V54 M10 34 H54" stroke="#D95D39" strokeWidth="3.5" />
+      <circle cx="32" cy="14" r="5" fill="#D95D39" data-gift={visual} />
+    </svg>
+  );
+}
+
+export function TreatSvg({
+  visual,
+  className = 'w-12 h-12',
+}: {
+  visual: GiftVisualId;
+  className?: string;
+}) {
+  const [imgFailed, setImgFailed] = React.useState(false);
+  const src = GIFT_RASTER_IMAGES[visual];
+  const label = GIFT_ALT_LABELS[visual] ?? 'Подарунок';
+  const longPressProps = useLongPressZoom({
+    title: label,
+    imageUrl: !src || imgFailed ? undefined : src,
+    alt: label,
+    fallbackSvg: <TreatFallbackSvg visual={visual} className="w-52 h-52" />,
+  });
+
+  if (!src || imgFailed) {
+    return (
+      <span
+        {...longPressProps}
+        data-zoomable="true"
+        className={`inline-flex items-center justify-center touch-callout-none select-none cursor-pointer ${className}`}
+      >
+        <TreatFallbackSvg visual={visual} className="w-full h-full pointer-events-none" />
+      </span>
+    );
+  }
+
+  return (
+    <img
+      {...longPressProps}
+      data-zoomable="true"
+      src={src}
+      alt={label}
+      draggable={false}
+      referrerPolicy="no-referrer"
+      onError={() => setImgFailed(true)}
+      className={`${className} object-contain rounded-xl mix-blend-multiply select-none touch-callout-none cursor-pointer`}
+    />
+  );
+}
+
+export function AlphabetIllustration({
+  info,
+  className = 'w-24 h-24',
+}: {
+  info: UkrainianLetterInfo;
+  className?: string;
+}) {
+  const [imgFailed, setImgFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [info.imageUrl]);
+
+  const zoomTitle = `${info.letter} — ${info.word}`;
+  const zoomSubtitle =
+    info.spokenHint.trim() !== zoomTitle.trim() ? info.spokenHint : undefined;
+
+  const longPressProps = useLongPressZoom({
+    title: zoomTitle,
+    subtitle: zoomSubtitle,
+    imageUrl: imgFailed || !info.imageUrl ? undefined : info.imageUrl,
+    alt: info.word,
+    fallbackSvg: <TreatFallbackSvg visual={info.visual} className="w-52 h-52" />,
+  });
+
+  if (imgFailed || !info.imageUrl) {
+    return <TreatSvg visual={info.visual} className={className} />;
+  }
+
+  return (
+    <img
+      {...longPressProps}
+      data-zoomable="true"
+      src={info.imageUrl}
+      alt={info.word}
+      draggable={false}
+      referrerPolicy="no-referrer"
+      onError={() => setImgFailed(true)}
+      className={`${className} object-contain rounded-2xl mix-blend-multiply select-none touch-callout-none cursor-pointer`}
+    />
+  );
+}
+
+export function CountingObjectThumb({
+  item,
+  className = 'w-10 h-10 sm:w-11 sm:h-11',
+  dimmed = false,
+}: {
+  item: CountingObjectInfo;
+  className?: string;
+  dimmed?: boolean;
+}) {
+  const [imgFailed, setImgFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [item.imageUrl]);
+
+  const longPressProps = useLongPressZoom({
+    title: item.label,
+    imageUrl: imgFailed ? undefined : item.imageUrl,
+    alt: item.label,
+    fallbackSvg: <TreatFallbackSvg visual="star" className="w-52 h-52" />,
+  });
+
+  if (imgFailed) {
+    return (
+      <span
+        {...longPressProps}
+        data-zoomable="true"
+        className={`inline-flex items-center justify-center touch-callout-none select-none cursor-pointer ${
+          dimmed ? 'opacity-45 grayscale-[35%]' : ''
+        } ${className}`}
+      >
+        <TreatFallbackSvg visual="star" className="w-full h-full pointer-events-none" />
+      </span>
+    );
+  }
+
+  return (
+    <img
+      {...longPressProps}
+      data-zoomable="true"
+      src={item.imageUrl}
+      alt={item.label}
+      draggable={false}
+      referrerPolicy="no-referrer"
+      onError={() => setImgFailed(true)}
+      className={`${className} object-contain rounded-xl mix-blend-multiply select-none touch-callout-none cursor-pointer ${
+        dimmed ? 'opacity-45 grayscale-[35%]' : ''
+      }`}
+    />
+  );
+}
+
+export function CottageWelcomeScene({
+  host,
+  guest,
+  treatVisual,
+  sceneStyle = 'custom_interior',
+}: {
+  host: AnimalCharacter;
+  guest: AnimalCharacter;
+  treatVisual: GiftVisualId;
+  sceneStyle?: VisitSceneStyle;
+}) {
+  const [cottageFailed, setCottageFailed] = React.useState(false);
+  const customVisitSceneUrl = getVisitSceneImageUrl(guest.id, host.id);
+
+  React.useEffect(() => {
+    setCottageFailed(false);
+  }, [customVisitSceneUrl, host.cottageImageUrl, sceneStyle]);
+
+  const isCustomDualScene =
+    Boolean(customVisitSceneUrl) && !cottageFailed && sceneStyle !== 'cottage_overlay';
+  const sceneImageUrl =
+    isCustomDualScene && customVisitSceneUrl ? customVisitSceneUrl : host.cottageImageUrl;
+
+  useRecordMemoryShown(
+    cottageFailed
+      ? null
+      : isCustomDualScene
+        ? makeVisitMemoryId(guest.id, host.id)
+        : makeCottageMemoryId(host.id)
+  );
+
+  const longPressProps = useLongPressZoom({
+    title: `${host.houseName} · №${host.houseNumber}`,
+    subtitle: `${guest.shortName} у гостях у ${host.genitiveName}`,
+    imageUrl: cottageFailed ? undefined : sceneImageUrl,
+    alt: isCustomDualScene
+      ? `${guest.shortName} у гостях у ${host.genitiveName}`
+      : `${host.houseName} — ${host.name}`,
+    fallbackSvg: <OwlCharacterSvg className="w-64 h-64" />,
+    softBgHex: '#EEF6E6',
+    isLarge: true,
+  });
+
+  return (
+    <div
+      {...longPressProps}
+      data-zoomable="true"
+      data-scene-mode={isCustomDualScene ? 'custom-interior' : 'cottage-overlay'}
+      className="relative w-full max-w-[33.75rem] aspect-[4/4.2] rounded-3xl overflow-hidden border-4 border-[#3B281E]/25 shadow-lg bg-[#EEF6E6] touch-callout-none select-none cursor-pointer"
+    >
+      {!cottageFailed ? (
+        <img
+          src={sceneImageUrl}
+          alt={
+            isCustomDualScene
+              ? `${guest.shortName} у гостях у ${host.genitiveName}`
+              : `${host.houseName} — ${host.name}`
+          }
+          draggable={false}
+          referrerPolicy="no-referrer"
+          onError={() => setCottageFailed(true)}
+          className="w-full h-full object-cover select-none pointer-events-none"
+        />
+      ) : (
+        <div
+          className="w-full h-full flex items-center justify-center pointer-events-none"
+          style={{ background: 'linear-gradient(135deg, #EEF6E6 0%, #FDF4E3 100%)' }}
+        >
+          <AnimalPortrait animal={host} className="w-32 h-32" />
+        </div>
+      )}
+
+      {/* Subtle top scrim for cottage label */}
+      <div className="absolute inset-x-0 top-0 p-3 sm:p-4 bg-gradient-to-b from-[#3B281E]/65 via-[#3B281E]/25 to-transparent flex items-center justify-between pointer-events-none">
+        <span className="text-white font-display font-bold text-base sm:text-lg drop-shadow">
+          {host.houseName} · №{host.houseNumber}
+        </span>
+      </div>
+
+      {/* Visiting Guest overlaid onto the left welcome path spot when no bespoke interior scene exists */}
+      {!isCustomDualScene && (
+        <div className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 flex items-end gap-2 animate-hop-in">
+          <div className="relative">
+            <AnimalPortrait
+              animal={guest}
+              className="w-28 h-28 sm:w-40 sm:h-40 border-4 border-[#FFF9EE] shadow-xl"
+            />
+            <div className="absolute -right-4 -bottom-1 sm:-right-6 sm:-bottom-1 w-14 h-14 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-[#FFF9EE] border-2 sm:border-3 border-[#3B281E]/30 shadow-lg flex items-center justify-center overflow-hidden">
+              <TreatSvg visual={treatVisual} className="w-full h-full" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom welcome banner */}
+      <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#3B281E]/75 to-transparent pointer-events-none" />
+      <div
+        className={`absolute bottom-3 right-4 pointer-events-none ${
+          isCustomDualScene ? 'left-4 text-center' : 'max-w-[50%] text-right'
+        }`}
+      >
+        <span className="text-white font-display font-bold text-sm sm:text-base drop-shadow">
+          {guest.shortName} у гостях у {host.genitiveName}!
+        </span>
+      </div>
+    </div>
+  );
+}
