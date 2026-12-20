@@ -1442,6 +1442,7 @@ test('Secret scale sequence unlocks all animals and all 144 stories only when ex
     ANIMAL_STORIES.map((s) => s.id),
     5000
   );
+  assert.equal(unlocked.stars, 300);
   assert.equal(unlocked.unlockedAnimals.length, ANIMALS.length);
   assert.deepEqual(unlocked.unlockedAnimals, fresh.animalOrder);
   assert.ok(unlocked.visitsCompleted >= 14);
@@ -1459,12 +1460,13 @@ test('Secret scale sequence unlocks all animals and all 144 stories only when ex
   const expectedGivenVisuals = new Set(ANIMALS.flatMap((a) => a.favoriteTreatIds));
   assert.equal(givenGifts.length, expectedGivenVisuals.size);
 
-  // Triggering a second time is idempotent and does not duplicate gift entries
+  // Triggering a second time is idempotent, resets stars to 300, and does not duplicate gift entries
   const unlockedAgain = unlockAllAnimalsAndStories(
-    unlocked,
+    { ...unlocked, stars: 12 },
     ANIMAL_STORIES.map((s) => s.id),
     6000
   );
+  assert.equal(unlockedAgain.stars, 300);
   assert.equal(unlockedAgain.giftShelf.length, unlocked.giftShelf.length);
   assert.equal(unlockedAgain.readStoryIds.length, unlocked.readStoryIds.length);
   assert.equal(unlocked.unlockedMemoryIds.length, getAllMemoryItems().length);

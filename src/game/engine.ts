@@ -1268,6 +1268,7 @@ export function unlockAllAnimalsAndStories(
 
   return {
     ...progress,
+    stars: 300,
     visitsCompleted,
     unlockedAnimals,
     giftShelf: [...progress.giftShelf, ...addedGifts],
