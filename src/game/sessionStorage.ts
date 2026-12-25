@@ -21,6 +21,9 @@ const VALID_VISIT_STEPS = new Set<string>([
   'compare',
   'missing_number',
   'fair_share',
+  'syllable_count',
+  'word_anagram',
+  'read_match',
   'host_prep',
   'syllables',
   'knock_door',
@@ -36,6 +39,9 @@ export type PersistedVisitStep =
   | 'compare'
   | 'missing_number'
   | 'fair_share'
+  | 'syllable_count'
+  | 'word_anagram'
+  | 'read_match'
   | 'host_prep'
   | 'syllables'
   | 'knock_door'
@@ -61,6 +67,9 @@ export interface VisitDraftState {
   letterChallengeDone: boolean;
   mathTaskDone?: boolean;
   fairShareState?: FairShareState | null;
+  literacyTaskDone?: boolean;
+  syllableCountClaps?: number;
+  placedAnagramIds?: string[];
   hostPrepIds: string[];
   hostPrepDone: boolean;
   placedSyllableIds: string[];
@@ -262,6 +271,12 @@ export function loadVisitDraft(mission: VisitMission): VisitDraftState | null {
         )
           ? { itemLocations: [...parsed.fairShareState.itemLocations] }
           : null,
+      literacyTaskDone: parsed.literacyTaskDone === true,
+      syllableCountClaps:
+        typeof parsed.syllableCountClaps === 'number' && parsed.syllableCountClaps >= 0
+          ? Math.floor(parsed.syllableCountClaps)
+          : 0,
+      placedAnagramIds: isStringArray(parsed.placedAnagramIds) ? parsed.placedAnagramIds : [],
       hostPrepIds: isStringArray(parsed.hostPrepIds) ? parsed.hostPrepIds : [],
       hostPrepDone: parsed.hostPrepDone === true,
       placedSyllableIds: isStringArray(parsed.placedSyllableIds) ? parsed.placedSyllableIds : [],

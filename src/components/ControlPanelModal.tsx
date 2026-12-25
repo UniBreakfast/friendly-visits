@@ -1,10 +1,12 @@
 import React from 'react';
 import {
   BookOpen,
+  BookOpenCheck,
   ChevronDown,
   ChevronUp,
   DoorOpen,
   Divide,
+  Hand,
   ListOrdered,
   Minus,
   Plus,
@@ -13,6 +15,7 @@ import {
   Scale,
   ShoppingBasket,
   SlidersHorizontal,
+  SpellCheck2,
   Utensils,
   X,
 } from 'lucide-react';
@@ -32,6 +35,7 @@ import {
   type LetterPoolMode,
   type MissingPositionSetting,
   type StagesPerVisitOption,
+  type SyllableCountModeSetting,
   type TaskAvailability,
   type TaskGroupId,
   type TaskSettings,
@@ -54,6 +58,9 @@ const GROUP_ICONS: Record<TaskGroupId, React.ComponentType<{ className?: string 
   compare: Scale,
   missingNumber: ListOrdered,
   fairShare: Divide,
+  syllableCount: Hand,
+  wordAnagram: SpellCheck2,
+  readMatch: BookOpenCheck,
   hostPrep: Utensils,
   syllables: Puzzle,
   door: DoorOpen,
@@ -298,6 +305,39 @@ function getGroupSummary(groupId: TaskGroupId, settings: TaskSettings): string {
           : `${settings.fairShare.plateCount} тар.`;
       return `${avail} · ${platesLabel}${settings.fairShare.allowRemainder ? ' · з залишком' : ''}`;
     }
+    case 'syllableCount': {
+      if (!settings.syllableCount.enabled) return 'Вимкнено';
+      const avail = settings.syllableCount.availability === 'always' ? 'завжди' : 'з 4+';
+      const modeLabel =
+        settings.syllableCount.mode === 'auto'
+          ? 'авто'
+          : settings.syllableCount.mode === 'clap'
+            ? 'плескіт'
+            : 'число';
+      const maxLabel =
+        settings.syllableCount.maxSyllables === 'auto'
+          ? 'авто'
+          : `до ${settings.syllableCount.maxSyllables}`;
+      return `${avail} · ${modeLabel} · ${maxLabel} скл.`;
+    }
+    case 'wordAnagram': {
+      if (!settings.wordAnagram.enabled) return 'Вимкнено';
+      const avail = settings.wordAnagram.availability === 'always' ? 'завжди' : 'з 4+';
+      const lenLabel =
+        settings.wordAnagram.maxWordLength === 'auto'
+          ? 'авто'
+          : `до ${settings.wordAnagram.maxWordLength} літ.`;
+      return `${avail} · ${lenLabel}${settings.wordAnagram.distractorCount > 0 ? ` · +${settings.wordAnagram.distractorCount}` : ''}`;
+    }
+    case 'readMatch': {
+      if (!settings.readMatch.enabled) return 'Вимкнено';
+      const avail = settings.readMatch.availability === 'always' ? 'завжди' : 'з 4+';
+      const chLabel =
+        settings.readMatch.choiceCount === 'auto'
+          ? 'авто'
+          : `${settings.readMatch.choiceCount} карт.`;
+      return `${avail} · ${chLabel}${settings.readMatch.showSyllableSplit ? ' · склади' : ''}`;
+    }
     case 'hostPrep': {
       const modeCount =
         (settings.hostPrep.clearExtrasEnabled ? 1 : 0) +
@@ -405,6 +445,12 @@ export function ControlPanelModal({
         return settings.missingNumber.enabled;
       case 'fairShare':
         return settings.fairShare.enabled;
+      case 'syllableCount':
+        return settings.syllableCount.enabled;
+      case 'wordAnagram':
+        return settings.wordAnagram.enabled;
+      case 'readMatch':
+        return settings.readMatch.enabled;
       case 'hostPrep':
         return settings.hostPrep.clearExtrasEnabled || settings.hostPrep.setTableEnabled;
       case 'syllables':
@@ -459,6 +505,33 @@ export function ControlPanelModal({
           ...settings,
           fairShare: {
             ...settings.fairShare,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'syllableCount':
+        applyChange({
+          ...settings,
+          syllableCount: {
+            ...settings.syllableCount,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'wordAnagram':
+        applyChange({
+          ...settings,
+          wordAnagram: {
+            ...settings.wordAnagram,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'readMatch':
+        applyChange({
+          ...settings,
+          readMatch: {
+            ...settings.readMatch,
             enabled: !active,
           },
         });
@@ -1252,6 +1325,327 @@ export function ControlPanelModal({
                               fairShare: {
                                 ...settings.fairShare,
                                 allowRemainder: !settings.fairShare.allowRemainder,
+                              },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'syllableCount' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-syllable-count"
+                          label="Увімкнути «Порахуй склади»"
+                          hint="Рахування складів числом або плесканням"
+                          enabled={settings.syllableCount.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              syllableCount: {
+                                ...settings.syllableCount,
+                                enabled: !settings.syllableCount.enabled,
+                              },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<TaskAvailability>
+                          label="Доступність"
+                          value={settings.syllableCount.availability}
+                          disabled={!settings.syllableCount.enabled}
+                          testIdPrefix="syllable-count-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Тільки Дослідник' },
+                            { value: 'always', label: 'Завжди' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              syllableCount: { ...settings.syllableCount, availability },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<SyllableCountModeSetting>
+                          label="Режим"
+                          value={settings.syllableCount.mode}
+                          disabled={!settings.syllableCount.enabled}
+                          testIdPrefix="syllable-count-mode"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'choose_number', label: 'Число' },
+                            { value: 'clap', label: 'Плескіт' },
+                          ]}
+                          onSelect={(mode) =>
+                            applyChange({
+                              ...settings,
+                              syllableCount: { ...settings.syllableCount, mode },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<AutoOption<3 | 4 | 5>>
+                          label="Максимум складів"
+                          value={settings.syllableCount.maxSyllables}
+                          disabled={!settings.syllableCount.enabled}
+                          testIdPrefix="syllable-count-max"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 3, label: '3' },
+                            { value: 4, label: '4' },
+                            { value: 5, label: '5' },
+                          ]}
+                          onSelect={(maxSyllables) =>
+                            applyChange({
+                              ...settings,
+                              syllableCount: { ...settings.syllableCount, maxSyllables },
+                            })
+                          }
+                        />
+
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-xs font-extrabold text-[#5D473A]">Теми слів</span>
+                          <div className="flex flex-wrap gap-2">
+                            {(
+                              [
+                                ['alphabet', 'Абетка'],
+                                ['animal', 'Звірята'],
+                                ['treat', 'Смаколики'],
+                              ] as const
+                            ).map(([themeKey, label]) => {
+                              const checked = settings.syllableCount.themes[themeKey];
+                              const activeCount =
+                                (settings.syllableCount.themes.alphabet ? 1 : 0) +
+                                (settings.syllableCount.themes.animal ? 1 : 0) +
+                                (settings.syllableCount.themes.treat ? 1 : 0);
+                              return (
+                                <button
+                                  key={themeKey}
+                                  type="button"
+                                  data-testid={`syllable-count-theme-${themeKey}`}
+                                  disabled={!settings.syllableCount.enabled || (checked && activeCount <= 1)}
+                                  onClick={() =>
+                                    applyChange({
+                                      ...settings,
+                                      syllableCount: {
+                                        ...settings.syllableCount,
+                                        themes: {
+                                          ...settings.syllableCount.themes,
+                                          [themeKey]: !checked,
+                                        },
+                                      },
+                                    })
+                                  }
+                                  className={`px-3 py-1.5 rounded-xl border-2 text-xs font-extrabold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                    checked
+                                      ? 'bg-[#2D6A4F] border-[#2D6A4F] text-white'
+                                      : 'bg-white border-[#3B281E]/18 text-[#5D473A]'
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {group.id === 'wordAnagram' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-word-anagram"
+                          label="Увімкнути «Слово з літер»"
+                          hint="Зібрати слово з розсипаних літер по порядку"
+                          enabled={settings.wordAnagram.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              wordAnagram: {
+                                ...settings.wordAnagram,
+                                enabled: !settings.wordAnagram.enabled,
+                              },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<TaskAvailability>
+                          label="Доступність"
+                          value={settings.wordAnagram.availability}
+                          disabled={!settings.wordAnagram.enabled}
+                          testIdPrefix="word-anagram-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Тільки Дослідник' },
+                            { value: 'always', label: 'Завжди' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              wordAnagram: { ...settings.wordAnagram, availability },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
+                          label="Макс. довжина слова"
+                          value={settings.wordAnagram.maxWordLength}
+                          disabled={!settings.wordAnagram.enabled}
+                          testIdPrefix="word-anagram-max-len"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 3, label: '3' },
+                            { value: 4, label: '4' },
+                            { value: 5, label: '5' },
+                            { value: 6, label: '6' },
+                          ]}
+                          onSelect={(maxWordLength) =>
+                            applyChange({
+                              ...settings,
+                              wordAnagram: { ...settings.wordAnagram, maxWordLength },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<0 | 1 | 2>
+                          label="Зайві літери-пастки"
+                          value={settings.wordAnagram.distractorCount}
+                          disabled={!settings.wordAnagram.enabled}
+                          testIdPrefix="word-anagram-distractors"
+                          options={[
+                            { value: 0, label: '0' },
+                            { value: 1, label: '1' },
+                            { value: 2, label: '2' },
+                          ]}
+                          onSelect={(distractorCount) =>
+                            applyChange({
+                              ...settings,
+                              wordAnagram: { ...settings.wordAnagram, distractorCount },
+                            })
+                          }
+                        />
+
+                        <ToggleRow
+                          testId="toggle-word-anagram-outline"
+                          label="Підказка контуром"
+                          hint="Показувати ледь помітні літери у клітинках"
+                          enabled={settings.wordAnagram.showHintOutline}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              wordAnagram: {
+                                ...settings.wordAnagram,
+                                showHintOutline: !settings.wordAnagram.showHintOutline,
+                              },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'readMatch' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-read-match"
+                          label="Увімкнути «Прочитай слово»"
+                          hint="Слово без автоозвучення — знайти правильну картинку"
+                          enabled={settings.readMatch.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              readMatch: {
+                                ...settings.readMatch,
+                                enabled: !settings.readMatch.enabled,
+                              },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<TaskAvailability>
+                          label="Доступність"
+                          value={settings.readMatch.availability}
+                          disabled={!settings.readMatch.enabled}
+                          testIdPrefix="read-match-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Тільки Дослідник' },
+                            { value: 'always', label: 'Завжди' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              readMatch: { ...settings.readMatch, availability },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<AutoOption<4 | 5 | 6 | 8 | 10>>
+                          label="Макс. довжина слова"
+                          value={settings.readMatch.maxWordLength}
+                          disabled={!settings.readMatch.enabled}
+                          testIdPrefix="read-match-max-len"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 4, label: '4' },
+                            { value: 5, label: '5' },
+                            { value: 6, label: '6' },
+                            { value: 8, label: '8' },
+                            { value: 10, label: '10' },
+                          ]}
+                          onSelect={(maxWordLength) =>
+                            applyChange({
+                              ...settings,
+                              readMatch: { ...settings.readMatch, maxWordLength },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
+                          label="Кількість картинок"
+                          value={settings.readMatch.choiceCount}
+                          disabled={!settings.readMatch.enabled}
+                          testIdPrefix="read-match-choices"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 3, label: '3' },
+                            { value: 4, label: '4' },
+                            { value: 5, label: '5' },
+                            { value: 6, label: '6' },
+                          ]}
+                          onSelect={(choiceCount) =>
+                            applyChange({
+                              ...settings,
+                              readMatch: { ...settings.readMatch, choiceCount },
+                            })
+                          }
+                        />
+
+                        <ToggleRow
+                          testId="toggle-read-match-audio-hint"
+                          label="Кнопка «Послухати»"
+                          hint="Дозволити підказку голосом (без автоозвучення)"
+                          enabled={settings.readMatch.allowHintAudio}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              readMatch: {
+                                ...settings.readMatch,
+                                allowHintAudio: !settings.readMatch.allowHintAudio,
+                              },
+                            })
+                          }
+                        />
+
+                        <ToggleRow
+                          testId="toggle-read-match-syllable-split"
+                          label="Поділ на склади"
+                          hint="Показувати крапки між складами (напр., МЕ·ДОК)"
+                          enabled={settings.readMatch.showSyllableSplit}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              readMatch: {
+                                ...settings.readMatch,
+                                showSyllableSplit: !settings.readMatch.showSyllableSplit,
                               },
                             })
                           }

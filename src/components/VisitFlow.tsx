@@ -33,6 +33,11 @@ import {
   moveNextTableTreatToPlate,
   returnOnePlateTreatToTable,
 } from '../game/mathTasks';
+import {
+  evaluateReadMatchChoice,
+  evaluateSyllableCountAnswer,
+  evaluateWordAnagramTap,
+} from '../game/literacyTasks';
 import { loadVisitDraft, saveVisitDraft } from '../game/sessionStorage';
 import {
   ANIMAL_STORIES,
@@ -47,6 +52,11 @@ import { useLongPressZoom } from './ImageZoomModal';
 import { AlphabetIllustration, AnimalPortrait, CottageWelcomeScene, TreatSvg } from './StoryIcons';
 import { StoryNarratorModal, StoryReaderModal } from './StoryReaderModal';
 import { CompareStage, FairShareStage, MissingNumberStage } from './MathTaskStages';
+import {
+  ReadMatchStage,
+  SyllableCountStage,
+  WordAnagramStage,
+} from './LiteracyTaskStages';
 
 interface VisitFlowProps {
   mission: VisitMission;
@@ -65,6 +75,9 @@ type VisitStep =
   | 'compare'
   | 'missing_number'
   | 'fair_share'
+  | 'syllable_count'
+  | 'word_anagram'
+  | 'read_match'
   | 'host_prep'
   | 'syllables'
   | 'knock_door'
@@ -226,6 +239,15 @@ export function VisitFlow({
   const [mathTaskDone, setMathTaskDone] = React.useState<boolean>(
     () => initialDraft?.mathTaskDone ?? false
   );
+  const [literacyTaskDone, setLiteracyTaskDone] = React.useState<boolean>(
+    () => initialDraft?.literacyTaskDone ?? false
+  );
+  const [syllableCountClaps, setSyllableCountClaps] = React.useState<number>(
+    () => initialDraft?.syllableCountClaps ?? 0
+  );
+  const [placedAnagramIds, setPlacedAnagramIds] = React.useState<string[]>(
+    () => initialDraft?.placedAnagramIds ?? []
+  );
   const [fairShareState, setFairShareState] = React.useState<FairShareState>(() => {
     if (
       initialDraft?.fairShareState &&
@@ -368,6 +390,11 @@ export function VisitFlow({
   const activeMissingNumberChallenge =
     activeSlot?.missingNumberChallenge ?? mission.missingNumberChallenge;
   const activeFairShareChallenge = activeSlot?.fairShareChallenge ?? mission.fairShareChallenge;
+  const activeSyllableCountChallenge =
+    activeSlot?.syllableCountChallenge ?? mission.syllableCountChallenge;
+  const activeWordAnagramChallenge =
+    activeSlot?.wordAnagramChallenge ?? mission.wordAnagramChallenge;
+  const activeReadMatchChallenge = activeSlot?.readMatchChallenge ?? mission.readMatchChallenge;
   const activeHostPrep = activeSlot?.hostPrep ?? mission.hostPrep;
   const activeSyllableChallenge = activeSlot?.syllableChallenge ?? mission.syllableChallenge;
 
@@ -379,6 +406,12 @@ export function VisitFlow({
     mission.mathTaskType === 'missing_number' && Boolean(mission.missingNumberChallenge);
   const hasFairShareStep =
     mission.mathTaskType === 'fair_share' && Boolean(mission.fairShareChallenge);
+  const hasSyllableCountStep =
+    mission.literacyTaskType === 'syllable_count' && Boolean(mission.syllableCountChallenge);
+  const hasWordAnagramStep =
+    mission.literacyTaskType === 'word_anagram' && Boolean(mission.wordAnagramChallenge);
+  const hasReadMatchStep =
+    mission.literacyTaskType === 'read_match' && Boolean(mission.readMatchChallenge);
   const hasSyllablesStep =
     mission.explorerStep4Type === 'syllables' && mission.syllableChallenge !== null;
   const hasHostPrepStep =
@@ -409,6 +442,13 @@ export function VisitFlow({
         ? (['missing_number'] as VisitStep[])
         : hasFairShareStep
           ? (['fair_share'] as VisitStep[])
+          : []),
+    ...(hasSyllableCountStep
+      ? (['syllable_count'] as VisitStep[])
+      : hasWordAnagramStep
+        ? (['word_anagram'] as VisitStep[])
+        : hasReadMatchStep
+          ? (['read_match'] as VisitStep[])
           : []),
     ...(hasSyllablesStep
       ? (['syllables'] as VisitStep[])
@@ -542,6 +582,9 @@ export function VisitFlow({
     setPackCountDone(false);
     setMathTaskDone(false);
     setFairShareState(createFairShareState(freshFairShareTotal));
+    setLiteracyTaskDone(false);
+    setSyllableCountClaps(0);
+    setPlacedAnagramIds([]);
     setHostPrepIds([]);
     setHostPrepDone(false);
     setPlacedSyllableIds([]);
@@ -575,6 +618,9 @@ export function VisitFlow({
       letterChallengeDone,
       mathTaskDone,
       fairShareState,
+      literacyTaskDone,
+      syllableCountClaps,
+      placedAnagramIds,
       hostPrepIds,
       hostPrepDone,
       placedSyllableIds,
@@ -595,6 +641,9 @@ export function VisitFlow({
     letterChallengeDone,
     mathTaskDone,
     fairShareState,
+    literacyTaskDone,
+    syllableCountClaps,
+    placedAnagramIds,
     hostPrepIds,
     hostPrepDone,
     placedSyllableIds,
@@ -622,6 +671,14 @@ export function VisitFlow({
     } else if (slot.kind === 'fair_share') {
       setMathTaskDone(false);
       setFairShareState(createFairShareState(slot.fairShareChallenge?.totalCount ?? 0));
+    } else if (slot.kind === 'syllable_count') {
+      setLiteracyTaskDone(false);
+      setSyllableCountClaps(0);
+    } else if (slot.kind === 'word_anagram') {
+      setLiteracyTaskDone(false);
+      setPlacedAnagramIds([]);
+    } else if (slot.kind === 'read_match') {
+      setLiteracyTaskDone(false);
     } else if (slot.kind === 'host_prep') {
       setHostPrepIds([]);
       setHostPrepDone(false);
@@ -642,6 +699,9 @@ export function VisitFlow({
     const compareCh = slot?.compareChallenge ?? mission.compareChallenge;
     const missingCh = slot?.missingNumberChallenge ?? mission.missingNumberChallenge;
     const fairCh = slot?.fairShareChallenge ?? mission.fairShareChallenge;
+    const sylCountCh = slot?.syllableCountChallenge ?? mission.syllableCountChallenge;
+    const anagramCh = slot?.wordAnagramChallenge ?? mission.wordAnagramChallenge;
+    const readMatchCh = slot?.readMatchChallenge ?? mission.readMatchChallenge;
     const sylCh = slot?.syllableChallenge ?? mission.syllableChallenge;
     const hpCh = slot?.hostPrep ?? mission.hostPrep;
 
@@ -693,6 +753,22 @@ export function VisitFlow({
     if (target === 'fair_share' && fairCh) {
       setStep('fair_share');
       soundEngine.speakUk([fairCh.spokenPrompt], speechDelayMs);
+      return;
+    }
+    if (target === 'syllable_count' && sylCountCh) {
+      setStep('syllable_count');
+      soundEngine.speakUk([sylCountCh.spokenPrompt, sylCountCh.word], speechDelayMs);
+      return;
+    }
+    if (target === 'word_anagram' && anagramCh) {
+      setStep('word_anagram');
+      soundEngine.speakUk([anagramCh.spokenPrompt, anagramCh.word], speechDelayMs);
+      return;
+    }
+    if (target === 'read_match' && readMatchCh) {
+      setStep('read_match');
+      // Never auto-play the target word on A7 so the child reads it independently!
+      soundEngine.speakUk([readMatchCh.spokenPrompt], speechDelayMs);
       return;
     }
     if (target === 'syllables' && sylCh) {
@@ -1193,12 +1269,130 @@ export function VisitFlow({
     }
   };
 
+  const handleSyllableCountChoose = (count: number) => {
+    if (!activeSyllableCountChallenge || literacyTaskDone) return;
+    const res = evaluateSyllableCountAnswer(activeSyllableCountChallenge, count);
+    if (res.correct) {
+      setLiteracyTaskDone(true);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Склади пораховано!',
+          cueVolume: 0.62,
+          minDelayMs: 950,
+        },
+        () => {
+          advanceFromCurrentStage('syllable_count');
+        }
+      );
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(activeSyllableCountChallenge.mode === 'clap' ? 'sylcount-clap' : `sylcount-${count}`);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
+  const handleSyllableClap = () => {
+    if (!activeSyllableCountChallenge || literacyTaskDone) return;
+    const next = Math.min(activeSyllableCountChallenge.maxSyllables + 2, syllableCountClaps + 1);
+    setSyllableCountClaps(next);
+    soundEngine.playWoodKnock(next);
+    setFeedback('');
+  };
+
+  const handleSyllableUndoClap = () => {
+    if (literacyTaskDone || syllableCountClaps === 0) return;
+    setSyllableCountClaps((prev) => Math.max(0, prev - 1));
+    soundEngine.playPop();
+    setFeedback('');
+  };
+
+  const handleWordAnagramTap = (tileId: string) => {
+    if (!activeWordAnagramChallenge || literacyTaskDone) return;
+    const res = evaluateWordAnagramTap(activeWordAnagramChallenge, placedAnagramIds, tileId);
+    if (!res.accepted) {
+      if (res.message) {
+        setMistakesCount((prev) => prev + 1);
+        soundEngine.playSoftHint();
+        soundEngine.speakUk(res.spokenChunks);
+        setFeedbackTone('hint');
+        setFeedback(res.message);
+        setWiggleKey(tileId);
+        setTimeout(() => setWiggleKey(null), 400);
+      }
+      return;
+    }
+    setPlacedAnagramIds(res.nextPlacedIds);
+    setFeedbackTone('good');
+    setFeedback(res.message);
+    if (res.completed) {
+      setLiteracyTaskDone(true);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Слово складено!',
+          cueVolume: 0.62,
+          minDelayMs: 950,
+        },
+        () => {
+          advanceFromCurrentStage('word_anagram');
+        }
+      );
+    } else {
+      soundEngine.playCountNote(res.nextPlacedIds.length);
+    }
+  };
+
+  const handleReadMatchChoose = (optionId: string) => {
+    if (!activeReadMatchChallenge || literacyTaskDone) return;
+    const res = evaluateReadMatchChoice(activeReadMatchChallenge, optionId);
+    if (res.correct) {
+      setLiteracyTaskDone(true);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Слово прочитано!',
+          cueVolume: 0.62,
+          minDelayMs: 950,
+        },
+        () => {
+          advanceFromCurrentStage('read_match');
+        }
+      );
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(optionId);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
   const STAGE_LABELS: Record<VisitStageKind, string> = {
     pack_letter: 'Літера',
     pack_count: 'Лічба',
     compare: 'Порівняй',
     missing_number: 'Сусіди',
     fair_share: 'Поділи',
+    syllable_count: 'Склади №',
+    word_anagram: 'Анаграма',
+    read_match: 'Читання',
     host_prep: 'Стіл',
     syllables: 'Склади',
     knock_door: 'У гості',
@@ -1227,6 +1421,13 @@ export function VisitFlow({
             ? [{ key: 'missing_number', label: 'Сусіди', isActive: step === 'missing_number' }]
             : hasFairShareStep
               ? [{ key: 'fair_share', label: 'Поділи', isActive: step === 'fair_share' }]
+              : []),
+        ...(hasSyllableCountStep
+          ? [{ key: 'syllable_count', label: 'Склади №', isActive: step === 'syllable_count' }]
+          : hasWordAnagramStep
+            ? [{ key: 'word_anagram', label: 'Анаграма', isActive: step === 'word_anagram' }]
+            : hasReadMatchStep
+              ? [{ key: 'read_match', label: 'Читання', isActive: step === 'read_match' }]
               : []),
         ...(hasSyllablesStep
           ? [{ key: 'syllables', label: 'Склади', isActive: step === 'syllables' }]
@@ -1715,6 +1916,62 @@ export function VisitFlow({
           onNext={() => {
             if (!skipPendingTransition()) {
               advanceFromCurrentStage('fair_share');
+            }
+          }}
+        />
+      )}
+
+      {/* A3: COUNT SYLLABLES */}
+      {step === 'syllable_count' && activeSyllableCountChallenge && (
+        <SyllableCountStage
+          challenge={activeSyllableCountChallenge}
+          clapCount={syllableCountClaps}
+          done={literacyTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onChooseNumber={handleSyllableCountChoose}
+          onClap={handleSyllableClap}
+          onUndoClap={handleSyllableUndoClap}
+          onCheckClaps={() => handleSyllableCountChoose(syllableCountClaps)}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('syllable_count');
+            }
+          }}
+        />
+      )}
+
+      {/* A6: WORD ANAGRAM */}
+      {step === 'word_anagram' && activeWordAnagramChallenge && (
+        <WordAnagramStage
+          challenge={activeWordAnagramChallenge}
+          placedTileIds={placedAnagramIds}
+          done={literacyTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onTapTile={handleWordAnagramTap}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('word_anagram');
+            }
+          }}
+        />
+      )}
+
+      {/* A7: READ AND MATCH PICTURE */}
+      {step === 'read_match' && activeReadMatchChallenge && (
+        <ReadMatchStage
+          challenge={activeReadMatchChallenge}
+          done={literacyTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onChooseOption={handleReadMatchChoose}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('read_match');
             }
           }}
         />

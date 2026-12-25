@@ -74,6 +74,37 @@ export interface FairShareTaskSettings {
   allowRemainder: boolean;
 }
 
+export type SyllableCountModeSetting = 'auto' | 'choose_number' | 'clap';
+
+export interface SyllableCountTaskSettings {
+  enabled: boolean;
+  availability: TaskAvailability;
+  mode: SyllableCountModeSetting;
+  maxSyllables: AutoOption<3 | 4 | 5>;
+  themes: {
+    alphabet: boolean;
+    animal: boolean;
+    treat: boolean;
+  };
+}
+
+export interface WordAnagramTaskSettings {
+  enabled: boolean;
+  availability: TaskAvailability;
+  maxWordLength: AutoOption<3 | 4 | 5 | 6>;
+  distractorCount: 0 | 1 | 2;
+  showHintOutline: boolean;
+}
+
+export interface ReadMatchTaskSettings {
+  enabled: boolean;
+  availability: TaskAvailability;
+  maxWordLength: AutoOption<4 | 5 | 6 | 8 | 10>;
+  choiceCount: AutoOption<3 | 4 | 5 | 6>;
+  allowHintAudio: boolean;
+  showSyllableSplit: boolean;
+}
+
 /**
  * Extensible configuration for all visit task types.
  * Future task types can be added as new top-level sections here and registered
@@ -88,6 +119,9 @@ export interface TaskSettings {
   compare: CompareTaskSettings;
   missingNumber: MissingNumberTaskSettings;
   fairShare: FairShareTaskSettings;
+  syllableCount: SyllableCountTaskSettings;
+  wordAnagram: WordAnagramTaskSettings;
+  readMatch: ReadMatchTaskSettings;
   hostPrep: HostPrepTaskSettings;
   syllables: SyllablesTaskSettings;
   door: DoorTaskSettings;
@@ -132,6 +166,24 @@ export const TASK_GROUP_REGISTRY: ReadonlyArray<TaskGroupDefinition> = [
     title: 'Поділи порівну',
     subtitle: 'Розкладання смаколиків між друзями',
     stageLabel: 'Поділи',
+  },
+  {
+    id: 'syllableCount',
+    title: 'Порахуй склади',
+    subtitle: 'Вибір кількості складів або плескіт',
+    stageLabel: 'Склади №',
+  },
+  {
+    id: 'wordAnagram',
+    title: 'Слово з літер',
+    subtitle: 'Збирання коротких слів з розсипаних літер',
+    stageLabel: 'Анаграма',
+  },
+  {
+    id: 'readMatch',
+    title: 'Прочитай слово',
+    subtitle: 'Самостійне читання й пошук картинки',
+    stageLabel: 'Читання',
   },
   {
     id: 'hostPrep',
@@ -234,6 +286,32 @@ export function createDefaultTaskSettings(): TaskSettings {
       maxTotal: 'auto',
       allowRemainder: false,
     },
+    syllableCount: {
+      enabled: true,
+      availability: 'explorer_only',
+      mode: 'auto',
+      maxSyllables: 'auto',
+      themes: {
+        alphabet: true,
+        animal: true,
+        treat: true,
+      },
+    },
+    wordAnagram: {
+      enabled: true,
+      availability: 'explorer_only',
+      maxWordLength: 'auto',
+      distractorCount: 0,
+      showHintOutline: true,
+    },
+    readMatch: {
+      enabled: true,
+      availability: 'explorer_only',
+      maxWordLength: 'auto',
+      choiceCount: 'auto',
+      allowHintAudio: true,
+      showSyllableSplit: false,
+    },
     hostPrep: {
       clearExtrasEnabled: true,
       setTableEnabled: true,
@@ -322,6 +400,13 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
   const rawCompare = obj.compare ?? {};
   const rawMissingNumber = obj.missingNumber ?? {};
   const rawFairShare = obj.fairShare ?? {};
+  const rawSyllableCount = obj.syllableCount ?? {};
+  const rawScThemes =
+    rawSyllableCount.themes && typeof rawSyllableCount.themes === 'object'
+      ? (rawSyllableCount.themes as Record<string, unknown>)
+      : {};
+  const rawWordAnagram = obj.wordAnagram ?? {};
+  const rawReadMatch = obj.readMatch ?? {};
   const rawHostPrep = obj.hostPrep ?? {};
   const rawTopics =
     rawHostPrep.topics && typeof rawHostPrep.topics === 'object'
@@ -479,6 +564,79 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
     allowRemainder: asBool(rawFairShare.allowRemainder, defaults.fairShare.allowRemainder),
   };
 
+  const rawScMode = rawSyllableCount.mode;
+  const scMode: SyllableCountModeSetting =
+    rawScMode === 'auto' || rawScMode === 'choose_number' || rawScMode === 'clap'
+      ? rawScMode
+      : defaults.syllableCount.mode;
+  const scAlpha = asBool(rawScThemes.alphabet, defaults.syllableCount.themes.alphabet);
+  const scAnimal = asBool(rawScThemes.animal, defaults.syllableCount.themes.animal);
+  const scTreat = asBool(rawScThemes.treat, defaults.syllableCount.themes.treat);
+  const syllableCount: SyllableCountTaskSettings = {
+    enabled: asBool(rawSyllableCount.enabled, defaults.syllableCount.enabled),
+    availability: asAvailability(
+      rawSyllableCount.availability,
+      defaults.syllableCount.availability
+    ),
+    mode: scMode,
+    maxSyllables: asAutoInt<3 | 4 | 5>(
+      rawSyllableCount.maxSyllables,
+      3,
+      5,
+      defaults.syllableCount.maxSyllables
+    ),
+    themes: {
+      alphabet: scAlpha || (!scAnimal && !scTreat),
+      animal: scAnimal,
+      treat: scTreat,
+    },
+  };
+
+  const wordAnagram: WordAnagramTaskSettings = {
+    enabled: asBool(rawWordAnagram.enabled, defaults.wordAnagram.enabled),
+    availability: asAvailability(rawWordAnagram.availability, defaults.wordAnagram.availability),
+    maxWordLength: asAutoInt<3 | 4 | 5 | 6>(
+      rawWordAnagram.maxWordLength,
+      3,
+      6,
+      defaults.wordAnagram.maxWordLength
+    ),
+    distractorCount: asAllowedInt<0 | 1 | 2>(
+      rawWordAnagram.distractorCount,
+      [0, 1, 2],
+      defaults.wordAnagram.distractorCount
+    ),
+    showHintOutline: asBool(
+      rawWordAnagram.showHintOutline,
+      defaults.wordAnagram.showHintOutline
+    ),
+  };
+
+  const allowedRmMax: ReadonlyArray<4 | 5 | 6 | 8 | 10> = [4, 5, 6, 8, 10];
+  const rawRmMax = rawReadMatch.maxWordLength;
+  const rmMaxLen: ReadMatchTaskSettings['maxWordLength'] =
+    rawRmMax === 'auto'
+      ? 'auto'
+      : typeof rawRmMax === 'number' && allowedRmMax.includes(rawRmMax as 4 | 5 | 6 | 8 | 10)
+        ? (rawRmMax as 4 | 5 | 6 | 8 | 10)
+        : defaults.readMatch.maxWordLength;
+  const readMatch: ReadMatchTaskSettings = {
+    enabled: asBool(rawReadMatch.enabled, defaults.readMatch.enabled),
+    availability: asAvailability(rawReadMatch.availability, defaults.readMatch.availability),
+    maxWordLength: rmMaxLen,
+    choiceCount: asAutoInt<3 | 4 | 5 | 6>(
+      rawReadMatch.choiceCount,
+      3,
+      6,
+      defaults.readMatch.choiceCount
+    ),
+    allowHintAudio: asBool(rawReadMatch.allowHintAudio, defaults.readMatch.allowHintAudio),
+    showSyllableSplit: asBool(
+      rawReadMatch.showSyllableSplit,
+      defaults.readMatch.showSyllableSplit
+    ),
+  };
+
   const topicLetter = asBool(rawTopics.letter, defaults.hostPrep.topics.letter);
   const topicNumber = asBool(rawTopics.number, defaults.hostPrep.topics.number);
   const hostPrep: HostPrepTaskSettings = {
@@ -537,6 +695,9 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
     compare,
     missingNumber,
     fairShare,
+    syllableCount,
+    wordAnagram,
+    readMatch,
     hostPrep,
     syllables,
     door,
@@ -593,6 +754,34 @@ export function isSyllablesActiveForDifficulty(
   return available && settings.syllables.enabled && hasKind;
 }
 
+export function isSyllableCountActiveForDifficulty(
+  settings: TaskSettings,
+  difficulty: DifficultyLevel
+): boolean {
+  const available = settings.syllableCount.availability === 'always' || difficulty === 'explorer';
+  const hasTheme =
+    settings.syllableCount.themes.alphabet ||
+    settings.syllableCount.themes.animal ||
+    settings.syllableCount.themes.treat;
+  return available && settings.syllableCount.enabled && hasTheme;
+}
+
+export function isWordAnagramActiveForDifficulty(
+  settings: TaskSettings,
+  difficulty: DifficultyLevel
+): boolean {
+  const available = settings.wordAnagram.availability === 'always' || difficulty === 'explorer';
+  return available && settings.wordAnagram.enabled;
+}
+
+export function isReadMatchActiveForDifficulty(
+  settings: TaskSettings,
+  difficulty: DifficultyLevel
+): boolean {
+  const available = settings.readMatch.availability === 'always' || difficulty === 'explorer';
+  return available && settings.readMatch.enabled;
+}
+
 export function countActiveTasksForDifficulty(
   settings: TaskSettings,
   difficulty: DifficultyLevel
@@ -604,6 +793,9 @@ export function countActiveTasksForDifficulty(
   if (isCompareActiveForDifficulty(settings, difficulty)) count += 1;
   if (isMissingNumberActiveForDifficulty(settings, difficulty)) count += 1;
   if (isFairShareActiveForDifficulty(settings, difficulty)) count += 1;
+  if (isSyllableCountActiveForDifficulty(settings, difficulty)) count += 1;
+  if (isWordAnagramActiveForDifficulty(settings, difficulty)) count += 1;
+  if (isReadMatchActiveForDifficulty(settings, difficulty)) count += 1;
 
   const hostPrepAvailable = settings.hostPrep.availability === 'always' || difficulty === 'explorer';
   if (hostPrepAvailable && (settings.hostPrep.topics.letter || settings.hostPrep.topics.number)) {
@@ -625,6 +817,17 @@ export function countAlwaysAvailableTasks(settings: TaskSettings): number {
   if (settings.compare.availability === 'always' && settings.compare.enabled) count += 1;
   if (settings.missingNumber.availability === 'always' && settings.missingNumber.enabled) count += 1;
   if (settings.fairShare.availability === 'always' && settings.fairShare.enabled) count += 1;
+  if (
+    settings.syllableCount.availability === 'always' &&
+    settings.syllableCount.enabled &&
+    (settings.syllableCount.themes.alphabet ||
+      settings.syllableCount.themes.animal ||
+      settings.syllableCount.themes.treat)
+  ) {
+    count += 1;
+  }
+  if (settings.wordAnagram.availability === 'always' && settings.wordAnagram.enabled) count += 1;
+  if (settings.readMatch.availability === 'always' && settings.readMatch.enabled) count += 1;
   if (
     settings.hostPrep.availability === 'always' &&
     (settings.hostPrep.topics.letter || settings.hostPrep.topics.number)

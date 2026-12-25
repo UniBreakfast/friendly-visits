@@ -144,6 +144,19 @@ import {
   createDefaultTaskSettings,
   normalizeTaskSettings,
 } from './taskSettings';
+import {
+  ALPHABET_WORD_SYLLABLES,
+  ANIMAL_SHORT_SYLLABLES,
+  TREAT_WORD_SYLLABLES,
+  countUkrainianVowels,
+  createReadMatchChallenge,
+  createSyllableCountChallenge,
+  createWordAnagramChallenge,
+  evaluateReadMatchChoice,
+  evaluateSyllableCountAnswer,
+  evaluateWordAnagramTap,
+  getAllSingleAlphabetWords,
+} from './literacyTasks';
 
 test('Ukrainian alphabet contains all 33 standard letters including Ґ, Є, І, Ї', () => {
   assert.equal(UKRAINIAN_ALPHABET.length, 33);
@@ -2427,6 +2440,9 @@ test('taskSettings normalizes invalid bounds, persists across resetProgress, and
     compare: { enabled: false },
     missingNumber: { enabled: false },
     fairShare: { enabled: false },
+    syllableCount: { enabled: false },
+    wordAnagram: { enabled: false },
+    readMatch: { enabled: false },
     door: { knocksEnabled: false, numberMatchEnabled: false, numberChoiceCount: 1 },
   });
 
@@ -2826,6 +2842,9 @@ test('createVisitMission supports running B1, B2, and B3 solo and normalizes mat
     s.compare.enabled = false;
     s.missingNumber.enabled = false;
     s.fairShare.enabled = false;
+    s.syllableCount.enabled = false;
+    s.wordAnagram.enabled = false;
+    s.readMatch.enabled = false;
     return s;
   };
 
@@ -2970,6 +2989,9 @@ test('stagesPerVisit creates randomized stagePlan keeping door last and preventi
     s.compare.enabled = false;
     s.missingNumber.enabled = false;
     s.fairShare.enabled = false;
+    s.syllableCount.enabled = false;
+    s.wordAnagram.enabled = false;
+    s.readMatch.enabled = false;
     return s;
   };
 
@@ -3097,6 +3119,283 @@ test('stagesPerVisit creates randomized stagePlan keeping door last and preventi
     }
   }
 });
+
+test('Literacy syllable dictionaries satisfy Ukrainian vowel-count invariant and word coverage', () => {
+  const checkSyllableMap = (word: string, syllables: string[], label: string) => {
+    const joined = syllables.join('').toLocaleLowerCase('uk');
+    const expected = word.replace(/-/g, '').toLocaleLowerCase('uk');
+    assert.equal(joined, expected, `${label} «${word}» joined mismatch: ${syllables.join('-')}`);
+    assert.equal(
+      syllables.length,
+      countUkrainianVowels(word),
+      `${label} «${word}» syllable count mismatch: ${syllables.join('-')} (${syllables.length} vs ${countUkrainianVowels(word)} vowels)`
+    );
+    for (const syl of syllables) {
+      assert.equal(
+        countUkrainianVowels(syl),
+        1,
+        `${label} «${word}» syllable «${syl}» must contain strictly 1 vowel`
+      );
+    }
+  };
+
+  for (const [word, syls] of Object.entries(ALPHABET_WORD_SYLLABLES)) {
+    checkSyllableMap(word, syls, 'ALPHABET');
+  }
+  for (const entry of getAllSingleAlphabetWords()) {
+    assert.ok(
+      ALPHABET_WORD_SYLLABLES[entry.word],
+      `Missing ALPHABET_WORD_SYLLABLES entry for single word «${entry.word}»`
+    );
+  }
+  for (const animal of ANIMALS) {
+    const syls = ANIMAL_SHORT_SYLLABLES[animal.id];
+    assert.ok(syls, `Missing ANIMAL_SHORT_SYLLABLES entry for ${animal.id}`);
+    checkSyllableMap(animal.shortName, syls, `ANIMAL(${animal.id})`);
+  }
+  for (const treat of TREATS) {
+    const syls = TREAT_WORD_SYLLABLES[treat.id];
+    if (syls) {
+      checkSyllableMap(treat.treatWord, syls, `TREAT(${treat.id})`);
+    }
+  }
+});
+
+test('A3 createSyllableCountChallenge and evaluateSyllableCountAnswer respect mode, maxSyllables, and themes', () => {
+  const makeRng = (seed = 101) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+  };
+
+  const rng = makeRng(2025);
+  for (let i = 0; i < 25; i++) {
+    const c = createSyllableCountChallenge(rng, {
+      mode: i % 2 === 0 ? 'choose_number' : 'clap',
+      maxSyllables: 3,
+      themes: { alphabet: false, animal: true, treat: false },
+    });
+    assert.equal(c.theme, 'animal');
+    assert.ok(c.animalId);
+    assert.ok(c.syllableCount >= 1 && c.syllableCount <= 3);
+    assert.equal(c.syllables.length, c.syllableCount);
+    assert.ok(c.choices.includes(c.syllableCount));
+    assert.equal(evaluateSyllableCountAnswer(c, c.syllableCount).correct, true);
+    const wrong = c.syllableCount === 1 ? 2 : c.syllableCount - 1;
+    assert.equal(evaluateSyllableCountAnswer(c, wrong).correct, false);
+  }
+
+  const treatChallenge = createSyllableCountChallenge(makeRng(77), {
+    mode: 'clap',
+    maxSyllables: 4,
+    themes: { alphabet: false, animal: false, treat: true },
+  });
+  assert.equal(treatChallenge.theme, 'treat');
+  assert.ok(treatChallenge.treatId);
+  assert.equal(treatChallenge.mode, 'clap');
+  assert.ok(treatChallenge.syllableCount <= 4);
+  assert.equal(evaluateSyllableCountAnswer(treatChallenge, treatChallenge.syllableCount).correct, true);
+  assert.match(evaluateSyllableCountAnswer(treatChallenge, treatChallenge.syllableCount + 1).message, /плеск/i);
+});
+
+test('A6 createWordAnagramChallenge and evaluateWordAnagramTap filter words, avoid solved order, and handle taps', () => {
+  const makeRng = (seed = 303) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+  };
+
+  const rng = makeRng(555);
+  for (let i = 0; i < 30; i++) {
+    const distractors = i % 3;
+    const c = createWordAnagramChallenge(rng, {
+      maxWordLength: 5,
+      distractorCount: distractors,
+      showHintOutline: i % 2 === 0,
+    });
+    assert.ok(c.letters.length >= 3 && c.letters.length <= 5, `Word too long: ${c.word}`);
+    assert.equal(c.word.includes('-'), false);
+    assert.equal(c.word.includes(' '), false);
+    assert.equal(c.tiles.length, c.letters.length + distractors);
+    if (distractors === 0) {
+      assert.notDeepEqual(
+        c.tiles.map((t) => t.letter),
+        c.letters,
+        `Anagram for «${c.word}» must not start solved`
+      );
+    }
+  }
+
+  // Step-by-step evaluation
+  const sample = createWordAnagramChallenge(makeRng(999), {
+    maxWordLength: 4,
+    distractorCount: 1,
+    showHintOutline: true,
+  });
+  let placed: string[] = [];
+  // Wrong first tile check
+  const wrongTile = sample.tiles.find((t) => t.letter !== sample.letters[0]);
+  assert.ok(wrongTile);
+  const wrongRes = evaluateWordAnagramTap(sample, placed, wrongTile.id);
+  assert.equal(wrongRes.accepted, false);
+  assert.equal(wrongRes.completed, false);
+  assert.deepEqual(wrongRes.nextPlacedIds, []);
+
+  // Solve in exact order
+  for (let idx = 0; idx < sample.letters.length; idx++) {
+    const expected = sample.letters[idx]!;
+    const tile = sample.tiles.find((t) => t.letter === expected && !placed.includes(t.id));
+    assert.ok(tile, `Missing tile for letter ${expected}`);
+    const res = evaluateWordAnagramTap(sample, placed, tile.id);
+    assert.equal(res.accepted, true);
+    placed = res.nextPlacedIds;
+    if (idx === sample.letters.length - 1) {
+      assert.equal(res.completed, true);
+    } else {
+      assert.equal(res.completed, false);
+    }
+  }
+  // Re-tapping already placed tile is ignored
+  const dupRes = evaluateWordAnagramTap(sample, placed, placed[0]!);
+  assert.equal(dupRes.accepted, false);
+});
+
+test('A7 createReadMatchChallenge and evaluateReadMatchChoice ensure distinct options and syllable split display', () => {
+  const makeRng = (seed = 404) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+  };
+
+  const rng = makeRng(808);
+  for (let choiceCount = 3; choiceCount <= 6; choiceCount++) {
+    const c = createReadMatchChallenge(rng, {
+      maxWordLength: 6,
+      choiceCount,
+      allowHintAudio: false,
+      showSyllableSplit: true,
+    });
+    assert.equal(c.options.length, choiceCount);
+    assert.equal(c.options.filter((o) => o.isTarget).length, 1);
+    assert.equal(new Set(c.options.map((o) => o.word.toLocaleLowerCase('uk'))).size, choiceCount);
+    assert.equal(new Set(c.options.map((o) => o.imageUrl)).size, choiceCount);
+    assert.equal(c.allowHintAudio, false);
+    assert.equal(c.showSyllableSplit, true);
+    const expectedSyl = ALPHABET_WORD_SYLLABLES[c.targetWord]?.map((s) => s.toLocaleUpperCase('uk')).join('·');
+    assert.equal(c.syllableDisplay, expectedSyl);
+
+    const target = c.options.find((o) => o.isTarget)!;
+    const distractor = c.options.find((o) => !o.isTarget)!;
+    assert.equal(evaluateReadMatchChoice(c, target.id).correct, true);
+    assert.equal(evaluateReadMatchChoice(c, distractor.id).correct, false);
+  }
+});
+
+test('createVisitMission supports running A3, A6, and A7 solo and normalizes literacy settings', () => {
+  const disableAll = () => {
+    const s = createDefaultTaskSettings();
+    s.letter.chooseLetterEnabled = false;
+    s.letter.pickPicturesEnabled = false;
+    s.packCount.enabled = false;
+    s.hostPrep.clearExtrasEnabled = false;
+    s.hostPrep.setTableEnabled = false;
+    s.syllables.enabled = false;
+    s.door.knocksEnabled = false;
+    s.door.numberMatchEnabled = false;
+    s.compare.enabled = false;
+    s.missingNumber.enabled = false;
+    s.fairShare.enabled = false;
+    s.syllableCount.enabled = false;
+    s.wordAnagram.enabled = false;
+    s.readMatch.enabled = false;
+    return s;
+  };
+
+  const a3Only = disableAll();
+  a3Only.syllableCount.enabled = true;
+  a3Only.syllableCount.availability = 'always';
+  a3Only.syllableCount.mode = 'clap';
+  a3Only.syllableCount.maxSyllables = 3;
+  const mA3 = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.4, 0, 0, [], a3Only);
+  assert.equal(mA3.literacyTaskType, 'syllable_count');
+  assert.ok(mA3.syllableCountChallenge);
+  assert.equal(mA3.syllableCountChallenge.mode, 'clap');
+  assert.ok(mA3.syllableCountChallenge.syllableCount <= 3);
+
+  const a6Only = disableAll();
+  a6Only.wordAnagram.enabled = true;
+  a6Only.wordAnagram.availability = 'always';
+  a6Only.wordAnagram.maxWordLength = 4;
+  a6Only.wordAnagram.distractorCount = 2;
+  a6Only.wordAnagram.showHintOutline = false;
+  const mA6 = createVisitMission('bunny', 'bear', 'explorer', 0, () => 0.3, 0, 0, [], a6Only);
+  assert.equal(mA6.literacyTaskType, 'word_anagram');
+  assert.ok(mA6.wordAnagramChallenge);
+  assert.ok(mA6.wordAnagramChallenge.letters.length <= 4);
+  assert.equal(mA6.wordAnagramChallenge.showHintOutline, false);
+  assert.equal(mA6.wordAnagramChallenge.tiles.length, mA6.wordAnagramChallenge.letters.length + 2);
+
+  const a7Only = disableAll();
+  a7Only.readMatch.enabled = true;
+  a7Only.readMatch.availability = 'always';
+  a7Only.readMatch.maxWordLength = 6;
+  a7Only.readMatch.choiceCount = 4;
+  a7Only.readMatch.allowHintAudio = false;
+  a7Only.readMatch.showSyllableSplit = true;
+  const mA7 = createVisitMission('bunny', 'bear', 'explorer', 0, () => 0.5, 0, 0, [], a7Only);
+  assert.equal(mA7.literacyTaskType, 'read_match');
+  assert.ok(mA7.readMatchChallenge);
+  assert.equal(mA7.readMatchChallenge.options.length, 4);
+  assert.equal(mA7.readMatchChallenge.allowHintAudio, false);
+  assert.equal(mA7.readMatchChallenge.showSyllableSplit, true);
+
+  const normalized = normalizeTaskSettings({
+    syllableCount: {
+      enabled: true,
+      availability: 'invalid',
+      mode: 'drum',
+      maxSyllables: 99,
+      themes: { alphabet: false, animal: false, treat: false },
+    },
+    wordAnagram: {
+      enabled: true,
+      maxWordLength: 2,
+      distractorCount: 9,
+      showHintOutline: 'nope',
+    },
+    readMatch: {
+      enabled: true,
+      maxWordLength: 99,
+      choiceCount: 1,
+      allowHintAudio: 'yes',
+      showSyllableSplit: false,
+    },
+  });
+  assert.equal(normalized.syllableCount.availability, 'explorer_only');
+  assert.equal(normalized.syllableCount.mode, 'auto');
+  assert.equal(normalized.syllableCount.maxSyllables, 'auto');
+  // At least one theme stays enabled as fallback
+  assert.equal(
+    normalized.syllableCount.themes.alphabet ||
+      normalized.syllableCount.themes.animal ||
+      normalized.syllableCount.themes.treat,
+    true
+  );
+  assert.equal(normalized.wordAnagram.maxWordLength, 'auto');
+  assert.equal(normalized.wordAnagram.distractorCount, 0);
+  assert.equal(normalized.wordAnagram.showHintOutline, true);
+  assert.equal(normalized.readMatch.maxWordLength, 'auto');
+  assert.equal(normalized.readMatch.choiceCount, 'auto');
+  assert.equal(normalized.readMatch.allowHintAudio, true);
+  assert.equal(normalized.readMatch.showSyllableSplit, false);
+});
+
 
 
 

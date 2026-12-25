@@ -1,0 +1,495 @@
+import React from 'react';
+import { ArrowRight, Check, Hand, Minus, Volume2 } from 'lucide-react';
+import { getAnimalById } from '../game/data';
+import {
+  ReadMatchChallenge,
+  SyllableCountChallenge,
+  WordAnagramChallenge,
+} from '../game/literacyTasks';
+import { soundEngine } from '../utils/sound';
+import { AnimalPortrait, TreatSvg } from './StoryIcons';
+
+interface CommonStageProps {
+  done: boolean;
+  feedback: string;
+  feedbackTone: 'good' | 'hint';
+  wiggleKey: string | null;
+  onNext: () => void;
+}
+
+/* ============================================================================
+ * A3. «Порахуй склади» (вибір числа / плесни в долоні)
+ * ============================================================================ */
+
+interface SyllableCountStageProps extends CommonStageProps {
+  challenge: SyllableCountChallenge;
+  clapCount: number;
+  onChooseNumber: (count: number) => void;
+  onClap: () => void;
+  onUndoClap: () => void;
+  onCheckClaps: () => void;
+}
+
+export function SyllableCountStage({
+  challenge,
+  clapCount,
+  done,
+  feedback,
+  feedbackTone,
+  wiggleKey,
+  onChooseNumber,
+  onClap,
+  onUndoClap,
+  onCheckClaps,
+  onNext,
+}: SyllableCountStageProps) {
+  const animal = challenge.theme === 'animal' && challenge.animalId
+    ? getAnimalById(challenge.animalId)
+    : null;
+
+  const title =
+    challenge.mode === 'clap' ? 'Плесни за кількістю складів!' : 'Скільки складів у слові?';
+  const subtitle =
+    challenge.mode === 'clap'
+      ? 'Промов слово повільно й плесни на кожен склад.'
+      : 'Промов слово повільно та обери потрібне число.';
+
+  return (
+    <section
+      data-testid="syllable-count-stage"
+      className="rounded-3xl bg-[#FFF9EE] border-3 border-[#3B281E]/25 p-5 sm:p-7 shadow-md animate-hop-in flex flex-col items-center text-center gap-5"
+    >
+      <div className="flex flex-col items-center gap-1.5">
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#3B281E]">{title}</h2>
+        <p className="text-sm sm:text-base font-bold text-[#5D473A] max-w-xl">{subtitle}</p>
+      </div>
+
+      {/* Word visual & listen button */}
+      <div className="rounded-3xl bg-white border-3 border-[#3B281E]/18 px-6 py-4 flex flex-col items-center gap-3 shadow-xs">
+        <div className="w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center">
+          {challenge.theme === 'alphabet' && challenge.imageUrl ? (
+            <img
+              src={challenge.imageUrl}
+              alt={challenge.word}
+              draggable={false}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-contain rounded-2xl mix-blend-multiply select-none"
+            />
+          ) : animal ? (
+            <AnimalPortrait animal={animal} className="w-28 h-28 sm:w-32 sm:h-32" />
+          ) : challenge.treatId ? (
+            <TreatSvg visual={challenge.treatId} className="w-24 h-24 sm:w-28 sm:h-28" />
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {done ? (
+            <div className="flex flex-wrap items-center justify-center gap-1.5" data-testid="syllable-breakdown">
+              {challenge.syllables.map((syl, idx) => (
+                <React.Fragment key={`${syl}-${idx}`}>
+                  <span className="px-3 py-1 rounded-xl bg-[#EEF6E6] border-2 border-[#2D6A4F] font-display text-xl sm:text-2xl font-bold text-[#2D6A4F]">
+                    {syl}
+                  </span>
+                  {idx < challenge.syllables.length - 1 && (
+                    <span className="font-display text-xl font-bold text-[#9A5B0B]">·</span>
+                  )}
+                </React.Fragment>
+              ))}
+            </div>
+          ) : (
+            <span className="font-display text-2xl sm:text-3xl font-bold text-[#3B281E]">
+              {challenge.word}
+            </span>
+          )}
+
+          <button
+            type="button"
+            data-testid="syllable-count-listen"
+            onClick={() => soundEngine.speakUk([challenge.word])}
+            aria-label={`Послухати слово: ${challenge.word}`}
+            className="w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] cursor-pointer shrink-0"
+          >
+            <Volume2 className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Mode 1: choose number */}
+      {challenge.mode === 'choose_number' ? (
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {challenge.choices.map((num) => {
+            const isCorrect = done && num === challenge.syllableCount;
+            const isWiggling = wiggleKey === `sylcount-${num}`;
+            return (
+              <button
+                key={num}
+                type="button"
+                data-testid={`syllable-count-choice-${num}`}
+                disabled={done}
+                onClick={() => onChooseNumber(num)}
+                className={`w-18 h-18 sm:w-20 sm:h-20 rounded-2xl border-3 border-b-5 font-display text-3xl sm:text-4xl font-bold transition-transform tabular-nums ${
+                  isCorrect
+                    ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#2D6A4F] scale-105'
+                    : isWiggling
+                      ? 'bg-[#FCEEE9] border-[#D95D39] text-[#9B3418] animate-wiggle-soft cursor-pointer'
+                      : done
+                        ? 'bg-white border-[#3B281E]/18 text-[#8A7567] opacity-60'
+                        : 'bg-white hover:bg-[#FDF4E3] border-[#3B281E]/22 text-[#3B281E] hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
+                }`}
+              >
+                {num}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        /* Mode 2: clap button */
+        <div className="flex flex-col items-center gap-4 w-full max-w-md">
+          <div className="flex items-center justify-center gap-2 min-h-[2.75rem] flex-wrap">
+            {clapCount === 0 ? (
+              <span className="text-sm font-bold text-[#7A6454]">Натисни «Плесни!»</span>
+            ) : (
+              Array.from({ length: clapCount }, (_, idx) => (
+                <span
+                  key={idx}
+                  data-testid="syllable-clap-dot"
+                  className={`w-10 h-10 rounded-full border-2 flex items-center justify-center ${
+                    done
+                      ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#2D6A4F]'
+                      : 'bg-[#FDF4E3] border-[#E9961A] text-[#C97B1A]'
+                  }`}
+                >
+                  <Hand className="w-5 h-5" />
+                </span>
+              ))
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              data-testid="syllable-clap-btn"
+              disabled={done || clapCount >= challenge.maxSyllables + 2}
+              onClick={onClap}
+              className={`px-7 py-3.5 rounded-2xl border-3 border-b-5 font-display text-xl font-bold flex items-center gap-2.5 transition-transform ${
+                done
+                  ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#2D6A4F]'
+                  : wiggleKey === 'sylcount-clap'
+                    ? 'bg-[#FCEEE9] border-[#D95D39] text-[#9B3418] animate-wiggle-soft cursor-pointer'
+                    : 'bg-[#E9961A] hover:bg-[#D88712] border-[#B46E0B] text-white hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
+              }`}
+            >
+              <Hand className="w-6 h-6" />
+              Плесни! ({clapCount})
+            </button>
+
+            <button
+              type="button"
+              data-testid="syllable-clap-undo"
+              disabled={done || clapCount === 0}
+              onClick={onUndoClap}
+              aria-label="Прибрати один плеск"
+              className="w-12 h-12 rounded-2xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/22 flex items-center justify-center text-[#3B281E] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Minus className="w-5 h-5" />
+            </button>
+          </div>
+
+          {!done && (
+            <button
+              type="button"
+              data-testid="syllable-clap-check"
+              disabled={clapCount === 0}
+              onClick={onCheckClaps}
+              className="px-7 py-3 rounded-2xl bg-[#2D6A4F] hover:bg-[#23533D] disabled:bg-[#2D6A4F]/40 text-white font-display text-lg font-bold flex items-center gap-2 border-b-4 border-[#1B4332] cursor-pointer disabled:cursor-not-allowed"
+            >
+              <Check className="w-5 h-5" />
+              Перевірити!
+            </button>
+          )}
+        </div>
+      )}
+
+      {feedback && (
+        <p
+          role="status"
+          className={`text-base sm:text-lg font-bold ${
+            feedbackTone === 'good' ? 'text-[#2D6A4F]' : 'text-[#9B3418]'
+          }`}
+        >
+          {feedback}
+        </p>
+      )}
+
+      {done && (
+        <button
+          type="button"
+          onClick={onNext}
+          className="px-7 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23533D] text-white font-display text-lg font-bold flex items-center gap-2 border-b-4 border-[#1B4332] cursor-pointer"
+        >
+          Далі
+          <ArrowRight className="w-5 h-5" />
+        </button>
+      )}
+    </section>
+  );
+}
+
+/* ============================================================================
+ * A6. «Склади слово з літер» (анаграма)
+ * ============================================================================ */
+
+interface WordAnagramStageProps extends CommonStageProps {
+  challenge: WordAnagramChallenge;
+  placedTileIds: readonly string[];
+  onTapTile: (tileId: string) => void;
+}
+
+export function WordAnagramStage({
+  challenge,
+  placedTileIds,
+  done,
+  feedback,
+  feedbackTone,
+  wiggleKey,
+  onTapTile,
+  onNext,
+}: WordAnagramStageProps) {
+  const placedSet = new Set(placedTileIds);
+
+  return (
+    <section
+      data-testid="word-anagram-stage"
+      className="rounded-3xl bg-[#FFF9EE] border-3 border-[#3B281E]/25 p-5 sm:p-7 shadow-md animate-hop-in flex flex-col items-center text-center gap-5"
+    >
+      <div className="flex flex-col items-center gap-1.5">
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#3B281E]">
+          Склади слово з літер!
+        </h2>
+        <p className="text-sm sm:text-base font-bold text-[#5D473A] max-w-xl">
+          Натискай на літери по порядку, щоб зібрати назву картинки.
+        </p>
+      </div>
+
+      {/* Picture + audio hint */}
+      <div className="relative rounded-3xl bg-white border-3 border-[#3B281E]/18 p-4 shadow-xs flex items-center justify-center">
+        <img
+          src={challenge.imageUrl}
+          alt={done ? challenge.word : 'Зображення слова'}
+          draggable={false}
+          referrerPolicy="no-referrer"
+          className="w-32 h-32 sm:w-36 sm:h-36 object-contain rounded-2xl mix-blend-multiply select-none"
+        />
+        <button
+          type="button"
+          data-testid="word-anagram-listen"
+          onClick={() => soundEngine.speakUk([challenge.word])}
+          aria-label="Послухати слово"
+          className="absolute top-2.5 right-2.5 w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] cursor-pointer"
+        >
+          <Volume2 className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Target letter slots */}
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+        {challenge.letters.map((expectedLetter, idx) => {
+          const isFilled = idx < placedTileIds.length;
+          return (
+            <div
+              key={`${expectedLetter}-${idx}`}
+              data-testid={`anagram-slot-${idx}`}
+              className={`w-13 h-14 sm:w-15 sm:h-16 rounded-2xl border-3 flex items-center justify-center font-display text-2xl sm:text-3xl font-bold transition-colors ${
+                isFilled
+                  ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#2D6A4F]'
+                  : 'bg-white border-dashed border-[#3B281E]/30 text-[#3B281E]/22'
+              }`}
+            >
+              {isFilled ? expectedLetter : challenge.showHintOutline ? expectedLetter : ''}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Shuffled letter tiles */}
+      <div className="flex flex-wrap items-center justify-center gap-2.5 max-w-xl">
+        {challenge.tiles.map((tile) => {
+          const isPlaced = placedSet.has(tile.id);
+          const isWiggling = wiggleKey === tile.id;
+          return (
+            <button
+              key={tile.id}
+              type="button"
+              data-testid={`anagram-tile-${tile.id}`}
+              disabled={done || isPlaced}
+              onClick={() => onTapTile(tile.id)}
+              className={`w-14 h-15 sm:w-16 sm:h-16 rounded-2xl border-3 border-b-5 font-display text-2xl sm:text-3xl font-bold transition-transform ${
+                isPlaced
+                  ? 'bg-[#F5EBD6] border-[#3B281E]/12 text-[#3B281E]/20 scale-95 cursor-default'
+                  : isWiggling
+                    ? 'bg-[#FCEEE9] border-[#D95D39] text-[#9B3418] animate-wiggle-soft cursor-pointer'
+                    : done
+                      ? 'bg-white border-[#3B281E]/15 text-[#8A7567] opacity-55 cursor-default'
+                      : 'bg-white hover:bg-[#FDF4E3] border-[#3B281E]/24 text-[#3B281E] hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
+              }`}
+            >
+              {tile.letter}
+            </button>
+          );
+        })}
+      </div>
+
+      {feedback && (
+        <p
+          role="status"
+          className={`text-base sm:text-lg font-bold ${
+            feedbackTone === 'good' ? 'text-[#2D6A4F]' : 'text-[#9B3418]'
+          }`}
+        >
+          {feedback}
+        </p>
+      )}
+
+      {done && (
+        <button
+          type="button"
+          onClick={onNext}
+          className="px-7 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23533D] text-white font-display text-lg font-bold flex items-center gap-2 border-b-4 border-[#1B4332] cursor-pointer"
+        >
+          Далі
+          <ArrowRight className="w-5 h-5" />
+        </button>
+      )}
+    </section>
+  );
+}
+
+/* ============================================================================
+ * A7. «Прочитай і знайди картинку»
+ * ============================================================================ */
+
+interface ReadMatchStageProps extends CommonStageProps {
+  challenge: ReadMatchChallenge;
+  onChooseOption: (optionId: string) => void;
+}
+
+export function ReadMatchStage({
+  challenge,
+  done,
+  feedback,
+  feedbackTone,
+  wiggleKey,
+  onChooseOption,
+  onNext,
+}: ReadMatchStageProps) {
+  const displayWord = challenge.showSyllableSplit
+    ? challenge.syllableDisplay
+    : challenge.targetWord.toLocaleUpperCase('uk');
+
+  const gridCols =
+    challenge.options.length <= 3
+      ? 'grid-cols-1 sm:grid-cols-3'
+      : challenge.options.length === 4
+        ? 'grid-cols-2 sm:grid-cols-4'
+        : 'grid-cols-2 sm:grid-cols-3';
+
+  return (
+    <section
+      data-testid="read-match-stage"
+      className="rounded-3xl bg-[#FFF9EE] border-3 border-[#3B281E]/25 p-5 sm:p-7 shadow-md animate-hop-in flex flex-col items-center text-center gap-5"
+    >
+      <div className="flex flex-col items-center gap-1.5">
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#3B281E]">
+          Прочитай і знайди картинку!
+        </h2>
+        <p className="text-sm sm:text-base font-bold text-[#5D473A] max-w-xl">
+          Прочитай слово самостійно й натисни на правильний малюнок.
+        </p>
+      </div>
+
+      {/* Big readable word card (no auto-play!) */}
+      <div className="rounded-3xl bg-white border-3 border-[#E9961A]/55 px-7 py-4 flex items-center justify-center gap-3 shadow-xs">
+        <span
+          data-testid="read-match-target-word"
+          className="font-display text-3xl sm:text-4xl font-bold tracking-wide text-[#3B281E]"
+        >
+          {displayWord}
+        </span>
+
+        {challenge.allowHintAudio && (
+          <button
+            type="button"
+            data-testid="read-match-hint-listen"
+            onClick={() => soundEngine.speakUk([challenge.targetWord])}
+            aria-label="Підказка: послухати слово"
+            className="w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] cursor-pointer shrink-0"
+          >
+            <Volume2 className="w-5 h-5" />
+          </button>
+        )}
+      </div>
+
+      {/* Picture options (no word captions until solved) */}
+      <div className={`w-full max-w-3xl grid ${gridCols} gap-3 sm:gap-4`}>
+        {challenge.options.map((opt) => {
+          const isCorrect = done && opt.isTarget;
+          const isWiggling = wiggleKey === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              data-testid={`read-match-option-${opt.id}`}
+              data-target={opt.isTarget ? 'true' : 'false'}
+              disabled={done}
+              onClick={() => onChooseOption(opt.id)}
+              className={`rounded-3xl border-3 border-b-5 p-3.5 min-h-[9.5rem] flex flex-col items-center justify-center gap-2 transition-transform shadow-sm ${
+                isCorrect
+                  ? 'bg-[#EEF6E6] border-[#2D6A4F] scale-[1.03]'
+                  : isWiggling
+                    ? 'bg-[#FCEEE9] border-[#D95D39] animate-wiggle-soft cursor-pointer'
+                    : done
+                      ? 'bg-white border-[#3B281E]/18 opacity-65 cursor-default'
+                      : 'bg-white hover:bg-[#FDF4E3] border-[#3B281E]/22 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
+              }`}
+            >
+              <img
+                src={opt.imageUrl}
+                alt={done ? opt.word : 'Варіант картинки'}
+                draggable={false}
+                referrerPolicy="no-referrer"
+                className="w-24 h-24 sm:w-28 sm:h-28 object-contain rounded-2xl mix-blend-multiply select-none pointer-events-none"
+              />
+              {done && opt.isTarget && (
+                <span className="font-display text-base sm:text-lg font-bold text-[#2D6A4F]">
+                  {opt.word}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {feedback && (
+        <p
+          role="status"
+          className={`text-base sm:text-lg font-bold ${
+            feedbackTone === 'good' ? 'text-[#2D6A4F]' : 'text-[#9B3418]'
+          }`}
+        >
+          {feedback}
+        </p>
+      )}
+
+      {done && (
+        <button
+          type="button"
+          onClick={onNext}
+          className="px-7 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23533D] text-white font-display text-lg font-bold flex items-center gap-2 border-b-4 border-[#1B4332] cursor-pointer"
+        >
+          Далі
+          <ArrowRight className="w-5 h-5" />
+        </button>
+      )}
+    </section>
+  );
+}

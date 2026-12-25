@@ -30,13 +30,24 @@ import {
   createMissingNumberChallenge,
 } from './mathTasks';
 import {
+  ReadMatchChallenge,
+  SyllableCountChallenge,
+  WordAnagramChallenge,
+  createReadMatchChallenge,
+  createSyllableCountChallenge,
+  createWordAnagramChallenge,
+} from './literacyTasks';
+import {
   TaskSettings,
   createDefaultTaskSettings,
   isCompareActiveForDifficulty,
   isFairShareActiveForDifficulty,
   isHostPrepActiveForDifficulty,
   isMissingNumberActiveForDifficulty,
+  isReadMatchActiveForDifficulty,
+  isSyllableCountActiveForDifficulty,
   isSyllablesActiveForDifficulty,
+  isWordAnagramActiveForDifficulty,
   normalizeTaskSettings,
 } from './taskSettings';
 
@@ -147,6 +158,10 @@ export interface VisitMission {
   compareChallenge?: CompareChallenge | null;
   missingNumberChallenge?: MissingNumberChallenge | null;
   fairShareChallenge?: FairShareChallenge | null;
+  literacyTaskType?: 'syllable_count' | 'word_anagram' | 'read_match' | null;
+  syllableCountChallenge?: SyllableCountChallenge | null;
+  wordAnagramChallenge?: WordAnagramChallenge | null;
+  readMatchChallenge?: ReadMatchChallenge | null;
   stagePlan?: VisitStageSlot[];
 }
 
@@ -156,6 +171,9 @@ export type VisitStageKind =
   | 'compare'
   | 'missing_number'
   | 'fair_share'
+  | 'syllable_count'
+  | 'word_anagram'
+  | 'read_match'
   | 'host_prep'
   | 'syllables'
   | 'knock_door';
@@ -166,6 +184,9 @@ export interface VisitStageSlot {
   compareChallenge?: CompareChallenge;
   missingNumberChallenge?: MissingNumberChallenge;
   fairShareChallenge?: FairShareChallenge;
+  syllableCountChallenge?: SyllableCountChallenge;
+  wordAnagramChallenge?: WordAnagramChallenge;
+  readMatchChallenge?: ReadMatchChallenge;
   hostPrep?: HostPrepChallenge;
   syllableChallenge?: SyllableChallenge;
 }
@@ -174,6 +195,9 @@ const RANDOMIZABLE_STAGE_KINDS = new Set<VisitStageKind>([
   'compare',
   'missing_number',
   'fair_share',
+  'syllable_count',
+  'word_anagram',
+  'read_match',
   'host_prep',
   'syllables',
 ]);
@@ -191,6 +215,18 @@ function getSlotChallengeSignature(slot: VisitStageSlot): string {
     case 'fair_share': {
       const f = slot.fairShareChallenge;
       return f ? `fair|${f.plateCount}|${f.totalCount}|${f.treatId}|${f.allowRemainder}` : 'fair';
+    }
+    case 'syllable_count': {
+      const sc = slot.syllableCountChallenge;
+      return sc ? `sylcount|${sc.mode}|${sc.theme}|${sc.word}` : 'sylcount';
+    }
+    case 'word_anagram': {
+      const wa = slot.wordAnagramChallenge;
+      return wa ? `anagram|${wa.word}` : 'anagram';
+    }
+    case 'read_match': {
+      const rm = slot.readMatchChallenge;
+      return rm ? `readmatch|${rm.targetWord}` : 'readmatch';
     }
     case 'host_prep': {
       const h = slot.hostPrep;
@@ -699,21 +735,97 @@ export function createVisitMission(
           ? 'host_prep'
           : null;
 
-  // Optional math challenge step (B1: compare, B2: missing number, B3: fair share).
-  // Generated AFTER existing RNG draws so legacy mission behavior stays deterministic.
-  const eligibleMathTasks: Array<'compare' | 'missing_number' | 'fair_share'> = [];
-  if (isCompareActiveForDifficulty(settings, difficulty)) eligibleMathTasks.push('compare');
-  if (isMissingNumberActiveForDifficulty(settings, difficulty)) eligibleMathTasks.push('missing_number');
-  if (isFairShareActiveForDifficulty(settings, difficulty)) eligibleMathTasks.push('fair_share');
+  // Optional math (B1–B3) or literacy (A3, A6, A7) challenge step in auto mode.
+  // Pick at most one extra bonus step so auto visits stay brisk and kid-friendly.
+  const eligibleBonusTasks: Array<
+    'compare' | 'missing_number' | 'fair_share' | 'syllable_count' | 'word_anagram' | 'read_match'
+  > = [];
+  if (isCompareActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('compare');
+  if (isMissingNumberActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('missing_number');
+  if (isFairShareActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('fair_share');
+  if (isSyllableCountActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('syllable_count');
+  if (isWordAnagramActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('word_anagram');
+  if (isReadMatchActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('read_match');
+
+  const pickedBonusTask =
+    eligibleBonusTasks.length > 0
+      ? eligibleBonusTasks[Math.floor(rng() * eligibleBonusTasks.length)] ?? eligibleBonusTasks[0]
+      : null;
 
   const mathTaskType: 'compare' | 'missing_number' | 'fair_share' | null =
-    eligibleMathTasks.length > 0
-      ? eligibleMathTasks[Math.floor(rng() * eligibleMathTasks.length)] ?? eligibleMathTasks[0]
+    pickedBonusTask === 'compare' ||
+    pickedBonusTask === 'missing_number' ||
+    pickedBonusTask === 'fair_share'
+      ? pickedBonusTask
+      : null;
+  const literacyTaskType: 'syllable_count' | 'word_anagram' | 'read_match' | null =
+    pickedBonusTask === 'syllable_count' ||
+    pickedBonusTask === 'word_anagram' ||
+    pickedBonusTask === 'read_match'
+      ? pickedBonusTask
       : null;
 
   let compareChallenge: CompareChallenge | null = null;
   let missingNumberChallenge: MissingNumberChallenge | null = null;
   let fairShareChallenge: FairShareChallenge | null = null;
+  let syllableCountChallenge: SyllableCountChallenge | null = null;
+  let wordAnagramChallenge: WordAnagramChallenge | null = null;
+  let readMatchChallenge: ReadMatchChallenge | null = null;
+
+  const createConfiguredSyllableCount = (): SyllableCountChallenge => {
+    const resolvedMode =
+      settings.syllableCount.mode === 'auto'
+        ? difficulty === 'explorer' && visitsCompleted % 2 === 1
+          ? 'clap'
+          : 'choose_number'
+        : settings.syllableCount.mode;
+    const resolvedMax =
+      settings.syllableCount.maxSyllables === 'auto'
+        ? difficulty === 'toddler'
+          ? 3
+          : 4
+        : settings.syllableCount.maxSyllables;
+    return createSyllableCountChallenge(rng, {
+      mode: resolvedMode,
+      maxSyllables: resolvedMax,
+      themes: settings.syllableCount.themes,
+    });
+  };
+
+  const createConfiguredWordAnagram = (): WordAnagramChallenge => {
+    const resolvedMaxLen =
+      settings.wordAnagram.maxWordLength === 'auto'
+        ? difficulty === 'toddler'
+          ? 4
+          : 5
+        : settings.wordAnagram.maxWordLength;
+    return createWordAnagramChallenge(rng, {
+      maxWordLength: resolvedMaxLen,
+      distractorCount: settings.wordAnagram.distractorCount,
+      showHintOutline: settings.wordAnagram.showHintOutline,
+    });
+  };
+
+  const createConfiguredReadMatch = (): ReadMatchChallenge => {
+    const resolvedMaxLen =
+      settings.readMatch.maxWordLength === 'auto'
+        ? difficulty === 'toddler'
+          ? 5
+          : 6
+        : settings.readMatch.maxWordLength;
+    const resolvedChoices =
+      settings.readMatch.choiceCount === 'auto'
+        ? difficulty === 'toddler'
+          ? 3
+          : 4
+        : settings.readMatch.choiceCount;
+    return createReadMatchChallenge(rng, {
+      maxWordLength: resolvedMaxLen,
+      choiceCount: resolvedChoices,
+      allowHintAudio: settings.readMatch.allowHintAudio,
+      showSyllableSplit: settings.readMatch.showSyllableSplit,
+    });
+  };
 
   if (mathTaskType === 'compare') {
     const resolvedMode =
@@ -786,6 +898,12 @@ export function createVisitMission(
       allowRemainder: settings.fairShare.allowRemainder,
       treatId: EDIBLE_TREAT_IDS.includes(treat.id) ? treat.id : undefined,
     });
+  } else if (literacyTaskType === 'syllable_count') {
+    syllableCountChallenge = createConfiguredSyllableCount();
+  } else if (literacyTaskType === 'word_anagram') {
+    wordAnagramChallenge = createConfiguredWordAnagram();
+  } else if (literacyTaskType === 'read_match') {
+    readMatchChallenge = createConfiguredReadMatch();
   }
 
   // Dynamic randomized stage plan when stagesPerVisit is explicitly configured (1..6)
@@ -799,6 +917,9 @@ export function createVisitMission(
     if (isCompareActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('compare');
     if (isMissingNumberActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('missing_number');
     if (isFairShareActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('fair_share');
+    if (isSyllableCountActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('syllable_count');
+    if (isWordAnagramActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('word_anagram');
+    if (isReadMatchActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('read_match');
     if (hostPrepAllowed) eligibleNonDoor.push('host_prep');
     if (syllablesAllowed) eligibleNonDoor.push('syllables');
 
@@ -937,6 +1058,12 @@ export function createVisitMission(
           return buildMissingNumberSlot(id);
         case 'fair_share':
           return buildFairShareSlot(id);
+        case 'syllable_count':
+          return { id, kind: 'syllable_count', syllableCountChallenge: createConfiguredSyllableCount() };
+        case 'word_anagram':
+          return { id, kind: 'word_anagram', wordAnagramChallenge: createConfiguredWordAnagram() };
+        case 'read_match':
+          return { id, kind: 'read_match', readMatchChallenge: createConfiguredReadMatch() };
         case 'host_prep':
           return buildHostPrepSlot(id);
         case 'syllables':
@@ -1012,9 +1139,15 @@ export function createVisitMission(
     const firstCompare = plan.find((s) => s.kind === 'compare')?.compareChallenge ?? null;
     const firstMissing = plan.find((s) => s.kind === 'missing_number')?.missingNumberChallenge ?? null;
     const firstFair = plan.find((s) => s.kind === 'fair_share')?.fairShareChallenge ?? null;
+    const firstSylCount = plan.find((s) => s.kind === 'syllable_count')?.syllableCountChallenge ?? null;
+    const firstAnagram = plan.find((s) => s.kind === 'word_anagram')?.wordAnagramChallenge ?? null;
+    const firstReadMatch = plan.find((s) => s.kind === 'read_match')?.readMatchChallenge ?? null;
     compareChallenge = firstCompare;
     missingNumberChallenge = firstMissing;
     fairShareChallenge = firstFair;
+    syllableCountChallenge = firstSylCount;
+    wordAnagramChallenge = firstAnagram;
+    readMatchChallenge = firstReadMatch;
   }
 
   // Safety guard: never generate a mission with zero active stages
@@ -1023,6 +1156,7 @@ export function createVisitMission(
     skipLetterStep &&
     skipPackCountStep &&
     mathTaskType === null &&
+    literacyTaskType === null &&
     explorerStep4Type === null &&
     skipDoorStep
   ) {
@@ -1034,6 +1168,10 @@ export function createVisitMission(
   const firstPlanMathKind = stagePlan?.find(
     (s): s is VisitStageSlot & { kind: 'compare' | 'missing_number' | 'fair_share' } =>
       s.kind === 'compare' || s.kind === 'missing_number' || s.kind === 'fair_share'
+  )?.kind;
+  const firstPlanLiteracyKind = stagePlan?.find(
+    (s): s is VisitStageSlot & { kind: 'syllable_count' | 'word_anagram' | 'read_match' } =>
+      s.kind === 'syllable_count' || s.kind === 'word_anagram' || s.kind === 'read_match'
   )?.kind;
 
   return {
@@ -1079,15 +1217,33 @@ export function createVisitMission(
                 fairShareChallenge,
               }
             : {}),
+          ...(firstPlanLiteracyKind
+            ? {
+                literacyTaskType: firstPlanLiteracyKind,
+                syllableCountChallenge,
+                wordAnagramChallenge,
+                readMatchChallenge,
+              }
+            : {}),
         }
-      : mathTaskType
-        ? {
-            mathTaskType,
-            compareChallenge,
-            missingNumberChallenge,
-            fairShareChallenge,
-          }
-        : {}),
+      : {
+          ...(mathTaskType
+            ? {
+                mathTaskType,
+                compareChallenge,
+                missingNumberChallenge,
+                fairShareChallenge,
+              }
+            : {}),
+          ...(literacyTaskType
+            ? {
+                literacyTaskType,
+                syllableCountChallenge,
+                wordAnagramChallenge,
+                readMatchChallenge,
+              }
+            : {}),
+        }),
   };
 }
 
