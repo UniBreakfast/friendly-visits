@@ -11,7 +11,7 @@ interface GameHudProps {
   onGoHome: () => void;
   onOpenGifts: () => void;
   onOpenAlphabet: () => void;
-  onToggleMute: () => void;
+  onOpenAudioSettings: () => void;
   onPause: () => void;
 }
 
@@ -25,7 +25,7 @@ export function GameHud({
   onGoHome,
   onOpenGifts,
   onOpenAlphabet,
-  onToggleMute,
+  onOpenAudioSettings,
   onPause,
 }: GameHudProps) {
   return (
@@ -90,11 +90,12 @@ export function GameHud({
         <button
           type="button"
           tabIndex={-1}
+          data-testid="hud-audio-settings-btn"
           onClick={(e) => {
             e.currentTarget.blur();
-            onToggleMute();
+            onOpenAudioSettings();
           }}
-          aria-label={muted ? 'Увімкнути звук' : 'Вимкнути звук'}
+          aria-label="Налаштування звуку"
           className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#FFF9EE] hover:bg-white border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shadow-sm transition-transform active:scale-95 cursor-pointer"
         >
           {muted ? <VolumeX className="w-5 h-5 text-[#D95D39]" /> : <Volume2 className="w-5 h-5 text-[#2D6A4F]" />}

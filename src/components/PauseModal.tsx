@@ -6,6 +6,7 @@ import {
   UiScaleOption,
   recordSecretUnlockScaleTap,
 } from '../game/engine';
+import { musicPreviewEngine } from '../utils/musicPreviewSynth';
 import { soundEngine } from '../utils/sound';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -43,6 +44,10 @@ export function PauseModal({
     onChangeUiScale(scale);
     if (unlocked) {
       soundEngine.playSuccessChime();
+      musicPreviewEngine.playCue('new_friend_unlock', 'Секретне відкриття друзів', {
+        volume: 0.78,
+        priority: 4,
+      });
       setJustUnlockedAll(true);
       onUnlockAllForTesting();
     }

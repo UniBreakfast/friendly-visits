@@ -181,7 +181,8 @@ function scanEdgeInward(
   const allowEdgeRefMatch = isWarmNeutralLightPaper(edgeRef.r, edgeRef.g, edgeRef.b);
 
   const maxTrim = Math.floor(dim * 0.28);
-  const maxSpike = Math.max(5, Math.round(dim * 0.04));
+  // Keep bridge peek narrow so thin decorative frame lines are bridged without leaping over real artwork borders (like rolled scroll tops)
+  const maxSpike = Math.max(4, Math.round(dim * 0.018));
   const minCleanRun = Math.max(2, Math.round(dim * 0.008));
 
   const getLine = (offset: number) =>
@@ -227,7 +228,7 @@ function scanEdgeInward(
             spikeEnd = p - offset;
           }
           if (p - cleanAfterStart + 1 >= minCleanRun) {
-            // Confirmed clean paper resumes after a thin spike — bridge right across it!
+            // Confirmed clean paper resumes after a thin spike — only bridge if it matches the outer border color
             break;
           }
         } else {
@@ -239,12 +240,32 @@ function scanEdgeInward(
         cleanAfterStart !== -1 &&
         spikeEnd > 0 &&
         spikeEnd <= maxSpike &&
-        cleanAfterStart + minCleanRun - 1 < peekLimit
+        cleanAfterStart + minCleanRun - 1 < peekLimit &&
+        allowEdgeRefMatch
       ) {
-        safetyBridgeBudget--;
-        offset = cleanAfterStart;
-        lastCleanOffset = offset;
-        continue;
+        // Sample the resumed band color to ensure it is truly the same outer sheet, not warm parchment inside the illustration
+        const sampleLine = startIdx + step * cleanAfterStart;
+        const rs: number[] = [];
+        const gs: number[] = [];
+        const bs: number[] = [];
+        const length = orientation === 'row' ? width : height;
+        const pad = Math.min(Math.floor(length * 0.02), 8);
+        const stepK = Math.max(1, Math.floor((length - 2 * pad) / 40));
+        for (let k = pad; k < Math.max(pad + 1, length - pad); k += stepK) {
+          const x = orientation === 'row' ? k : sampleLine;
+          const y = orientation === 'row' ? sampleLine : k;
+          const idx = (y * width + x) * 4;
+          rs.push(rgba[idx]);
+          gs.push(rgba[idx + 1]);
+          bs.push(rgba[idx + 2]);
+        }
+        const resumedRef: Rgb = { r: medianOf(rs), g: medianOf(gs), b: medianOf(bs) };
+        if (pixelDist(resumedRef.r, resumedRef.g, resumedRef.b, edgeRef) <= 18) {
+          safetyBridgeBudget--;
+          offset = cleanAfterStart;
+          lastCleanOffset = offset;
+          continue;
+        }
       }
     }
 
@@ -278,6 +299,14 @@ export function detectSmartCropRect(
   let bottom = scanEdgeInward(rgba, width, height, 'bottom');
   let left = scanEdgeInward(rgba, width, height, 'left');
   let right = scanEdgeInward(rgba, width, height, 'right');
+
+  // Step back generously on trimmed sides to keep comfortable breathing margins around soft edges and scroll borders
+  const keepMargin = (trimmed: number, dim: number): number =>
+    trimmed > 0 ? Math.max(0, trimmed - Math.round(Math.min(dim * 0.05, trimmed * 0.5))) : 0;
+  top = keepMargin(top, height);
+  bottom = keepMargin(bottom, height);
+  left = keepMargin(left, width);
+  right = keepMargin(right, width);
 
   // If the inner artwork is still framed by a uniform secondary paper band AFTER the outer
   // white/deckled sheet (like 073 or 025), re-scan each side one extra time on the trimmed area

@@ -476,6 +476,7 @@ export interface AnimalCharacter {
   name: string;
   shortName: string;
   genitiveName: string;
+  accusativeName: string;
   dativeName: string;
   houseName: string;
   houseNumber: number;
@@ -498,6 +499,7 @@ export const ANIMALS: AnimalCharacter[] = [
     name: 'Зайчик Вухань',
     shortName: 'Зайчик',
     genitiveName: 'Зайчика',
+    accusativeName: 'Зайчика',
     dativeName: 'Зайчику',
     houseName: 'Сонячна нірка',
     houseNumber: 1,
@@ -518,6 +520,7 @@ export const ANIMALS: AnimalCharacter[] = [
     name: 'Ведмедик Топтижко',
     shortName: 'Ведмедик',
     genitiveName: 'Ведмедика',
+    accusativeName: 'Ведмедика',
     dativeName: 'Ведмедику',
     houseName: 'Медова хатинка',
     houseNumber: 2,
@@ -538,6 +541,7 @@ export const ANIMALS: AnimalCharacter[] = [
     name: 'Лисичка Сестричка',
     shortName: 'Лисичка',
     genitiveName: 'Лисички',
+    accusativeName: 'Лисичку',
     dativeName: 'Лисичці',
     houseName: 'Ягідна галявина',
     houseNumber: 3,
@@ -558,6 +562,7 @@ export const ANIMALS: AnimalCharacter[] = [
     name: 'Їжачок Колючка',
     shortName: 'Їжачок',
     genitiveName: 'Їжачка',
+    accusativeName: 'Їжачка',
     dativeName: 'Їжачку',
     houseName: 'Яблучний пеньок',
     houseNumber: 4,
@@ -578,6 +583,7 @@ export const ANIMALS: AnimalCharacter[] = [
     name: 'Білочка Пухнастка',
     shortName: 'Білочка',
     genitiveName: 'Білочки',
+    accusativeName: 'Білочку',
     dativeName: 'Білочці',
     houseName: 'Дупло на дубі',
     houseNumber: 5,
@@ -598,6 +604,7 @@ export const ANIMALS: AnimalCharacter[] = [
     name: 'Совеня Мудрик',
     shortName: 'Совеня',
     genitiveName: 'Совеняти',
+    accusativeName: 'Совеня',
     dativeName: 'Совеняті',
     houseName: 'Зоряна вежа',
     houseNumber: 6,
@@ -618,6 +625,7 @@ export const ANIMALS: AnimalCharacter[] = [
     name: 'Мишка Крихітка',
     shortName: 'Мишка',
     genitiveName: 'Мишки',
+    accusativeName: 'Мишку',
     dativeName: 'Мишці',
     houseName: 'Сирна комірка',
     houseNumber: 7,
@@ -638,6 +646,7 @@ export const ANIMALS: AnimalCharacter[] = [
     name: 'Борсучок Тихон',
     shortName: 'Борсучок',
     genitiveName: 'Борсучка',
+    accusativeName: 'Борсучка',
     dativeName: 'Борсучку',
     houseName: 'Мохова оселя',
     houseNumber: 8,
@@ -658,6 +667,7 @@ export const ANIMALS: AnimalCharacter[] = [
     name: 'Оленятко Промінчик',
     shortName: 'Оленятко',
     genitiveName: 'Оленяти',
+    accusativeName: 'Оленятко',
     dativeName: 'Оленяті',
     houseName: 'Світла поляна',
     houseNumber: 9,

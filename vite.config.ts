@@ -5,8 +5,12 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
+  const appBuildId = command === 'build' ? new Date().toISOString() : 'dev';
   return {
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(appBuildId),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -87,6 +91,34 @@ export default defineConfig(() => {
                 expiration: {
                   maxEntries: 500,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/assets\/audio\/tts\/.*\.mp3(?:\?.*)?$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'tts-ostap-cache',
+                expiration: {
+                  maxEntries: 1500,
+                  maxAgeSeconds: 60 * 60 * 24 * 180,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/assets\/audio\/tts\/(?:manifest|catalog)\.json$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'tts-ostap-manifest-cache',
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],

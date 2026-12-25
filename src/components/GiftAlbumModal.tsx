@@ -13,6 +13,7 @@ import {
   STORY_CATEGORY_LABELS,
   getReadStoriesByAuthor,
 } from '../game/stories';
+import { useBackHandler } from '../utils/backNavigation';
 import { soundEngine } from '../utils/sound';
 import { AnimalPortrait, MysteryFriendBadge, TreatSvg } from './StoryIcons';
 import { StoryReaderModal } from './StoryReaderModal';
@@ -43,6 +44,7 @@ export function GiftAlbumModal({
   const [filter, setFilter] = React.useState<GiftShelfFilter>('all');
   const [selectedAuthorId, setSelectedAuthorId] = React.useState<AnimalId | null>(null);
   const [activeStory, setActiveStory] = React.useState<AnimalStory | null>(null);
+  useBackHandler(activeStory !== null, () => setActiveStory(null));
 
   const orderedAnimals = progress.animalOrder.map(getAnimalById);
   const visibleGifts = React.useMemo(

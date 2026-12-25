@@ -1,5 +1,5 @@
 import React from 'react';
-import { Eye, EyeOff, RotateCcw, Sparkles, X } from 'lucide-react';
+import { Eye, EyeOff, RotateCcw, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import {
   JigsawEdges,
   MemoryItem,
@@ -10,10 +10,19 @@ import {
   centerPositionsInTable,
   countUniqueGroups,
   createInitialScatteredPositions,
+  findTopPieceAtPoint,
   generateJigsawEdges,
+  keepLastSinglePiecesOnTop,
   snapAndMergeGroup,
+  snapGroupToBoardOrigin,
 } from '../game/puzzles';
+import {
+  clearPuzzleDraft,
+  loadPuzzleDraft,
+  savePuzzleDraft,
+} from '../game/sessionStorage';
 import { CropRect, analyzeImageSmartCrop } from '../game/smartCrop';
+import { musicPreviewEngine } from '../utils/musicPreviewSynth';
 import { soundEngine } from '../utils/sound';
 
 interface LoadedPuzzleImage {
@@ -64,6 +73,7 @@ interface ActiveDrag {
   groupEl: HTMLDivElement;
   canvasEl: HTMLCanvasElement | null;
   seamEl: SVGGElement | null;
+  zIndex: number;
   baseX: number;
   baseY: number;
   startClientX: number;
@@ -427,7 +437,6 @@ interface PuzzleGroupLayerProps {
   dpr: number;
   groupPad: number;
   zIndex: number;
-  onPiecePointerDown: (e: React.PointerEvent, pieceId: number) => void;
   registerGroupEl: (groupId: number, el: HTMLDivElement | null) => void;
   registerCanvasEl: (groupId: number, el: HTMLCanvasElement | null) => void;
 }
@@ -449,7 +458,6 @@ const PuzzleGroupLayer = React.memo(function PuzzleGroupLayer({
   dpr,
   groupPad,
   zIndex,
-  onPiecePointerDown,
   registerGroupEl,
   registerCanvasEl,
 }: PuzzleGroupLayerProps) {
@@ -530,19 +538,13 @@ const PuzzleGroupLayer = React.memo(function PuzzleGroupLayer({
             key={id}
             data-testid={`puzzle-piece-${id}`}
             data-group-id={groupId}
-            onPointerDown={(e) => onPiecePointerDown(e, id)}
-            onContextMenu={(e) => e.preventDefault()}
-            className="pointer-events-auto select-none touch-none"
+            className="pointer-events-none select-none"
             style={{
               position: 'absolute',
               left: pos.x - bounds.boxX,
               top: pos.y - bounds.boxY,
               width: cellW,
               height: cellH,
-              cursor: 'grab',
-              touchAction: 'none',
-              WebkitTouchCallout: 'none',
-              WebkitUserSelect: 'none',
             }}
           />
         );
@@ -559,17 +561,33 @@ export function PuzzleGameModal({
 }: PuzzleGameModalProps) {
   const { cols, rows, pieces } = puzzle;
   const tableRef = React.useRef<HTMLDivElement | null>(null);
+  const [initialDraft] = React.useState(() => loadPuzzleDraft(puzzle.id, pieces));
   const hasReportedCompleteRef = React.useRef<boolean>(false);
-  const hasInitializedScatterRef = React.useRef<boolean>(false);
+  const hasInitializedScatterRef = React.useRef<boolean>(initialDraft !== null);
+  const hasRestoredDraftRef = React.useRef<boolean>(initialDraft !== null);
   const scratchCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const hitCtxRef = React.useRef<CanvasRenderingContext2D | null>(null);
   const groupElMapRef = React.useRef<Map<number, HTMLDivElement>>(new Map());
   const canvasElMapRef = React.useRef<Map<number, HTMLCanvasElement>>(new Map());
   const seamGroupElMapRef = React.useRef<Map<number, SVGGElement>>(new Map());
-  const dragRef = React.useRef<ActiveDrag | null>(null);
+  const activeDragsRef = React.useRef<Map<number, ActiveDrag>>(new Map());
+  const dragZCounterRef = React.useRef<number>(0);
   const seamTokenRef = React.useRef<number>(0);
 
   if (scratchCanvasRef.current === null && typeof document !== 'undefined') {
     scratchCanvasRef.current = document.createElement('canvas');
+  }
+  if (hitCtxRef.current === null && typeof document !== 'undefined') {
+    const hitCanvas = document.createElement('canvas');
+    hitCanvas.width = 1;
+    hitCanvas.height = 1;
+    const ctx = hitCanvas.getContext('2d');
+    if (ctx) {
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      hitCtxRef.current = ctx;
+    }
   }
 
   const [tableSize, setTableSize] = React.useState<{ width: number; height: number }>(() => {
@@ -641,8 +659,8 @@ export function PuzzleGameModal({
   );
 
   const edgeList = React.useMemo(
-    () => generateJigsawEdges(cols, rows, puzzle.id),
-    [cols, rows, puzzle.id]
+    () => generateJigsawEdges(cols, rows, puzzle.cutSeed ?? puzzle.id),
+    [cols, rows, puzzle.cutSeed, puzzle.id]
   );
 
   const pieceGeoms = React.useMemo<PieceGeometry[]>(() => {
@@ -655,10 +673,12 @@ export function PuzzleGameModal({
         const edges = edgeList[id];
         const path = buildJigsawPiecePath(origX, origY, cellW, cellH, edges);
         const rightSeamPath =
-          c + 1 < cols ? buildJigsawSeamPath(origX, origY, cellW, cellH, 'right', edges.right) : null;
+          c + 1 < cols
+            ? buildJigsawSeamPath(origX, origY, cellW, cellH, 'right', edges.right, edges.profiles?.right)
+            : null;
         const bottomSeamPath =
           r + 1 < rows
-            ? buildJigsawSeamPath(origX, origY, cellW, cellH, 'bottom', edges.bottom)
+            ? buildJigsawSeamPath(origX, origY, cellW, cellH, 'bottom', edges.bottom, edges.profiles?.bottom)
             : null;
         list.push({
           id,
@@ -794,34 +814,41 @@ export function PuzzleGameModal({
   }, [loadedImage, boardW, boardH, dpr]);
 
   const [positions, setPositions] = React.useState<PiecePosition[]>(() =>
-    createInitialScatteredPositions(
-      cols,
-      rows,
-      tableSize.width,
-      tableSize.height,
-      cellW,
-      cellH,
-      tabPadding
-    )
+    initialDraft
+      ? initialDraft.positions
+      : createInitialScatteredPositions(
+          cols,
+          rows,
+          tableSize.width,
+          tableSize.height,
+          cellW,
+          cellH,
+          tabPadding
+        )
   );
   const [groupIds, setGroupIds] = React.useState<number[]>(() =>
-    Array.from({ length: pieces }, (_, i) => i)
+    initialDraft ? initialDraft.groupIds : Array.from({ length: pieces }, (_, i) => i)
   );
   const [groupOrder, setGroupOrder] = React.useState<number[]>(() =>
-    Array.from({ length: pieces }, (_, i) => i)
+    initialDraft ? initialDraft.groupOrder : Array.from({ length: pieces }, (_, i) => i)
   );
   const [goldenSeams, setGoldenSeams] = React.useState<GoldenSeam[]>([]);
-  const [showHint, setShowHint] = React.useState<boolean>(false);
+  const [showHint, setShowHint] = React.useState<boolean>(() => initialDraft?.showHint ?? false);
+  const [bgMusicOn, setBgMusicOn] = React.useState<boolean>(
+    () => soundEngine.getSettings().musicEnabled
+  );
+  const bgMusicOnRef = React.useRef<boolean>(bgMusicOn);
+  bgMusicOnRef.current = bgMusicOn;
   const [completed, setCompleted] = React.useState<boolean>(false);
   const [completedOrigin, setCompletedOrigin] = React.useState<PiecePosition | null>(null);
   const [centerArrived, setCenterArrived] = React.useState<boolean>(false);
   const [showCompleteBanner, setShowCompleteBanner] = React.useState<boolean>(false);
 
   const prevSizeRef = React.useRef<{ w: number; h: number; cellW: number; cellH: number }>({
-    w: tableSize.width,
-    h: tableSize.height,
-    cellW,
-    cellH,
+    w: initialDraft ? initialDraft.tableW : tableSize.width,
+    h: initialDraft ? initialDraft.tableH : tableSize.height,
+    cellW: initialDraft ? initialDraft.cellW : cellW,
+    cellH: initialDraft ? initialDraft.cellH : cellH,
   });
 
   // Re-scatter cleanly once real dimensions (or smart-cropped aspect) are measured on mount, and preserve relative layout on resize
@@ -838,7 +865,14 @@ export function PuzzleGameModal({
     }
 
     const noPiecesMergedYet = !completed && countUniqueGroups(groupIds) === pieces;
-    if (!hasInitializedScatterRef.current || (cellChanged && !tableChanged && noPiecesMergedYet && !dragRef.current)) {
+    if (
+      !hasInitializedScatterRef.current ||
+      (!hasRestoredDraftRef.current &&
+        cellChanged &&
+        !tableChanged &&
+        noPiecesMergedYet &&
+        activeDragsRef.current.size === 0)
+    ) {
       hasInitializedScatterRef.current = true;
       prevSizeRef.current = { w: tableSize.width, h: tableSize.height, cellW, cellH };
       setPositions(
@@ -920,17 +954,135 @@ export function PuzzleGameModal({
     };
   }, [onClose]);
 
+  // Quiet looping ambient music chosen randomly when opening a puzzle
+  React.useEffect(() => {
+    if (bgMusicOnRef.current) {
+      musicPreviewEngine.playRandomPuzzleAmbient(`Фон пазлу (${puzzle.pieces} дет.)`, {
+        volume: 0.46,
+        priority: 1,
+      });
+    }
+    return () => {
+      musicPreviewEngine.stopLoop(0.45);
+    };
+  }, [puzzle.id, puzzle.pieces]);
+
+  const handleToggleBgMusic = () => {
+    soundEngine.playPop();
+    setBgMusicOn((prev) => {
+      const next = !prev;
+      if (next) {
+        musicPreviewEngine.playRandomPuzzleAmbient(`Фон пазлу (${puzzle.pieces} дет.)`, {
+          volume: 0.46,
+          priority: 2,
+          ignoreMusicSetting: true,
+        });
+      } else {
+        musicPreviewEngine.stopLoop(0.35);
+      }
+      return next;
+    });
+  };
+
+  // Keep latest draft snapshot in a ref so we can flush immediately on hide/unmount
+  const latestDraftRef = React.useRef({
+    puzzleId: puzzle.id,
+    tableW: tableSize.width,
+    tableH: tableSize.height,
+    cellW,
+    cellH,
+    positions,
+    groupIds,
+    groupOrder,
+    showHint,
+    completed,
+  });
+  latestDraftRef.current = {
+    puzzleId: puzzle.id,
+    tableW: tableSize.width,
+    tableH: tableSize.height,
+    cellW,
+    cellH,
+    positions,
+    groupIds,
+    groupOrder,
+    showHint,
+    completed,
+  };
+
+  // Auto-save in-progress puzzle board (debounced) so returning to the app resumes piece placement
+  React.useEffect(() => {
+    if (completed) {
+      clearPuzzleDraft(puzzle.id);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      savePuzzleDraft({
+        puzzleId: puzzle.id,
+        tableW: tableSize.width,
+        tableH: tableSize.height,
+        cellW,
+        cellH,
+        positions,
+        groupIds,
+        groupOrder,
+        showHint,
+        updatedAt: Date.now(),
+      });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [puzzle.id, tableSize.width, tableSize.height, cellW, cellH, positions, groupIds, groupOrder, showHint, completed]);
+
+  React.useEffect(() => {
+    const flush = () => {
+      const snap = latestDraftRef.current;
+      if (snap.completed) {
+        clearPuzzleDraft(snap.puzzleId);
+        return;
+      }
+      savePuzzleDraft({
+        puzzleId: snap.puzzleId,
+        tableW: snap.tableW,
+        tableH: snap.tableH,
+        cellW: snap.cellW,
+        cellH: snap.cellH,
+        positions: snap.positions,
+        groupIds: snap.groupIds,
+        groupOrder: snap.groupOrder,
+        showHint: snap.showHint,
+        updatedAt: Date.now(),
+      });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+      flush();
+    };
+  }, []);
+
   // Report completion safely inside useEffect
   React.useEffect(() => {
     if (completed && !hasReportedCompleteRef.current) {
       hasReportedCompleteRef.current = true;
-      const t = setTimeout(() => soundEngine.playSuccessChime(), 160);
+      clearPuzzleDraft(puzzle.id);
+      const t = setTimeout(() => {
+        soundEngine.playSuccessChime();
+        musicPreviewEngine.playCue('puzzle_complete_harp', `Пазл складено (${puzzle.pieces} дет.)`, {
+          volume: 0.78,
+          priority: 4,
+        });
+      }, 160);
       onComplete(puzzle.id);
       return () => clearTimeout(t);
     }
-  }, [completed, onComplete, puzzle.id]);
+  }, [completed, onComplete, puzzle.id, puzzle.pieces]);
 
-  // Trigger smooth glide to center and reveal banner as the completed picture arrives
+  // Trigger smooth glide to center and wait 5 seconds before revealing the completion banner
   React.useEffect(() => {
     if (!completed) return;
     let raf1 = 0;
@@ -940,7 +1092,7 @@ export function PuzzleGameModal({
         setCenterArrived(true);
       });
     });
-    const bannerTimer = setTimeout(() => setShowCompleteBanner(true), 560);
+    const bannerTimer = setTimeout(() => setShowCompleteBanner(true), 5000);
     return () => {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
@@ -975,6 +1127,7 @@ export function PuzzleGameModal({
   const latestRef = React.useRef({
     positions,
     groupIds,
+    groupOrder,
     groupedPieces,
     cols,
     rows,
@@ -990,10 +1143,12 @@ export function PuzzleGameModal({
     dpr,
     boardCanvas,
     completed,
+    showHint,
   });
   latestRef.current = {
     positions,
     groupIds,
+    groupOrder,
     groupedPieces,
     cols,
     rows,
@@ -1009,6 +1164,7 @@ export function PuzzleGameModal({
     dpr,
     boardCanvas,
     completed,
+    showHint,
   };
 
   const registerGroupEl = React.useCallback((gId: number, el: HTMLDivElement | null) => {
@@ -1051,7 +1207,62 @@ export function PuzzleGameModal({
     });
   }, []);
 
-  // Stable window pointer listeners attached only for the lifetime of an active drag
+  // Preserve active multi-touch transforms and z-indexes if another finger drops and triggers a re-render
+  React.useLayoutEffect(() => {
+    if (activeDragsRef.current.size === 0) return;
+    for (const d of activeDragsRef.current.values()) {
+      d.groupEl.style.zIndex = String(d.zIndex);
+      d.groupEl.style.willChange = 'transform';
+      d.groupEl.style.transform = `translate3d(${(d.baseX + d.dx).toFixed(2)}px, ${(d.baseY + d.dy).toFixed(2)}px, 0)`;
+      if (d.seamEl) {
+        d.seamEl.style.transform = `translate(${d.dx.toFixed(2)}px, ${d.dy.toFixed(2)}px)`;
+      }
+    }
+  }, [positions, groupOrder, groupIds]);
+
+  // Stable window pointer listeners attached only while at least one drag is active
+  const hitTestPieceAtClientPoint = React.useCallback(
+    (clientX: number, clientY: number, excludedGroupIds?: ReadonlySet<number>): number | null => {
+      const tableEl = tableRef.current;
+      const hitCtx = hitCtxRef.current;
+      const st = latestRef.current;
+      if (!tableEl || !hitCtx || st.completed) return null;
+
+      const rect = tableEl.getBoundingClientRect();
+      const px = clientX - rect.left - tableEl.clientLeft;
+      const py = clientY - rect.top - tableEl.clientTop;
+      if (px < 0 || py < 0 || px > tableEl.clientWidth || py > tableEl.clientHeight) {
+        return null;
+      }
+
+      const candidateOrder =
+        excludedGroupIds && excludedGroupIds.size > 0
+          ? st.groupOrder.filter((id) => !excludedGroupIds.has(id))
+          : st.groupOrder;
+
+      hitCtx.lineWidth = 2;
+      return findTopPieceAtPoint(
+        px,
+        py,
+        candidateOrder,
+        st.groupedPieces,
+        st.positions,
+        st.pieceGeoms,
+        st.cellW,
+        st.cellH,
+        (pieceId, localX, localY) => {
+          const path2d = st.pieceGeoms[pieceId]?.path2d;
+          if (!path2d) return false;
+          return (
+            hitCtx.isPointInPath(path2d, localX, localY) ||
+            hitCtx.isPointInStroke(path2d, localX, localY)
+          );
+        }
+      );
+    },
+    []
+  );
+
   const handleWindowMoveRef = React.useRef<(e: PointerEvent) => void>(() => {});
   const handleWindowUpRef = React.useRef<(e: PointerEvent) => void>(() => {});
 
@@ -1061,9 +1272,25 @@ export function PuzzleGameModal({
     window.removeEventListener('pointercancel', handleWindowUpRef.current);
   }, []);
 
+  const cancelAllActiveDrags = React.useCallback(() => {
+    cleanupDragListeners();
+    for (const d of activeDragsRef.current.values()) {
+      if (d.rafId !== null) {
+        cancelAnimationFrame(d.rafId);
+        d.rafId = null;
+      }
+      d.groupEl.style.willChange = 'auto';
+      if (d.seamEl) {
+        d.seamEl.style.transform = '';
+      }
+    }
+    activeDragsRef.current.clear();
+    dragZCounterRef.current = 0;
+  }, [cleanupDragListeners]);
+
   handleWindowMoveRef.current = (e: PointerEvent) => {
-    const d = dragRef.current;
-    if (!d || e.pointerId !== d.pointerId) return;
+    const d = activeDragsRef.current.get(e.pointerId);
+    if (!d) return;
 
     const rawDx = e.clientX - d.startClientX;
     const rawDy = e.clientY - d.startClientY;
@@ -1071,8 +1298,9 @@ export function PuzzleGameModal({
     d.dy = Math.min(Math.max(rawDy, d.minDy), d.maxDy);
 
     if (d.rafId === null) {
+      const pointerId = d.pointerId;
       d.rafId = requestAnimationFrame(() => {
-        const cur = dragRef.current;
+        const cur = activeDragsRef.current.get(pointerId);
         if (!cur) return;
         cur.rafId = null;
         cur.groupEl.style.transform = `translate3d(${(cur.baseX + cur.dx).toFixed(2)}px, ${(cur.baseY + cur.dy).toFixed(2)}px, 0)`;
@@ -1084,89 +1312,167 @@ export function PuzzleGameModal({
   };
 
   handleWindowUpRef.current = (e: PointerEvent) => {
-    const d = dragRef.current;
-    if (!d || (e.type !== 'pointercancel' && e.pointerId !== d.pointerId)) return;
+    const d = activeDragsRef.current.get(e.pointerId);
+    if (!d) return;
 
-    cleanupDragListeners();
     if (d.rafId !== null) {
       cancelAnimationFrame(d.rafId);
       d.rafId = null;
     }
-    dragRef.current = null;
+    activeDragsRef.current.delete(e.pointerId);
+    if (activeDragsRef.current.size === 0) {
+      cleanupDragListeners();
+      dragZCounterRef.current = 0;
+    }
+    try {
+      tableRef.current?.releasePointerCapture?.(d.pointerId);
+    } catch {
+      // ignore if capture was already released
+    }
 
     d.groupEl.style.willChange = 'auto';
     if (d.seamEl) {
       d.seamEl.style.transform = '';
     }
+    if (tableRef.current && activeDragsRef.current.size === 0) {
+      tableRef.current.style.cursor =
+        e.type !== 'pointercancel' &&
+        e.pointerType === 'mouse' &&
+        hitTestPieceAtClientPoint(e.clientX, e.clientY) !== null
+          ? 'grab'
+          : '';
+    }
+
+    // Do not snap into groups still held by another finger
+    const otherDraggedGroupIds = new Set<number>();
+    for (const other of activeDragsRef.current.values()) {
+      otherDraggedGroupIds.add(other.groupId);
+    }
 
     const st = latestRef.current;
     const { groupId, dx, dy } = d;
+    const prevGroupIds = st.groupIds;
 
     const movedPositions =
       dx === 0 && dy === 0
         ? st.positions
         : st.positions.map((p, idx) =>
-            st.groupIds[idx] === groupId ? { x: p.x + dx, y: p.y + dy } : p
+            prevGroupIds[idx] === groupId ? { x: p.x + dx, y: p.y + dy } : p
           );
 
-    const result = snapAndMergeGroup(
+    let result = snapAndMergeGroup(
       movedPositions,
-      st.groupIds,
+      prevGroupIds,
       groupId,
       st.cols,
       st.rows,
       st.cellW,
       st.cellH,
-      st.snapRadius
+      st.snapRadius,
+      otherDraggedGroupIds
     );
+    if (!result.snapped && st.showHint) {
+      const originX = (st.tableSize.width - st.boardW) / 2;
+      const originY = (st.tableSize.height - st.boardH) / 2;
+      result = snapGroupToBoardOrigin(
+        movedPositions,
+        prevGroupIds,
+        groupId,
+        st.cols,
+        st.rows,
+        st.cellW,
+        st.cellH,
+        originX,
+        originY,
+        st.snapRadius,
+        otherDraggedGroupIds
+      );
+    }
+
+    const rebuildGroupedPieces = (ids: readonly number[]) => {
+      const map = new Map<number, number[]>();
+      for (let i = 0; i < ids.length; i++) {
+        const gId = ids[i];
+        const list = map.get(gId);
+        if (list) list.push(i);
+        else map.set(gId, [i]);
+      }
+      return map;
+    };
 
     if (result.snapped) {
       const remaining = countUniqueGroups(result.groupIds);
       soundEngine.playWoodKnock(st.pieces - remaining + 1);
-      setGroupIds(result.groupIds);
 
-      // Identify exact newly joined interior seams for golden glow
-      seamTokenRef.current += 1;
-      const currentToken = seamTokenRef.current;
-      const newSeams: GoldenSeam[] = [];
-      for (let r = 0; r < st.rows; r++) {
-        for (let c = 0; c < st.cols; c++) {
-          const id = r * st.cols + c;
-          if (c + 1 < st.cols) {
-            const rightId = r * st.cols + (c + 1);
-            if (
-              st.groupIds[id] !== st.groupIds[rightId] &&
-              result.groupIds[id] === result.groupIds[rightId]
-            ) {
-              const g = st.pieceGeoms[id];
-              newSeams.push({
-                key: `${id}-r-${currentToken}`,
-                anchorPieceId: id,
-                path: buildJigsawSeamPath(g.origX, g.origY, st.cellW, st.cellH, 'right', g.edges.right),
-                token: currentToken,
-              });
+      if (result.mergedGroupCount > 0) {
+        st.groupIds = result.groupIds;
+        st.groupedPieces = rebuildGroupedPieces(result.groupIds);
+        setGroupIds(result.groupIds);
+
+        // Identify exact newly joined interior seams for golden glow
+        seamTokenRef.current += 1;
+        const currentToken = seamTokenRef.current;
+        const newSeams: GoldenSeam[] = [];
+        for (let r = 0; r < st.rows; r++) {
+          for (let c = 0; c < st.cols; c++) {
+            const id = r * st.cols + c;
+            if (c + 1 < st.cols) {
+              const rightId = r * st.cols + (c + 1);
+              if (
+                prevGroupIds[id] !== prevGroupIds[rightId] &&
+                result.groupIds[id] === result.groupIds[rightId]
+              ) {
+                const g = st.pieceGeoms[id];
+                newSeams.push({
+                  key: `${id}-r-${currentToken}`,
+                  anchorPieceId: id,
+                  path: buildJigsawSeamPath(
+                    g.origX,
+                    g.origY,
+                    st.cellW,
+                    st.cellH,
+                    'right',
+                    g.edges.right,
+                    g.edges.profiles?.right
+                  ),
+                  token: currentToken,
+                });
+              }
             }
-          }
-          if (r + 1 < st.rows) {
-            const bottomId = (r + 1) * st.cols + c;
-            if (
-              st.groupIds[id] !== st.groupIds[bottomId] &&
-              result.groupIds[id] === result.groupIds[bottomId]
-            ) {
-              const g = st.pieceGeoms[id];
-              newSeams.push({
-                key: `${id}-b-${currentToken}`,
-                anchorPieceId: id,
-                path: buildJigsawSeamPath(g.origX, g.origY, st.cellW, st.cellH, 'bottom', g.edges.bottom),
-                token: currentToken,
-              });
+            if (r + 1 < st.rows) {
+              const bottomId = (r + 1) * st.cols + c;
+              if (
+                prevGroupIds[id] !== prevGroupIds[bottomId] &&
+                result.groupIds[id] === result.groupIds[bottomId]
+              ) {
+                const g = st.pieceGeoms[id];
+                newSeams.push({
+                  key: `${id}-b-${currentToken}`,
+                  anchorPieceId: id,
+                  path: buildJigsawSeamPath(
+                    g.origX,
+                    g.origY,
+                    st.cellW,
+                    st.cellH,
+                    'bottom',
+                    g.edges.bottom,
+                    g.edges.profiles?.bottom
+                  ),
+                  token: currentToken,
+                });
+              }
             }
           }
         }
+        setGoldenSeams(newSeams);
+      } else {
+        // Snapped solo onto its expected spot on the hint projection
+        redrawSingleGroup(groupId, false);
       }
-      setGoldenSeams(newSeams);
 
+      st.positions = result.positions;
       if (remaining === 1) {
+        st.completed = true;
         const dropOrigin = result.positions[0];
         setPositions(result.positions);
         setCompletedOrigin({ x: dropOrigin.x, y: dropOrigin.y });
@@ -1176,52 +1482,70 @@ export function PuzzleGameModal({
       } else {
         setPositions(result.positions);
         const activeSet = new Set(result.groupIds);
-        setGroupOrder((prev) => [
-          ...prev.filter((id) => activeSet.has(id) && id !== groupId),
-          groupId,
-        ]);
+        const nextOrder = keepLastSinglePiecesOnTop(
+          [...st.groupOrder.filter((id) => activeSet.has(id) && id !== groupId), groupId],
+          result.groupIds,
+          3
+        );
+        st.groupOrder = nextOrder;
+        setGroupOrder(nextOrder);
       }
     } else {
       // Drop without merging: restore non-lifted border/shadow and commit final position once
       redrawSingleGroup(groupId, false);
       if (dx !== 0 || dy !== 0) {
+        st.positions = movedPositions;
         setPositions(movedPositions);
       }
-      setGroupOrder((prev) => {
-        if (prev[prev.length - 1] === groupId) {
-          d.groupEl.style.zIndex = String(prev.length);
-          return prev;
-        }
-        return [...prev.filter((id) => id !== groupId), groupId];
-      });
+      const nextOrder = keepLastSinglePiecesOnTop(
+        [...st.groupOrder.filter((id) => id !== groupId), groupId],
+        prevGroupIds,
+        3
+      );
+      const unchanged =
+        nextOrder.length === st.groupOrder.length &&
+        nextOrder.every((id, idx) => id === st.groupOrder[idx]);
+      if (unchanged) {
+        d.groupEl.style.zIndex = String(nextOrder.indexOf(groupId) + 1);
+      } else {
+        st.groupOrder = nextOrder;
+        setGroupOrder(nextOrder);
+      }
     }
   };
 
-  // Cleanup any stray listeners / animation frame if modal closes mid-drag
+  // Cleanup any stray listeners / animation frames if modal closes mid-drag
   React.useEffect(() => {
     return () => {
-      cleanupDragListeners();
-      if (dragRef.current?.rafId !== null && dragRef.current?.rafId !== undefined) {
-        cancelAnimationFrame(dragRef.current.rafId);
-      }
-      dragRef.current = null;
+      cancelAllActiveDrags();
     };
-  }, [cleanupDragListeners]);
+  }, [cancelAllActiveDrags]);
 
-  const handlePiecePointerDown = React.useCallback(
-    (e: React.PointerEvent, pieceId: number) => {
+  const handleTablePointerDown = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
       const st = latestRef.current;
       if (st.completed) return;
+      if (e.target instanceof Element && e.target.closest('button')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (dragRef.current !== null) return;
+      if (activeDragsRef.current.has(e.pointerId)) return;
 
-      e.preventDefault();
-      e.stopPropagation();
+      const currentlyDraggedGroupIds = new Set<number>();
+      for (const d of activeDragsRef.current.values()) {
+        currentlyDraggedGroupIds.add(d.groupId);
+      }
+
+      const pieceId = hitTestPieceAtClientPoint(e.clientX, e.clientY, currentlyDraggedGroupIds);
+      if (pieceId === null) return;
 
       const gId = st.groupIds[pieceId];
+      if (currentlyDraggedGroupIds.has(gId)) return;
+
       const groupEl = groupElMapRef.current.get(gId);
       const memberIds = st.groupedPieces.get(gId);
       if (!groupEl || !memberIds || memberIds.length === 0) return;
+
+      e.preventDefault();
+      e.stopPropagation();
 
       // Precompute group bounds & clamping limits once on pointerdown
       const bounds = computeGroupBounds(memberIds, st.positions, st.cellW, st.cellH, st.groupPad);
@@ -1238,16 +1562,24 @@ export function PuzzleGameModal({
       }
       const pad = 8;
 
-      groupEl.style.zIndex = '500';
+      const zIndex = 500 + (dragZCounterRef.current % 90);
+      dragZCounterRef.current += 1;
+
+      groupEl.style.zIndex = String(zIndex);
       groupEl.style.willChange = 'transform';
+      if (tableRef.current && e.pointerType === 'mouse') {
+        tableRef.current.style.cursor = 'grabbing';
+      }
       redrawSingleGroup(gId, true);
 
-      dragRef.current = {
+      const wasEmpty = activeDragsRef.current.size === 0;
+      activeDragsRef.current.set(e.pointerId, {
         pointerId: e.pointerId,
         groupId: gId,
         groupEl,
         canvasEl: canvasElMapRef.current.get(gId) ?? null,
         seamEl: seamGroupElMapRef.current.get(gId) ?? null,
+        zIndex,
         baseX: bounds.boxX,
         baseY: bounds.boxY,
         startClientX: e.clientX,
@@ -1259,28 +1591,57 @@ export function PuzzleGameModal({
         dx: 0,
         dy: 0,
         rafId: null,
-      };
+      });
 
-      window.addEventListener('pointermove', handleWindowMoveRef.current, { passive: true });
-      window.addEventListener('pointerup', handleWindowUpRef.current);
-      window.addEventListener('pointercancel', handleWindowUpRef.current);
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        // ignore unsupported pointer capture environments
+      }
+
+      if (wasEmpty) {
+        window.addEventListener('pointermove', handleWindowMoveRef.current, { passive: true });
+        window.addEventListener('pointerup', handleWindowUpRef.current);
+        window.addEventListener('pointercancel', handleWindowUpRef.current);
+      }
     },
-    [redrawSingleGroup]
+    [hitTestPieceAtClientPoint, redrawSingleGroup]
   );
+
+  const handleTablePointerMove = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const tableEl = tableRef.current;
+      if (!tableEl || activeDragsRef.current.size > 0 || e.pointerType !== 'mouse') return;
+      if (latestRef.current.completed) {
+        tableEl.style.cursor = '';
+        return;
+      }
+      if (e.target instanceof Element && e.target.closest('button')) {
+        tableEl.style.cursor = '';
+        return;
+      }
+      tableEl.style.cursor = hitTestPieceAtClientPoint(e.clientX, e.clientY) !== null ? 'grab' : '';
+    },
+    [hitTestPieceAtClientPoint]
+  );
+
+  const handleTablePointerLeave = React.useCallback(() => {
+    if (activeDragsRef.current.size === 0 && tableRef.current) {
+      tableRef.current.style.cursor = '';
+    }
+  }, []);
 
   const handleRestart = () => {
     soundEngine.playPageFlip();
-    cleanupDragListeners();
-    if (dragRef.current?.rafId !== null && dragRef.current?.rafId !== undefined) {
-      cancelAnimationFrame(dragRef.current.rafId);
-    }
-    dragRef.current = null;
+    cancelAllActiveDrags();
     setGoldenSeams([]);
     setCompleted(false);
     setCompletedOrigin(null);
     setCenterArrived(false);
     setShowCompleteBanner(false);
     hasReportedCompleteRef.current = false;
+    hasRestoredDraftRef.current = false;
+    clearPuzzleDraft(puzzle.id);
     setGroupIds(Array.from({ length: pieces }, (_, i) => i));
     setGroupOrder(Array.from({ length: pieces }, (_, i) => i));
     setPositions(
@@ -1338,12 +1699,13 @@ export function PuzzleGameModal({
       aria-label={`Пазл: ${memory.title}`}
       data-testid="puzzle-game-modal"
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed inset-0 z-[95] bg-[#E8F0DD] text-[#3B281E] flex flex-col overflow-hidden select-none touch-callout-none"
+      className="fixed inset-0 z-[95] bg-[#E8F0DD] text-[#3B281E] flex flex-col overflow-hidden select-none touch-none"
       style={{
         background:
           'radial-gradient(circle at 20% 10%, #FFF9EE 0%, #EEF6E6 55%, #DFECD2 100%)',
         WebkitTouchCallout: 'none',
         WebkitUserSelect: 'none',
+        touchAction: 'none',
       }}
     >
       {/* Compact Top Bar */}
@@ -1366,6 +1728,22 @@ export function PuzzleGameModal({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleBgMusic}
+              aria-pressed={bgMusicOn}
+              aria-label={bgMusicOn ? 'Вимкнути фонову мелодію' : 'Увімкнути фонову мелодію'}
+              data-testid="puzzle-music-toggle"
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border-2 font-extrabold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+                bgMusicOn
+                  ? 'bg-[#EEF6E6] border-[#2D6A4F]/60 text-[#1B4332] hover:bg-[#E1EED4]'
+                  : 'bg-white border-[#3B281E]/20 text-[#6E5849] hover:bg-[#FDF4E3]'
+              }`}
+            >
+              {bgMusicOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              <span className="hidden sm:inline">Мелодія</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -1410,13 +1788,17 @@ export function PuzzleGameModal({
       <div
         ref={tableRef}
         data-testid="puzzle-tabletop"
+        onPointerDown={handleTablePointerDown}
+        onPointerMove={handleTablePointerMove}
+        onPointerLeave={handleTablePointerLeave}
         onContextMenu={(e) => e.preventDefault()}
-        className="relative flex-1 m-2 sm:m-3 rounded-3xl overflow-hidden border-3 sm:border-4 border-[#8B6A49]/40 shadow-inner select-none touch-none touch-callout-none"
+        className="relative flex-1 m-2 sm:m-3 rounded-3xl overflow-hidden border-3 sm:border-4 border-[#8B6A49]/40 shadow-inner select-none touch-none"
         style={{
           background:
             'radial-gradient(circle at 50% 45%, #FBF5E8 0%, #F1E6CE 72%, #E7D8BA 100%)',
           WebkitTouchCallout: 'none',
           WebkitUserSelect: 'none',
+          touchAction: 'none',
         }}
       >
         {/* Optional faint ghost guide centered on table */}
@@ -1512,7 +1894,6 @@ export function PuzzleGameModal({
                   dpr={dpr}
                   groupPad={groupPad}
                   zIndex={orderIdx + 1}
-                  onPiecePointerDown={handlePiecePointerDown}
                   registerGroupEl={registerGroupEl}
                   registerCanvasEl={registerCanvasEl}
                 />
@@ -1577,10 +1958,22 @@ export function PuzzleGameModal({
           >
             <section
               data-testid="puzzle-complete-banner"
-              className="pointer-events-auto w-full max-w-lg rounded-3xl bg-[#FFF9EE]/96 backdrop-blur-xs border-4 border-[#2D6A4F] px-5 py-4 sm:px-6 sm:py-5 shadow-2xl animate-pop-celebrate flex flex-col items-center text-center gap-3"
+              className="relative pointer-events-auto w-full max-w-lg rounded-3xl bg-[#FFF9EE]/96 backdrop-blur-xs border-4 border-[#2D6A4F] px-5 py-4 sm:px-6 sm:py-5 shadow-2xl animate-pop-celebrate flex flex-col items-center text-center gap-3"
             >
-              <div className="flex items-center gap-2.5 text-[#2D6A4F]">
-                <Sparkles className="w-7 h-7 text-[#E9961A]" />
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playPop();
+                  setShowCompleteBanner(false);
+                }}
+                aria-label="Сховати привітання"
+                data-testid="puzzle-complete-banner-close"
+                className="absolute top-3 right-3 w-8 h-8 rounded-xl bg-white/90 hover:bg-[#FCEEE9] border-2 border-[#3B281E]/18 flex items-center justify-center text-[#5D473A] hover:text-[#3B281E] cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-2.5 text-[#2D6A4F] px-7">
+                <Sparkles className="w-7 h-7 text-[#E9961A] shrink-0" />
                 <h3 className="font-display text-2xl sm:text-3xl font-bold">
                   Ура! Пазл складено!
                 </h3>

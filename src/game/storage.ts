@@ -10,6 +10,7 @@ import {
 
 import { normalizePurchasedPuzzles, normalizeUnlockedMemoryIds } from './puzzles';
 import { ANIMAL_STORIES } from './stories';
+import { normalizeTaskSettings } from './taskSettings';
 
 const STORAGE_KEY = 'zviryata_v_gosti_progress_v1';
 
@@ -74,6 +75,7 @@ export function loadProgress(): PlayerProgress {
     const unlockedMemoryIds = normalizeUnlockedMemoryIds(parsed.unlockedMemoryIds, readStoryIds);
     const purchasedPuzzles = normalizePurchasedPuzzles(parsed.purchasedPuzzles);
     const uiScale = normalizeUiScale(parsed.uiScale);
+    const taskSettings = normalizeTaskSettings(parsed.taskSettings);
 
     // Re-randomize animal order on fresh start (0 completed visits) as well as restart
     const animalOrder =
@@ -93,6 +95,7 @@ export function loadProgress(): PlayerProgress {
       unlockedMemoryIds,
       purchasedPuzzles,
       uiScale,
+      taskSettings,
     };
   } catch {
     return createInitialProgress();
@@ -113,6 +116,7 @@ export function resetProgress(difficulty: DifficultyLevel = 'toddler'): PlayerPr
   const initial: PlayerProgress = {
     ...createInitialProgress(difficulty),
     uiScale: existing.uiScale,
+    taskSettings: existing.taskSettings,
   };
   saveProgress(initial);
   return initial;

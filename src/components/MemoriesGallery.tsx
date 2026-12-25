@@ -13,6 +13,8 @@ import {
   makePuzzleId,
 } from '../game/puzzles';
 import { PlayerProgress } from '../game/engine';
+import { musicPreviewEngine } from '../utils/musicPreviewSynth';
+import { useBackHandler } from '../utils/backNavigation';
 import { soundEngine } from '../utils/sound';
 import { useLongPressZoom } from './ImageZoomModal';
 
@@ -72,7 +74,7 @@ export function MemoriesGallery({
     () => new Set<MemoryCategory>(INITIAL_SELECTED_CATEGORIES)
   );
   const [previewMemory, setPreviewMemory] = React.useState<MemoryItem | null>(null);
-  const [selectedPieces, setSelectedPieces] = React.useState<number>(4);
+  const [selectedPieces, setSelectedPieces] = React.useState<number | null>(null);
 
   const allMemories = React.useMemo(() => getAllMemoryItems(), []);
   const unlockedSet = React.useMemo(
@@ -103,11 +105,17 @@ export function MemoriesGallery({
         e.preventDefault();
         e.stopImmediatePropagation();
         setPreviewMemory(null);
+        setSelectedPieces(null);
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [previewMemory]);
+
+  useBackHandler(previewMemory !== null, () => {
+    setPreviewMemory(null);
+    setSelectedPieces(null);
+  });
 
   const memoryCounts = React.useMemo(() => {
     const counts: Record<MemoryCategory, number> = {
@@ -186,43 +194,54 @@ export function MemoriesGallery({
   const previewPuzzleOptions = previewMemory
     ? getPuzzleOptionsForMemory(previewMemory)
     : [];
-  const effectiveSelectedPieces = previewPuzzleOptions.some((o) => o.pieces === selectedPieces)
-    ? selectedPieces
-    : (previewPuzzleOptions[0]?.pieces ?? 4);
+  const effectiveSelectedPieces =
+    selectedPieces !== null && previewPuzzleOptions.some((o) => o.pieces === selectedPieces)
+      ? selectedPieces
+      : null;
+  const hasSelection = effectiveSelectedPieces !== null;
 
   const previewOwnedPuzzles = previewMemory
     ? purchasedByMemory.get(previewMemory.id) ?? []
     : [];
-  const selectedPuzzleId = previewMemory
-    ? makePuzzleId(previewMemory.id, effectiveSelectedPieces)
-    : '';
-  const ownedSelectedPuzzle = previewOwnedPuzzles.find(
-    (p) => p.id === selectedPuzzleId
-  );
+  const selectedPuzzleId =
+    previewMemory && effectiveSelectedPieces !== null
+      ? makePuzzleId(previewMemory.id, effectiveSelectedPieces)
+      : '';
+  const ownedSelectedPuzzle = selectedPuzzleId
+    ? previewOwnedPuzzles.find((p) => p.id === selectedPuzzleId)
+    : undefined;
   const previewStarCost = previewMemory
     ? getPuzzleStarCost(previewMemory)
     : PUZZLE_STAR_COST;
   const canAfford = progress.stars >= previewStarCost;
 
+  const handleClosePreview = () => {
+    setPreviewMemory(null);
+    setSelectedPieces(null);
+  };
+
   const handleOpenPreview = (item: MemoryItem) => {
     soundEngine.playPop();
-    const opts = getPuzzleOptionsForMemory(item);
     setPreviewMemory(item);
-    setSelectedPieces(opts[0]?.pieces ?? 4);
+    setSelectedPieces(null);
   };
 
   const handleBuyOrPlaySelected = () => {
-    if (!previewMemory) return;
+    if (!previewMemory || effectiveSelectedPieces === null) return;
     if (ownedSelectedPuzzle) {
       soundEngine.playPageFlip();
-      setPreviewMemory(null);
+      handleClosePreview();
       onOpenPuzzle(ownedSelectedPuzzle);
       return;
     }
     const bought = onPurchasePuzzle(previewMemory.id, effectiveSelectedPieces);
     if (bought) {
       soundEngine.playSuccessChime();
-      setPreviewMemory(null);
+      musicPreviewEngine.playCue('gift_fanfare_warm', 'Придбано новий пазл', {
+        volume: 0.66,
+        priority: 2,
+      });
+      handleClosePreview();
       onOpenPuzzle(bought);
     } else {
       soundEngine.playSoftHint();
@@ -464,7 +483,7 @@ export function MemoriesGallery({
           aria-modal="true"
           aria-label={previewMemory.title}
           data-testid="memory-preview-modal"
-          onClick={() => setPreviewMemory(null)}
+          onClick={handleClosePreview}
           className="fixed inset-0 z-[85] bg-[#2B1D14]/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
         >
           <div
@@ -482,7 +501,7 @@ export function MemoriesGallery({
               </div>
               <button
                 type="button"
-                onClick={() => setPreviewMemory(null)}
+                onClick={handleClosePreview}
                 aria-label="Закрити перегляд"
                 className="w-10 h-10 rounded-xl bg-white hover:bg-[#FCEEE9] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shrink-0 cursor-pointer"
               >
@@ -549,16 +568,20 @@ export function MemoriesGallery({
                 type="button"
                 data-testid="puzzle-buy-or-play-btn"
                 onClick={handleBuyOrPlaySelected}
-                disabled={!ownedSelectedPuzzle && !canAfford}
+                disabled={!hasSelection || (!ownedSelectedPuzzle && !canAfford)}
                 className={`w-full py-3.5 px-5 rounded-2xl font-display text-lg sm:text-xl font-bold flex items-center justify-center gap-2 transition-transform active:scale-[0.99] whitespace-nowrap ${
-                  ownedSelectedPuzzle
-                    ? 'bg-[#2D6A4F] hover:bg-[#23563F] text-white border-b-4 border-[#1B4332] cursor-pointer'
-                    : canAfford
-                      ? 'bg-[#E9961A] hover:bg-[#D58612] text-white border-b-4 border-[#B06C0A] cursor-pointer'
-                      : 'bg-[#E8DFCE] text-[#7A6857] border-b-4 border-[#D0C4AF] cursor-not-allowed'
+                  !hasSelection
+                    ? 'bg-[#E8DFCE] text-[#7A6857] border-b-4 border-[#D0C4AF] cursor-not-allowed'
+                    : ownedSelectedPuzzle
+                      ? 'bg-[#2D6A4F] hover:bg-[#23563F] text-white border-b-4 border-[#1B4332] cursor-pointer'
+                      : canAfford
+                        ? 'bg-[#E9961A] hover:bg-[#D58612] text-white border-b-4 border-[#B06C0A] cursor-pointer'
+                        : 'bg-[#E8DFCE] text-[#7A6857] border-b-4 border-[#D0C4AF] cursor-not-allowed'
                 }`}
               >
-                {ownedSelectedPuzzle ? (
+                {!hasSelection ? (
+                  <span>Обери кількість деталей</span>
+                ) : ownedSelectedPuzzle ? (
                   <>
                     <Play className="w-5 h-5 fill-white" />
                     <span>Скласти пазл ({effectiveSelectedPieces} дет.)</span>

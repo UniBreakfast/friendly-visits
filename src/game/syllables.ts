@@ -194,7 +194,8 @@ export function createSyllableChallenge(
   treatId: GiftVisualId,
   returnGiftVisual: GiftVisualId,
   rng: () => number = Math.random,
-  forcedKind?: SyllableTargetKind
+  forcedKind?: SyllableTargetKind,
+  distractorCountOverride?: number
 ): SyllableChallenge {
   const guest = getAnimalById(guestId);
   const host = getAnimalById(hostId);
@@ -261,9 +262,13 @@ export function createSyllableChallenge(
   const wordGroups = rawGroups.map((word) => word.map(upperUk));
   const flatSyllables = wordGroups.flat();
 
-  // Add gentle distractor syllables only for shorter phrases so the board stays clean
-  const distractorCount =
+  // Add gentle distractor syllables only for shorter phrases by default so the board stays clean
+  const autoDistractorCount =
     flatSyllables.length <= 3 ? 2 : flatSyllables.length <= 5 ? 1 : 0;
+  const distractorCount =
+    typeof distractorCountOverride === 'number' && Number.isFinite(distractorCountOverride)
+      ? Math.max(0, Math.min(DISTRACTOR_SYLLABLE_POOL.length, Math.round(distractorCountOverride)))
+      : autoDistractorCount;
   const usedSet = new Set(flatSyllables);
   const distractors = shuffleArray(
     DISTRACTOR_SYLLABLE_POOL.filter((s) => !usedSet.has(s)),

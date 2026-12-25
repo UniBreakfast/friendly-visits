@@ -1,0 +1,1535 @@
+import React from 'react';
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  DoorOpen,
+  Divide,
+  ListOrdered,
+  Minus,
+  Plus,
+  Puzzle,
+  RotateCcw,
+  Scale,
+  ShoppingBasket,
+  SlidersHorizontal,
+  Utensils,
+  X,
+} from 'lucide-react';
+import type { DifficultyLevel } from '../game/engine';
+import { SYLLABLE_TARGET_KINDS, type SyllableTargetKind } from '../game/syllables';
+import {
+  EXTRA_TREATS_OPTIONS,
+  HOST_PREP_CARD_COUNT_OPTIONS,
+  LETTER_CHOICE_COUNT_OPTIONS,
+  PICTURE_TARGET_COUNT_OPTIONS,
+  STAGES_PER_VISIT_OPTIONS,
+  SYLLABLE_DISTRACTOR_OPTIONS,
+  SYLLABLE_KIND_LABELS,
+  TASK_GROUP_REGISTRY,
+  type AutoOption,
+  type CompareModeSetting,
+  type LetterPoolMode,
+  type MissingPositionSetting,
+  type StagesPerVisitOption,
+  type TaskAvailability,
+  type TaskGroupId,
+  type TaskSettings,
+  countActiveTasksForDifficulty,
+  createDefaultTaskSettings,
+  isTaskSettingsDefault,
+} from '../game/taskSettings';
+import { soundEngine } from '../utils/sound';
+
+interface ControlPanelModalProps {
+  difficulty: DifficultyLevel;
+  settings: TaskSettings;
+  onChange: (next: TaskSettings) => void;
+  onClose: () => void;
+}
+
+const GROUP_ICONS: Record<TaskGroupId, React.ComponentType<{ className?: string }>> = {
+  letter: BookOpen,
+  packCount: ShoppingBasket,
+  compare: Scale,
+  missingNumber: ListOrdered,
+  fairShare: Divide,
+  hostPrep: Utensils,
+  syllables: Puzzle,
+  door: DoorOpen,
+};
+
+function ToggleRow({
+  testId,
+  label,
+  hint,
+  enabled,
+  onToggle,
+}: {
+  testId: string;
+  label: string;
+  hint?: string;
+  enabled: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-pressed={enabled}
+      onClick={onToggle}
+      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border-2 transition-colors cursor-pointer text-left ${
+        enabled
+          ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#1B4332]'
+          : 'bg-white border-[#3B281E]/18 text-[#5D473A] hover:bg-[#F7EFE0]'
+      }`}
+    >
+      <div className="min-w-0">
+        <div className="font-extrabold text-sm sm:text-base leading-tight">{label}</div>
+        {hint && <div className="text-xs font-semibold text-[#6E5849] mt-0.5">{hint}</div>}
+      </div>
+      <span
+        className={`shrink-0 px-2.5 py-1 rounded-xl text-xs font-black ${
+          enabled ? 'bg-[#2D6A4F] text-white' : 'bg-[#EFE6D2] text-[#6E5849]'
+        }`}
+      >
+        {enabled ? 'Увімк.' : 'Вимк.'}
+      </span>
+    </button>
+  );
+}
+
+function SegmentedChoice<T extends string | number>({
+  label,
+  hint,
+  value,
+  options,
+  disabled,
+  testIdPrefix,
+  onSelect,
+}: {
+  label: string;
+  hint?: string;
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  disabled?: boolean;
+  testIdPrefix?: string;
+  onSelect: (val: T) => void;
+}) {
+  return (
+    <div className={`flex flex-col gap-1.5 ${disabled ? 'opacity-50' : ''}`}>
+      <div className="flex flex-col">
+        <span className="text-xs font-extrabold text-[#5D473A]">{label}</span>
+        {hint && <span className="text-[11px] font-semibold text-[#7A6454]">{hint}</span>}
+      </div>
+      <div className="flex flex-wrap gap-1 p-1 rounded-2xl bg-[#EFE6D2]">
+        {options.map((opt) => {
+          const isSelected = value === opt.value;
+          return (
+            <button
+              key={String(opt.value)}
+              type="button"
+              disabled={disabled}
+              aria-pressed={isSelected}
+              data-testid={testIdPrefix ? `${testIdPrefix}-${String(opt.value)}` : undefined}
+              onClick={() => onSelect(opt.value)}
+              className={`flex-1 min-w-[2.5rem] px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold tabular-nums transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
+                isSelected
+                  ? 'bg-[#2D6A4F] text-white shadow-xs'
+                  : 'text-[#3B281E] hover:bg-white/70'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function AutoNumberStepper({
+  label,
+  value,
+  min,
+  max,
+  defaultHint,
+  disabled,
+  testIdPrefix,
+  onChange,
+}: {
+  label: string;
+  value: 'auto' | number;
+  min: number;
+  max: number;
+  defaultHint: string;
+  disabled?: boolean;
+  testIdPrefix: string;
+  onChange: (next: 'auto' | number) => void;
+}) {
+  const isAuto = value === 'auto';
+  const currentNum = isAuto ? min : value;
+
+  const handleDecrease = () => {
+    if (disabled) return;
+    if (isAuto) {
+      onChange(min);
+    } else if (currentNum > min) {
+      onChange(currentNum - 1);
+    }
+  };
+
+  const handleIncrease = () => {
+    if (disabled) return;
+    if (isAuto) {
+      onChange(Math.min(max, min + 1));
+    } else if (currentNum < max) {
+      onChange(currentNum + 1);
+    }
+  };
+
+  return (
+    <div className={`flex items-center justify-between gap-2 ${disabled ? 'opacity-50' : ''}`}>
+      <div className="min-w-0">
+        <div className="text-xs font-extrabold text-[#5D473A]">{label}</div>
+        <div className="text-[11px] font-semibold text-[#7A6454]">{defaultHint}</div>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          disabled={disabled || isAuto}
+          aria-pressed={isAuto}
+          data-testid={`${testIdPrefix}-auto`}
+          onClick={() => onChange('auto')}
+          className={`px-2.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer disabled:cursor-not-allowed transition-colors ${
+            isAuto
+              ? 'bg-[#2D6A4F] text-white'
+              : 'bg-[#EFE6D2] text-[#3B281E] hover:bg-[#E5DAC1]'
+          }`}
+        >
+          Авто
+        </button>
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#EFE6D2]">
+          <button
+            type="button"
+            disabled={disabled || (!isAuto && currentNum <= min)}
+            aria-label={`Зменшити ${label.toLowerCase()}`}
+            data-testid={`${testIdPrefix}-dec`}
+            onClick={handleDecrease}
+            className="w-7 h-7 rounded-lg bg-white hover:bg-[#F7EFE0] text-[#3B281E] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <span
+            data-testid={`${testIdPrefix}-value`}
+            className="w-9 text-center text-sm font-black text-[#3B281E] tabular-nums"
+          >
+            {isAuto ? '—' : value}
+          </span>
+          <button
+            type="button"
+            disabled={disabled || (!isAuto && currentNum >= max)}
+            aria-label={`Збільшити ${label.toLowerCase()}`}
+            data-testid={`${testIdPrefix}-inc`}
+            onClick={handleIncrease}
+            className="w-7 h-7 rounded-lg bg-white hover:bg-[#F7EFE0] text-[#3B281E] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function getGroupSummary(groupId: TaskGroupId, settings: TaskSettings): string {
+  switch (groupId) {
+    case 'letter': {
+      const enabledCount =
+        (settings.letter.chooseLetterEnabled ? 1 : 0) +
+        (settings.letter.pickPicturesEnabled ? 1 : 0);
+      if (enabledCount === 0) return 'Вимкнено';
+      const choicesLabel =
+        settings.letter.choiceCount === 'auto' ? 'авто' : `${settings.letter.choiceCount} карт.`;
+      const poolLabel =
+        settings.letter.pool === 'auto'
+          ? 'авто набір'
+          : settings.letter.pool === 'basic'
+            ? 'базові'
+            : 'усі 33';
+      return `${enabledCount}/2 режим. · ${choicesLabel} · ${poolLabel}`;
+    }
+    case 'packCount': {
+      if (!settings.packCount.enabled) return 'Вимкнено';
+      const minLabel =
+        settings.packCount.minNumber === 'auto' ? 'авто' : String(settings.packCount.minNumber);
+      const maxLabel =
+        settings.packCount.maxNumber === 'auto' ? 'авто' : String(settings.packCount.maxNumber);
+      return `Діапазон: ${minLabel}–${maxLabel} · +${settings.packCount.extraTreats} зайв.`;
+    }
+    case 'compare': {
+      if (!settings.compare.enabled) return 'Вимкнено';
+      const avail = settings.compare.availability === 'always' ? 'завжди' : 'з 4+';
+      const modeLabel =
+        settings.compare.mode === 'auto'
+          ? 'авто'
+          : settings.compare.mode === 'tap_plate'
+            ? 'тарілки'
+            : settings.compare.mode === 'signs'
+              ? 'знаки'
+              : 'обидва';
+      return `${avail} · ${modeLabel}${settings.compare.allowEqual ? ' · є =' : ''}`;
+    }
+    case 'missingNumber': {
+      if (!settings.missingNumber.enabled) return 'Вимкнено';
+      const avail = settings.missingNumber.availability === 'always' ? 'завжди' : 'з 4+';
+      const stepLabel =
+        settings.missingNumber.step === 'auto'
+          ? 'крок авто'
+          : `крок ${settings.missingNumber.step}`;
+      return `${avail} · ${stepLabel}`;
+    }
+    case 'fairShare': {
+      if (!settings.fairShare.enabled) return 'Вимкнено';
+      const avail = settings.fairShare.availability === 'always' ? 'завжди' : 'з 4+';
+      const platesLabel =
+        settings.fairShare.plateCount === 'auto'
+          ? '2–3 тар.'
+          : `${settings.fairShare.plateCount} тар.`;
+      return `${avail} · ${platesLabel}${settings.fairShare.allowRemainder ? ' · з залишком' : ''}`;
+    }
+    case 'hostPrep': {
+      const modeCount =
+        (settings.hostPrep.clearExtrasEnabled ? 1 : 0) +
+        (settings.hostPrep.setTableEnabled ? 1 : 0);
+      if (modeCount === 0) return 'Вимкнено';
+      const availLabel = settings.hostPrep.availability === 'always' ? 'завжди' : 'з 4+';
+      return `${modeCount}/2 режим. · ${availLabel} · ${settings.hostPrep.totalCards} карт.`;
+    }
+    case 'syllables': {
+      if (!settings.syllables.enabled) return 'Вимкнено';
+      const kindCount = SYLLABLE_TARGET_KINDS.filter((k) => settings.syllables.kinds[k]).length;
+      const availLabel = settings.syllables.availability === 'always' ? 'завжди' : 'з 4+';
+      const distLabel =
+        settings.syllables.distractorCount === 'auto'
+          ? 'авто'
+          : `${settings.syllables.distractorCount} зайв.`;
+      return `${kindCount}/5 тем · ${availLabel} · ${distLabel}`;
+    }
+    case 'door': {
+      const modeCount =
+        (settings.door.knocksEnabled ? 1 : 0) + (settings.door.numberMatchEnabled ? 1 : 0);
+      if (modeCount === 0) return 'Вимкнено';
+      const choicesLabel =
+        settings.door.numberChoiceCount === 'auto'
+          ? 'авто'
+          : `${settings.door.numberChoiceCount} чисел`;
+      return `${modeCount}/2 режим. · ${choicesLabel}`;
+    }
+  }
+}
+
+export function ControlPanelModal({
+  difficulty,
+  settings,
+  onChange,
+  onClose,
+}: ControlPanelModalProps) {
+  const [expandedGroup, setExpandedGroup] = React.useState<TaskGroupId | null>('letter');
+  const [warning, setWarning] = React.useState<string>('');
+  const warningTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const groupRefs = React.useRef<Partial<Record<TaskGroupId, HTMLDivElement | null>>>({});
+
+  React.useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
+    };
+  }, []);
+
+  const showWarning = (msg: string) => {
+    setWarning(msg);
+    soundEngine.playSoftHint();
+    if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
+    warningTimerRef.current = setTimeout(() => {
+      setWarning('');
+      warningTimerRef.current = null;
+    }, 3000);
+  };
+
+  const applyChange = (next: TaskSettings) => {
+    if (countActiveTasksForDifficulty(next, difficulty) === 0) {
+      showWarning('Залиш увімкненим хоча б один тип завдань для поточного рівня!');
+      return;
+    }
+    setWarning('');
+    soundEngine.playPop();
+    onChange(next);
+  };
+
+  const activeCountForCurrent = countActiveTasksForDifficulty(settings, difficulty);
+  const isDefault = isTaskSettingsDefault(settings);
+  const difficultyLabel = difficulty === 'toddler' ? 'Малюки 3+' : 'Допитливі 4+';
+
+  const handleToggleGroup = (groupId: TaskGroupId) => {
+    soundEngine.playPop();
+    setExpandedGroup((prev) => {
+      const next = prev === groupId ? null : groupId;
+      if (next) {
+        window.requestAnimationFrame(() => {
+          groupRefs.current[next]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+      }
+      return next;
+    });
+  };
+
+  const handleResetDefaults = () => {
+    soundEngine.playPop();
+    setWarning('');
+    onChange(createDefaultTaskSettings());
+  };
+
+  const isGroupActive = (groupId: TaskGroupId): boolean => {
+    switch (groupId) {
+      case 'letter':
+        return settings.letter.chooseLetterEnabled || settings.letter.pickPicturesEnabled;
+      case 'packCount':
+        return settings.packCount.enabled;
+      case 'compare':
+        return settings.compare.enabled;
+      case 'missingNumber':
+        return settings.missingNumber.enabled;
+      case 'fairShare':
+        return settings.fairShare.enabled;
+      case 'hostPrep':
+        return settings.hostPrep.clearExtrasEnabled || settings.hostPrep.setTableEnabled;
+      case 'syllables':
+        return settings.syllables.enabled;
+      case 'door':
+        return settings.door.knocksEnabled || settings.door.numberMatchEnabled;
+    }
+  };
+
+  const handleQuickToggleGroup = (groupId: TaskGroupId) => {
+    const active = isGroupActive(groupId);
+    switch (groupId) {
+      case 'letter':
+        applyChange({
+          ...settings,
+          letter: {
+            ...settings.letter,
+            chooseLetterEnabled: !active,
+            pickPicturesEnabled: !active,
+          },
+        });
+        break;
+      case 'packCount':
+        applyChange({
+          ...settings,
+          packCount: {
+            ...settings.packCount,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'compare':
+        applyChange({
+          ...settings,
+          compare: {
+            ...settings.compare,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'missingNumber':
+        applyChange({
+          ...settings,
+          missingNumber: {
+            ...settings.missingNumber,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'fairShare':
+        applyChange({
+          ...settings,
+          fairShare: {
+            ...settings.fairShare,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'hostPrep':
+        applyChange({
+          ...settings,
+          hostPrep: {
+            ...settings.hostPrep,
+            clearExtrasEnabled: !active,
+            setTableEnabled: !active,
+          },
+        });
+        break;
+      case 'syllables':
+        applyChange({
+          ...settings,
+          syllables: {
+            ...settings.syllables,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'door':
+        applyChange({
+          ...settings,
+          door: {
+            ...settings.door,
+            knocksEnabled: !active,
+            numberMatchEnabled: !active,
+          },
+        });
+        break;
+    }
+  };
+
+  const handleMinNumberChange = (nextMin: 'auto' | number) => {
+    const minValue = nextMin as TaskSettings['packCount']['minNumber'];
+    let maxValue = settings.packCount.maxNumber;
+    if (minValue !== 'auto' && maxValue !== 'auto' && minValue > maxValue) {
+      maxValue = Math.min(10, Math.max(2, minValue)) as TaskSettings['packCount']['maxNumber'];
+    }
+    applyChange({
+      ...settings,
+      packCount: {
+        ...settings.packCount,
+        minNumber: minValue,
+        maxNumber: maxValue,
+      },
+    });
+  };
+
+  const handleMaxNumberChange = (nextMax: 'auto' | number) => {
+    const maxValue = nextMax as TaskSettings['packCount']['maxNumber'];
+    let minValue = settings.packCount.minNumber;
+    if (minValue !== 'auto' && maxValue !== 'auto' && maxValue < minValue) {
+      minValue = Math.max(1, Math.min(9, maxValue)) as TaskSettings['packCount']['minNumber'];
+    }
+    applyChange({
+      ...settings,
+      packCount: {
+        ...settings.packCount,
+        minNumber: minValue,
+        maxNumber: maxValue,
+      },
+    });
+  };
+
+  const handleToggleHostTopic = (topic: 'letter' | 'number') => {
+    const nextTopics = {
+      ...settings.hostPrep.topics,
+      [topic]: !settings.hostPrep.topics[topic],
+    };
+    if (!nextTopics.letter && !nextTopics.number) {
+      showWarning('Для «Приготування столу» потрібна хоча б одна тема!');
+      return;
+    }
+    applyChange({
+      ...settings,
+      hostPrep: {
+        ...settings.hostPrep,
+        topics: nextTopics,
+      },
+    });
+  };
+
+  const handleToggleSyllableKind = (kind: SyllableTargetKind) => {
+    const nextKinds = {
+      ...settings.syllables.kinds,
+      [kind]: !settings.syllables.kinds[kind],
+    };
+    if (!SYLLABLE_TARGET_KINDS.some((k) => nextKinds[k])) {
+      showWarning('Для складів потрібна хоча б одна тема!');
+      return;
+    }
+    applyChange({
+      ...settings,
+      syllables: {
+        ...settings.syllables,
+        kinds: nextKinds,
+      },
+    });
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="control-panel-title"
+      data-testid="control-panel-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#3B281E]/55 p-3 sm:p-4 overscroll-contain"
+    >
+      <div className="w-full max-w-xl max-h-[92dvh] flex flex-col rounded-3xl bg-[#FFF9EE] border-4 border-[#3B281E] shadow-xl animate-pop-celebrate overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6 border-b border-[#3B281E]/12 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#EEF6E6] border-2 border-[#2D6A4F]/25 flex items-center justify-center shrink-0">
+              <SlidersHorizontal className="w-5 h-5 text-[#2D6A4F]" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="control-panel-title"
+                className="font-display text-2xl font-bold text-[#3B281E] leading-tight truncate"
+              >
+                Панель керування
+              </h2>
+              <p className="text-xs font-bold text-[#6E5849] leading-tight mt-0.5">
+                {difficultyLabel}: активно{' '}
+                <span className="tabular-nums text-[#2D6A4F]">{activeCountForCurrent}</span>{' '}
+                реж. завдань
+                {settings.stagesPerVisit !== 'auto' && (
+                  <>
+                    {' '}
+                    · <span className="tabular-nums text-[#2D6A4F]">{settings.stagesPerVisit}</span> ет.
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрити панель керування"
+            className="w-10 h-10 shrink-0 rounded-xl bg-white hover:bg-[#F5EBD6] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable body */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 space-y-3">
+          <p className="text-xs font-semibold text-[#6E5849] leading-relaxed">
+            Вмикай або вимикай окремі типи завдань та налаштовуй їхню складність. Зміни
+            застосовуються до нових візитів і зберігаються автоматично.
+          </p>
+
+          <div
+            data-testid="stages-per-visit-card"
+            className="shrink-0 rounded-2xl border-2 border-[#2D6A4F]/25 bg-[#FFFCF5] p-3.5 sm:p-4"
+          >
+            <SegmentedChoice<StagesPerVisitOption>
+              label="Етапів за візит"
+              hint="Авто — класичний порядок. Число — випадковий набір з увімкнених завдань (двері завжди останні)."
+              value={settings.stagesPerVisit}
+              testIdPrefix="stages-per-visit"
+              options={STAGES_PER_VISIT_OPTIONS.map((v) => ({
+                value: v,
+                label: v === 'auto' ? 'Авто' : String(v),
+              }))}
+              onSelect={(stagesPerVisit) =>
+                applyChange({
+                  ...settings,
+                  stagesPerVisit,
+                })
+              }
+            />
+          </div>
+
+          {warning && (
+            <div
+              role="alert"
+              data-testid="control-panel-warning"
+              className="px-3.5 py-2.5 rounded-2xl bg-[#FCEAE4] border-2 border-[#D95D39]/50 text-[#8F3116] text-xs sm:text-sm font-extrabold"
+            >
+              {warning}
+            </div>
+          )}
+
+          {TASK_GROUP_REGISTRY.map((group) => {
+            const Icon = GROUP_ICONS[group.id];
+            const active = isGroupActive(group.id);
+            const expanded = expandedGroup === group.id;
+
+            return (
+              <div
+                key={group.id}
+                ref={(el) => {
+                  groupRefs.current[group.id] = el;
+                }}
+                data-testid={`task-group-${group.id}`}
+                className={`shrink-0 rounded-2xl border-2 transition-colors overflow-hidden ${
+                  active
+                    ? 'bg-white border-[#3B281E]/18'
+                    : 'bg-[#F7F1E5] border-[#3B281E]/12'
+                }`}
+              >
+                {/* Group header */}
+                <div className="flex items-center gap-2 p-3 sm:p-3.5">
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    data-testid={`expand-group-${group.id}`}
+                    onClick={() => handleToggleGroup(group.id)}
+                    className="flex-1 flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        active
+                          ? 'bg-[#EEF6E6] text-[#2D6A4F]'
+                          : 'bg-[#EFE6D2] text-[#8C7768]'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-display font-bold text-base sm:text-lg text-[#3B281E] leading-snug truncate">
+                        {group.title}
+                      </div>
+                      <div className="text-[11px] sm:text-xs font-bold text-[#6E5849] leading-snug truncate">
+                        {getGroupSummary(group.id, settings)}
+                      </div>
+                    </div>
+                    <span className="text-[#6E5849] shrink-0">
+                      {expanded ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid={`toggle-group-${group.id}`}
+                    aria-pressed={active}
+                    aria-label={`${active ? 'Вимкнути' : 'Увімкнути'} ${group.title}`}
+                    onClick={() => handleQuickToggleGroup(group.id)}
+                    className={`shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#2D6A4F] text-white hover:bg-[#23563F]'
+                        : 'bg-[#EFE6D2] text-[#6E5849] hover:bg-[#E4DAC3]'
+                    }`}
+                  >
+                    {active ? 'Увімк.' : 'Вимк.'}
+                  </button>
+                </div>
+
+                {/* Expanded group settings */}
+                {expanded && (
+                  <div className="px-3 pb-3 pt-2 sm:px-3.5 sm:pb-3.5 border-t border-[#3B281E]/10 bg-[#FFFCF5] flex flex-col gap-3">
+                    {group.id === 'letter' && (
+                      <>
+                        <div className="flex flex-col gap-2">
+                          <ToggleRow
+                            testId="toggle-letter-choose"
+                            label="Вибір літери"
+                            hint="Вгадати літеру з листівочки серед карток"
+                            enabled={settings.letter.chooseLetterEnabled}
+                            onToggle={() =>
+                              applyChange({
+                                ...settings,
+                                letter: {
+                                  ...settings.letter,
+                                  chooseLetterEnabled: !settings.letter.chooseLetterEnabled,
+                                },
+                              })
+                            }
+                          />
+                          <ToggleRow
+                            testId="toggle-letter-pictures"
+                            label="Пошук картинок"
+                            hint="Знайти картинки на запам’ятовану літеру"
+                            enabled={settings.letter.pickPicturesEnabled}
+                            onToggle={() =>
+                              applyChange({
+                                ...settings,
+                                letter: {
+                                  ...settings.letter,
+                                  pickPicturesEnabled: !settings.letter.pickPicturesEnabled,
+                                },
+                              })
+                            }
+                          />
+                        </div>
+
+                        <SegmentedChoice<AutoOption<2 | 3 | 4 | 5 | 6>>
+                          label="Карток літер для вибору (Авто: 3 для 3+, 4 для 4+)"
+                          value={settings.letter.choiceCount}
+                          disabled={!settings.letter.chooseLetterEnabled}
+                          testIdPrefix="letter-choice-count"
+                          options={LETTER_CHOICE_COUNT_OPTIONS.map((v) => ({
+                            value: v,
+                            label: v === 'auto' ? 'Авто' : String(v),
+                          }))}
+                          onSelect={(choiceCount) =>
+                            applyChange({
+                              ...settings,
+                              letter: { ...settings.letter, choiceCount },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<AutoOption<2 | 3>>
+                          label="Скільки картинок треба знайти (з 6)"
+                          value={settings.letter.pictureTargetCount}
+                          disabled={!settings.letter.pickPicturesEnabled}
+                          testIdPrefix="picture-target-count"
+                          options={PICTURE_TARGET_COUNT_OPTIONS.map((v) => ({
+                            value: v,
+                            label: v === 'auto' ? 'Авто' : String(v),
+                          }))}
+                          onSelect={(pictureTargetCount) =>
+                            applyChange({
+                              ...settings,
+                              letter: { ...settings.letter, pictureTargetCount },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<LetterPoolMode>
+                          label="Набір літер"
+                          value={settings.letter.pool}
+                          disabled={!active}
+                          testIdPrefix="letter-pool"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'basic', label: 'Базові' },
+                            { value: 'all', label: 'Усі 33 (з И, Ь)' },
+                          ]}
+                          onSelect={(pool) =>
+                            applyChange({
+                              ...settings,
+                              letter: { ...settings.letter, pool },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'packCount' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-pack-count"
+                          label="Збирання кошика"
+                          hint="Перекласти потрібну кількість гостинців у кошик"
+                          enabled={settings.packCount.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              packCount: {
+                                ...settings.packCount,
+                                enabled: !settings.packCount.enabled,
+                              },
+                            })
+                          }
+                        />
+
+                        <div className="flex flex-col gap-2.5 pt-1">
+                          <AutoNumberStepper
+                            label="Мінімальне число"
+                            value={settings.packCount.minNumber}
+                            min={1}
+                            max={9}
+                            defaultHint="Авто: 1 для 3+, 2 для 4+"
+                            testIdPrefix="count-min"
+                            onChange={handleMinNumberChange}
+                          />
+                          <AutoNumberStepper
+                            label="Максимальне число"
+                            value={settings.packCount.maxNumber}
+                            min={2}
+                            max={10}
+                            defaultHint="Авто: поступово до 5 (3+) або 10 (4+)"
+                            testIdPrefix="count-max"
+                            onChange={handleMaxNumberChange}
+                          />
+                        </div>
+
+                        <SegmentedChoice<1 | 2 | 3 | 4>
+                          label="Зайвих смаколиків у тарілці"
+                          value={settings.packCount.extraTreats}
+                          disabled={!settings.packCount.enabled}
+                          testIdPrefix="extra-treats"
+                          options={EXTRA_TREATS_OPTIONS.map((v) => ({
+                            value: v,
+                            label: `+${v}`,
+                          }))}
+                          onSelect={(extraTreats) =>
+                            applyChange({
+                              ...settings,
+                              packCount: { ...settings.packCount, extraTreats },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'compare' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-compare"
+                          label="Більше, менше чи порівну?"
+                          hint="Порівняти дві тарілки або обрати знак < = >"
+                          enabled={settings.compare.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              compare: {
+                                ...settings.compare,
+                                enabled: !settings.compare.enabled,
+                              },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<TaskAvailability>
+                          label="Коли показувати"
+                          value={settings.compare.availability}
+                          disabled={!settings.compare.enabled}
+                          testIdPrefix="compare-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Лише 4+' },
+                            { value: 'always', label: 'Завжди (і для 3+)' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              compare: { ...settings.compare, availability },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<CompareModeSetting>
+                          label="Режим завдання"
+                          value={settings.compare.mode}
+                          disabled={!settings.compare.enabled}
+                          testIdPrefix="compare-mode"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'tap_plate', label: 'Тарілки' },
+                            { value: 'signs', label: 'Знаки < = >' },
+                            { value: 'both', label: 'Обидва' },
+                          ]}
+                          onSelect={(mode) =>
+                            applyChange({
+                              ...settings,
+                              compare: { ...settings.compare, mode },
+                            })
+                          }
+                        />
+
+                        <ToggleRow
+                          testId="toggle-compare-equal"
+                          label="Додавати рівну кількість (=)"
+                          hint="Інколи на обох тарілках буде порівну"
+                          enabled={settings.compare.allowEqual}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              compare: {
+                                ...settings.compare,
+                                allowEqual: !settings.compare.allowEqual,
+                              },
+                            })
+                          }
+                        />
+
+                        <div className="flex flex-col gap-2.5 pt-1">
+                          <AutoNumberStepper
+                            label="Мінімальне число"
+                            value={settings.compare.minNumber}
+                            min={1}
+                            max={9}
+                            disabled={!settings.compare.enabled}
+                            defaultHint="Авто: 1"
+                            testIdPrefix="compare-min"
+                            onChange={(nextMin) => {
+                              const minValue = nextMin as TaskSettings['compare']['minNumber'];
+                              let maxValue = settings.compare.maxNumber;
+                              if (
+                                minValue !== 'auto' &&
+                                maxValue !== 'auto' &&
+                                minValue >= maxValue
+                              ) {
+                                maxValue = Math.min(
+                                  10,
+                                  minValue + 1
+                                ) as TaskSettings['compare']['maxNumber'];
+                              }
+                              applyChange({
+                                ...settings,
+                                compare: {
+                                  ...settings.compare,
+                                  minNumber: minValue,
+                                  maxNumber: maxValue,
+                                },
+                              });
+                            }}
+                          />
+                          <AutoNumberStepper
+                            label="Максимальне число"
+                            value={settings.compare.maxNumber}
+                            min={2}
+                            max={10}
+                            disabled={!settings.compare.enabled}
+                            defaultHint="Авто: 5 для 3+, 10 для 4+"
+                            testIdPrefix="compare-max"
+                            onChange={(nextMax) => {
+                              const maxValue = nextMax as TaskSettings['compare']['maxNumber'];
+                              let minValue = settings.compare.minNumber;
+                              if (
+                                minValue !== 'auto' &&
+                                maxValue !== 'auto' &&
+                                maxValue <= minValue
+                              ) {
+                                minValue = Math.max(
+                                  1,
+                                  maxValue - 1
+                                ) as TaskSettings['compare']['minNumber'];
+                              }
+                              applyChange({
+                                ...settings,
+                                compare: {
+                                  ...settings.compare,
+                                  minNumber: minValue,
+                                  maxNumber: maxValue,
+                                },
+                              });
+                            }}
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {group.id === 'missingNumber' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-missing-number"
+                          label="Сусіди числа"
+                          hint="Відновити пропущене число на доріжці"
+                          enabled={settings.missingNumber.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              missingNumber: {
+                                ...settings.missingNumber,
+                                enabled: !settings.missingNumber.enabled,
+                              },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<TaskAvailability>
+                          label="Коли показувати"
+                          value={settings.missingNumber.availability}
+                          disabled={!settings.missingNumber.enabled}
+                          testIdPrefix="missing-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Лише 4+' },
+                            { value: 'always', label: 'Завжди (і для 3+)' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              missingNumber: { ...settings.missingNumber, availability },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<'auto' | 1 | 2>
+                          label="Крок між числами"
+                          value={settings.missingNumber.step}
+                          disabled={!settings.missingNumber.enabled}
+                          testIdPrefix="missing-step"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 1, label: '1' },
+                            { value: 2, label: '2' },
+                          ]}
+                          onSelect={(step) =>
+                            applyChange({
+                              ...settings,
+                              missingNumber: { ...settings.missingNumber, step },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<MissingPositionSetting>
+                          label="Де пропуск"
+                          value={settings.missingNumber.position}
+                          disabled={!settings.missingNumber.enabled}
+                          testIdPrefix="missing-position"
+                          options={[
+                            { value: 'random', label: 'Випадково' },
+                            { value: 'left', label: 'Зліва' },
+                            { value: 'middle', label: 'Посеред.' },
+                            { value: 'right', label: 'Справа' },
+                          ]}
+                          onSelect={(position) =>
+                            applyChange({
+                              ...settings,
+                              missingNumber: { ...settings.missingNumber, position },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<AutoOption<2 | 3 | 4 | 5 | 6>>
+                          label="Кількість варіантів відповіді"
+                          value={settings.missingNumber.choiceCount}
+                          disabled={!settings.missingNumber.enabled}
+                          testIdPrefix="missing-choices"
+                          options={LETTER_CHOICE_COUNT_OPTIONS.map((v) => ({
+                            value: v,
+                            label: v === 'auto' ? 'Авто' : String(v),
+                          }))}
+                          onSelect={(choiceCount) =>
+                            applyChange({
+                              ...settings,
+                              missingNumber: { ...settings.missingNumber, choiceCount },
+                            })
+                          }
+                        />
+
+                        <div className="flex flex-col gap-2.5 pt-1">
+                          <AutoNumberStepper
+                            label="Мінімальне число"
+                            value={settings.missingNumber.minNumber}
+                            min={1}
+                            max={8}
+                            disabled={!settings.missingNumber.enabled}
+                            defaultHint="Авто: 1"
+                            testIdPrefix="missing-min"
+                            onChange={(nextMin) => {
+                              const minValue =
+                                nextMin as TaskSettings['missingNumber']['minNumber'];
+                              let maxValue = settings.missingNumber.maxNumber;
+                              if (
+                                minValue !== 'auto' &&
+                                maxValue !== 'auto' &&
+                                minValue + 2 > maxValue
+                              ) {
+                                maxValue = Math.min(
+                                  10,
+                                  minValue + 2
+                                ) as TaskSettings['missingNumber']['maxNumber'];
+                              }
+                              applyChange({
+                                ...settings,
+                                missingNumber: {
+                                  ...settings.missingNumber,
+                                  minNumber: minValue,
+                                  maxNumber: maxValue,
+                                },
+                              });
+                            }}
+                          />
+                          <AutoNumberStepper
+                            label="Максимальне число"
+                            value={settings.missingNumber.maxNumber}
+                            min={3}
+                            max={10}
+                            disabled={!settings.missingNumber.enabled}
+                            defaultHint="Авто: 5 для 3+, 10 для 4+"
+                            testIdPrefix="missing-max"
+                            onChange={(nextMax) => {
+                              const maxValue =
+                                nextMax as TaskSettings['missingNumber']['maxNumber'];
+                              let minValue = settings.missingNumber.minNumber;
+                              if (
+                                minValue !== 'auto' &&
+                                maxValue !== 'auto' &&
+                                maxValue - 2 < minValue
+                              ) {
+                                minValue = Math.max(
+                                  1,
+                                  maxValue - 2
+                                ) as TaskSettings['missingNumber']['minNumber'];
+                              }
+                              applyChange({
+                                ...settings,
+                                missingNumber: {
+                                  ...settings.missingNumber,
+                                  minNumber: minValue,
+                                  maxNumber: maxValue,
+                                },
+                              });
+                            }}
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {group.id === 'fairShare' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-fair-share"
+                          label="Допоможи поділити порівну"
+                          hint="Розкласти гостинці однаково на тарілки"
+                          enabled={settings.fairShare.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              fairShare: {
+                                ...settings.fairShare,
+                                enabled: !settings.fairShare.enabled,
+                              },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<TaskAvailability>
+                          label="Коли показувати"
+                          value={settings.fairShare.availability}
+                          disabled={!settings.fairShare.enabled}
+                          testIdPrefix="fair-share-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Лише 4+' },
+                            { value: 'always', label: 'Завжди (і для 3+)' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              fairShare: { ...settings.fairShare, availability },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<'auto' | 2 | 3>
+                          label="Кількість тарілок"
+                          hint="При 3 тарілках третя — «Лишити на потім»"
+                          value={settings.fairShare.plateCount}
+                          disabled={!settings.fairShare.enabled}
+                          testIdPrefix="fair-share-plates"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 2, label: '2' },
+                            { value: 3, label: '3 (+ на потім)' },
+                          ]}
+                          onSelect={(plateCount) =>
+                            applyChange({
+                              ...settings,
+                              fairShare: { ...settings.fairShare, plateCount },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<AutoOption<4 | 6 | 8 | 9 | 10 | 12>>
+                          label="Максимум смаколиків"
+                          value={settings.fairShare.maxTotal}
+                          disabled={!settings.fairShare.enabled}
+                          testIdPrefix="fair-share-max"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 4, label: '4' },
+                            { value: 6, label: '6' },
+                            { value: 8, label: '8' },
+                            { value: 9, label: '9' },
+                            { value: 10, label: '10' },
+                            { value: 12, label: '12' },
+                          ]}
+                          onSelect={(maxTotal) =>
+                            applyChange({
+                              ...settings,
+                              fairShare: { ...settings.fairShare, maxTotal },
+                            })
+                          }
+                        />
+
+                        <ToggleRow
+                          testId="toggle-fair-share-remainder"
+                          label="Дозволити залишок"
+                          hint="Частина смаколиків може лишатися на столі"
+                          enabled={settings.fairShare.allowRemainder}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              fairShare: {
+                                ...settings.fairShare,
+                                allowRemainder: !settings.fairShare.allowRemainder,
+                              },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'hostPrep' && (
+                      <>
+                        <div className="flex flex-col gap-2">
+                          <ToggleRow
+                            testId="toggle-host-prep-clear"
+                            label="Прибери зайві"
+                            hint="Залишити лише потрібні картки на столі"
+                            enabled={settings.hostPrep.clearExtrasEnabled}
+                            onToggle={() =>
+                              applyChange({
+                                ...settings,
+                                hostPrep: {
+                                  ...settings.hostPrep,
+                                  clearExtrasEnabled: !settings.hostPrep.clearExtrasEnabled,
+                                },
+                              })
+                            }
+                          />
+                          <ToggleRow
+                            testId="toggle-host-prep-set"
+                            label="Вибери потрібні"
+                            hint="Позначити картки з потрібною літерою або числом"
+                            enabled={settings.hostPrep.setTableEnabled}
+                            onToggle={() =>
+                              applyChange({
+                                ...settings,
+                                hostPrep: {
+                                  ...settings.hostPrep,
+                                  setTableEnabled: !settings.hostPrep.setTableEnabled,
+                                },
+                              })
+                            }
+                          />
+                        </div>
+
+                        <SegmentedChoice<TaskAvailability>
+                          label="Коли показувати"
+                          value={settings.hostPrep.availability}
+                          disabled={!active}
+                          testIdPrefix="host-prep-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Лише 4+' },
+                            { value: 'always', label: 'Завжди (і для 3+)' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              hostPrep: { ...settings.hostPrep, availability },
+                            })
+                          }
+                        />
+
+                        <div className={`flex flex-col gap-1.5 ${!active ? 'opacity-50' : ''}`}>
+                          <span className="text-xs font-extrabold text-[#5D473A]">Теми карток</span>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              disabled={!active}
+                              aria-pressed={settings.hostPrep.topics.letter}
+                              data-testid="host-prep-topic-letter"
+                              onClick={() => handleToggleHostTopic('letter')}
+                              className={`px-3 py-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer disabled:cursor-not-allowed transition-colors ${
+                                settings.hostPrep.topics.letter
+                                  ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#1B4332]'
+                                  : 'bg-white border-[#3B281E]/18 text-[#5D473A]'
+                              }`}
+                            >
+                              Літери
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!active}
+                              aria-pressed={settings.hostPrep.topics.number}
+                              data-testid="host-prep-topic-number"
+                              onClick={() => handleToggleHostTopic('number')}
+                              className={`px-3 py-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer disabled:cursor-not-allowed transition-colors ${
+                                settings.hostPrep.topics.number
+                                  ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#1B4332]'
+                                  : 'bg-white border-[#3B281E]/18 text-[#5D473A]'
+                              }`}
+                            >
+                              Цифри
+                            </button>
+                          </div>
+                        </div>
+
+                        <SegmentedChoice<4 | 6 | 8>
+                          label="Загальна кількість карток"
+                          value={settings.hostPrep.totalCards}
+                          disabled={!active}
+                          testIdPrefix="host-prep-cards"
+                          options={HOST_PREP_CARD_COUNT_OPTIONS.map((v) => ({
+                            value: v,
+                            label: String(v),
+                          }))}
+                          onSelect={(totalCards) =>
+                            applyChange({
+                              ...settings,
+                              hostPrep: { ...settings.hostPrep, totalCards },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'syllables' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-syllables"
+                          label="Складання зі складів"
+                          hint="Зібрати слово або фразу по порядку"
+                          enabled={settings.syllables.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              syllables: {
+                                ...settings.syllables,
+                                enabled: !settings.syllables.enabled,
+                              },
+                            })
+                          }
+                        />
+
+                        <SegmentedChoice<TaskAvailability>
+                          label="Коли показувати"
+                          value={settings.syllables.availability}
+                          disabled={!settings.syllables.enabled}
+                          testIdPrefix="syllables-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Лише 4+' },
+                            { value: 'always', label: 'Завжди (і для 3+)' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              syllables: { ...settings.syllables, availability },
+                            })
+                          }
+                        />
+
+                        <div
+                          className={`flex flex-col gap-1.5 ${
+                            !settings.syllables.enabled ? 'opacity-50' : ''
+                          }`}
+                        >
+                          <span className="text-xs font-extrabold text-[#5D473A]">Теми слів</span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {SYLLABLE_TARGET_KINDS.map((kind) => {
+                              const checked = settings.syllables.kinds[kind];
+                              return (
+                                <button
+                                  key={kind}
+                                  type="button"
+                                  disabled={!settings.syllables.enabled}
+                                  aria-pressed={checked}
+                                  data-testid={`syllable-kind-${kind}`}
+                                  onClick={() => handleToggleSyllableKind(kind)}
+                                  className={`px-3 py-1.5 rounded-xl border-2 text-xs font-extrabold cursor-pointer disabled:cursor-not-allowed transition-colors ${
+                                    checked
+                                      ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#1B4332]'
+                                      : 'bg-white border-[#3B281E]/18 text-[#5D473A]'
+                                  }`}
+                                >
+                                  {SYLLABLE_KIND_LABELS[kind]}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <SegmentedChoice<AutoOption<0 | 1 | 2 | 3>>
+                          label="Зайвих складів-пасток"
+                          value={settings.syllables.distractorCount}
+                          disabled={!settings.syllables.enabled}
+                          testIdPrefix="syllables-distractors"
+                          options={SYLLABLE_DISTRACTOR_OPTIONS.map((v) => ({
+                            value: v,
+                            label: v === 'auto' ? 'Авто' : String(v),
+                          }))}
+                          onSelect={(distractorCount) =>
+                            applyChange({
+                              ...settings,
+                              syllables: { ...settings.syllables, distractorCount },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'door' && (
+                      <>
+                        <div className="flex flex-col gap-2">
+                          <ToggleRow
+                            testId="toggle-door-knocks"
+                            label="Стукіт у двері"
+                            hint="Постукати потрібну кількість разів"
+                            enabled={settings.door.knocksEnabled}
+                            onToggle={() =>
+                              applyChange({
+                                ...settings,
+                                door: {
+                                  ...settings.door,
+                                  knocksEnabled: !settings.door.knocksEnabled,
+                                },
+                              })
+                            }
+                          />
+                          <ToggleRow
+                            testId="toggle-door-number-match"
+                            label="Вибір числа"
+                            hint="Знайти число з листівочки на дверях"
+                            enabled={settings.door.numberMatchEnabled}
+                            onToggle={() =>
+                              applyChange({
+                                ...settings,
+                                door: {
+                                  ...settings.door,
+                                  numberMatchEnabled: !settings.door.numberMatchEnabled,
+                                },
+                              })
+                            }
+                          />
+                        </div>
+
+                        <SegmentedChoice<AutoOption<2 | 3 | 4 | 5 | 6>>
+                          label="Карток чисел для вибору (Авто: 3 для 3+, 4 для 4+)"
+                          value={settings.door.numberChoiceCount}
+                          disabled={!settings.door.numberMatchEnabled}
+                          testIdPrefix="door-choice-count"
+                          options={LETTER_CHOICE_COUNT_OPTIONS.map((v) => ({
+                            value: v,
+                            label: v === 'auto' ? 'Авто' : String(v),
+                          }))}
+                          onSelect={(numberChoiceCount) =>
+                            applyChange({
+                              ...settings,
+                              door: { ...settings.door, numberChoiceCount },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Footer actions */}
+        <div className="flex items-center gap-2.5 px-5 py-4 sm:px-6 border-t border-[#3B281E]/12 bg-[#FFF9EE] shrink-0">
+          <button
+            type="button"
+            disabled={isDefault}
+            data-testid="reset-task-settings-btn"
+            onClick={handleResetDefaults}
+            className="flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl bg-white hover:bg-[#F5EBD6] border-2 border-[#3B281E]/20 text-[#3B281E] font-extrabold text-sm cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>Стандартні</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 py-3 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-lg border-b-4 border-[#1B4332] cursor-pointer"
+          >
+            Готово
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

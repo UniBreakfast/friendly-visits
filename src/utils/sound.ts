@@ -1,3 +1,14 @@
+import {
+  AudioSettings,
+  DEFAULT_SPEECH_RATE,
+  SpeechRate,
+  loadAudioSettings,
+  normalizeSpeechRate,
+} from './audioSettings';
+import { musicPreviewEngine } from './musicPreviewSynth';
+import { getSharedSfxBuses } from './sharedAudioContext';
+import { TtsManifest, resolveTtsAudioUrl } from './ttsManifest';
+
 export const UK_LETTER_NAMES: Record<string, string> = {
   А: 'А',
   Б: 'Бе',
@@ -115,17 +126,73 @@ export function prepareSpeechText(text: string): string {
   cleaned = cleaned.replace(/(санча)(т[а]?)/gi, '$1\u0301$2');
   cleaned = cleaned.replace(/(тюльпа)(н[и]?)/gi, '$1\u0301$2');
   cleaned = cleaned.replace(/(рукави)(чк[аиу]?)/gi, '$1\u0301$2');
+  cleaned = cleaned.replace(/(топти)(жк)/gi, '$1\u0301$2');
+  cleaned = cleaned.replace(
+    /(завіта)(ємо|ймо|єш|ють|є|ти|й)(?=$|[^\u0301а-яіїєґА-ЯІЇЄҐ])/gi,
+    '$1\u0301$2'
+  );
+  cleaned = cleaned.replace(
+    /(мо)(хов(?:а|ої|ій|у|ий|е|і|их|им|ими|ого|ому))(?=$|[^\u0301а-яіїєґА-ЯІЇЄҐ])/gi,
+    '$1\u0301$2'
+  );
   return cleaned;
 }
 
 class StorybookSoundEngine {
   private ctx: AudioContext | null = null;
-  private muted = false;
+  private noiseBuffer: AudioBuffer | null = null;
+  private dryBus: GainNode | null = null;
+  private reverbBus: GainNode | null = null;
+  private settings: AudioSettings = loadAudioSettings();
   private speechTimer: ReturnType<typeof setTimeout> | null = null;
   private speechFallbackTimer: ReturnType<typeof setTimeout> | null = null;
   private speechToken = 0;
   private cachedVoices: SpeechSynthesisVoice[] = [];
   private voicesListenerAttached = false;
+  private voicesWaitAttempted = false;
+  private activeUtterance: SpeechSynthesisUtterance | null = null;
+  private activeAudio: HTMLAudioElement | null = null;
+  private ttsManifest: TtsManifest | null = null;
+  private ttsManifestPromise: Promise<TtsManifest | null> | null = null;
+
+  constructor() {
+    musicPreviewEngine.setMusicEnabled(this.settings.musicEnabled);
+  }
+
+  public preloadTtsManifest(): Promise<TtsManifest | null> {
+    if (this.ttsManifest) return Promise.resolve(this.ttsManifest);
+    if (this.ttsManifestPromise) return this.ttsManifestPromise;
+    if (typeof window === 'undefined' || typeof fetch !== 'function') {
+      return Promise.resolve(null);
+    }
+    this.ttsManifestPromise = fetch('/assets/audio/tts/manifest.json')
+      .then((res) => (res.ok ? (res.json() as Promise<TtsManifest>) : null))
+      .then((data) => {
+        if (data && data.entries && typeof data.entries === 'object') {
+          this.ttsManifest = data;
+          return data;
+        }
+        return null;
+      })
+      .catch(() => null);
+    return this.ttsManifestPromise;
+  }
+
+  private async getTtsManifestBriefly(): Promise<TtsManifest | null> {
+    if (this.ttsManifest) return this.ttsManifest;
+    const promise = this.preloadTtsManifest();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), 500);
+        }),
+      ]);
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+    }
+  }
 
   private ensureVoicesListener(): void {
     if (this.voicesListenerAttached || typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -171,11 +238,13 @@ class StorybookSoundEngine {
       return;
     }
     const existing = this.pickUkrainianVoice();
-    if (existing || this.getAvailableVoices().length > 0) {
+    if (existing || this.voicesWaitAttempted) {
       callback(existing);
       return;
     }
-    // On Android Chrome / Samsung WebView, getVoices() is often empty until voiceschanged fires.
+    // On Chrome Desktop / Android WebView, remote/Google voices can arrive after local OS voices
+    // via voiceschanged. Wait once briefly if no Ukrainian voice is visible yet.
+    this.voicesWaitAttempted = true;
     let settled = false;
     const done = () => {
       if (settled) return;
@@ -184,8 +253,12 @@ class StorybookSoundEngine {
       clearTimeout(timer);
       callback(this.pickUkrainianVoice());
     };
-    const onVoices = () => done();
-    const timer = setTimeout(done, 220);
+    const onVoices = () => {
+      if (this.pickUkrainianVoice()) {
+        done();
+      }
+    };
+    const timer = setTimeout(done, 450);
     try {
       window.speechSynthesis.addEventListener?.('voiceschanged', onVoices);
     } catch {
@@ -195,21 +268,45 @@ class StorybookSoundEngine {
   }
 
   private getContext(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      if (!this.ctx) {
-        this.ctx = new AudioCtx();
-      }
-      if (this.ctx.state === 'suspended') {
-        void this.ctx.resume();
-      }
-      return this.ctx;
-    } catch {
-      return null;
+    if (!this.settings.sfxEnabled || typeof window === 'undefined') return null;
+    const buses = getSharedSfxBuses();
+    if (!buses) return null;
+    this.ctx = buses.ctx;
+    this.dryBus = buses.dry;
+    this.reverbBus = buses.reverb;
+    return buses.ctx;
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const len = Math.floor(ctx.sampleRate * 0.65);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    // Slightly warm pink-ish filtered noise for soft paper/mallet/knock transients
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.18) * 1.9));
+    }
+    this.noiseBuffer = buf;
+    return buf;
+  }
+
+  private connectVoice(node: AudioNode, ctx: AudioContext, reverbAmount: number): void {
+    if (!this.dryBus || !this.reverbBus) return;
+    node.connect(this.dryBus);
+    if (reverbAmount > 0.01) {
+      const send = ctx.createGain();
+      send.gain.value = reverbAmount;
+      node.connect(send);
+      send.connect(this.reverbBus);
     }
   }
 
@@ -223,107 +320,365 @@ class StorybookSoundEngine {
       clearTimeout(this.speechFallbackTimer);
       this.speechFallbackTimer = null;
     }
+    this.activeUtterance = null;
+    if (this.activeAudio) {
+      const audio = this.activeAudio;
+      this.activeAudio = null;
+      audio.onended = null;
+      audio.onerror = null;
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
+    musicPreviewEngine.setDucked(false);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
-        window.speechSynthesis.cancel();
+        // Avoid calling cancel() when idle (Chromium can silently drop the very next speak())
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
       } catch {
         // ignore
       }
     }
   }
 
-  public setMuted(nextMuted: boolean): void {
-    this.muted = nextMuted;
-    if (nextMuted) {
+  public applySettings(next: AudioSettings): void {
+    const normalized: AudioSettings = {
+      musicEnabled: next.musicEnabled,
+      sfxEnabled: next.sfxEnabled,
+      speechEnabled: next.speechEnabled,
+      speechRate: normalizeSpeechRate(next.speechRate),
+    };
+    this.settings = normalized;
+    musicPreviewEngine.setMusicEnabled(normalized.musicEnabled);
+    if (!normalized.speechEnabled) {
       this.clearSpeechQueue();
     }
   }
 
-  public isMuted(): boolean {
-    return this.muted;
+  public getSettings(): AudioSettings {
+    return { ...this.settings };
   }
 
-  private playTone(
-    freq: number,
-    durationSec: number,
-    options: {
-      type?: OscillatorType;
-      volume?: number;
-      delaySec?: number;
-      slideToFreq?: number;
-    } = {}
-  ): void {
-    const ctx = this.getContext();
-    if (!ctx) return;
-
-    const { type = 'sine', volume = 0.16, delaySec = 0, slideToFreq } = options;
-    const now = ctx.currentTime + delaySec;
-
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (slideToFreq) {
-      osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + durationSec);
-    }
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + durationSec + 0.02);
+  public getSpeechRate(): SpeechRate {
+    return this.settings.speechRate ?? DEFAULT_SPEECH_RATE;
   }
 
-  public playPop(): void {
-    this.playTone(440, 0.11, { type: 'triangle', volume: 0.14, slideToFreq: 587 });
-  }
-
-  public playPageFlip(): void {
-    this.playTone(392, 0.14, { type: 'sine', volume: 0.12 });
-    this.playTone(523.25, 0.18, { type: 'sine', volume: 0.14, delaySec: 0.07 });
-  }
-
-  public playCountNote(step: number): void {
-    const pentatonic = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
-    const idx = Math.max(0, Math.min(pentatonic.length - 1, step - 1));
-    this.playTone(pentatonic[idx], 0.22, { type: 'triangle', volume: 0.18 });
-    this.playTone(pentatonic[idx] * 2, 0.14, { type: 'sine', volume: 0.05 });
-  }
-
-  public playSuccessChime(): void {
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((n, i) => {
-      this.playTone(n, 0.28, { type: 'triangle', volume: 0.15, delaySec: i * 0.075 });
+  public setMuted(nextMuted: boolean): void {
+    this.applySettings({
+      ...this.settings,
+      musicEnabled: !nextMuted,
+      sfxEnabled: !nextMuted,
+      speechEnabled: !nextMuted,
     });
   }
 
-  public playSoftHint(): void {
-    this.playTone(246.94, 0.12, { type: 'sine', volume: 0.13, slideToFreq: 220 });
-    this.playTone(220.0, 0.16, { type: 'sine', volume: 0.11, delaySec: 0.11 });
+  public isMuted(): boolean {
+    return !this.settings.musicEnabled && !this.settings.sfxEnabled && !this.settings.speechEnabled;
   }
 
-  public playWoodKnock(step: number = 1): void {
-    const base = 165 + Math.min(step, 10) * 8;
-    this.playTone(base, 0.09, { type: 'triangle', volume: 0.24, slideToFreq: 95 });
-    this.playTone(base * 1.9, 0.05, { type: 'sine', volume: 0.08 });
+  /** Soft wooden marimba bar with gentle 4x harmonic and tiny felt mallet tap */
+  private playMarimbaBar(
+    freq: number,
+    durationSec: number,
+    volume: number,
+    delaySec = 0,
+    reverbAmt = 0.28
+  ): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const t = ctx.currentTime + delaySec;
+
+    const fund = ctx.createOscillator();
+    fund.type = 'sine';
+    fund.frequency.setValueAtTime(freq, t);
+
+    const overtone = ctx.createOscillator();
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(freq * 3.98, t);
+
+    const gFund = ctx.createGain();
+    gFund.gain.setValueAtTime(0.0001, t);
+    gFund.gain.linearRampToValueAtTime(volume, t + 0.005);
+    gFund.gain.exponentialRampToValueAtTime(0.0001, t + durationSec);
+
+    const gOver = ctx.createGain();
+    gOver.gain.setValueAtTime(0.0001, t);
+    gOver.gain.linearRampToValueAtTime(volume * 0.2, t + 0.002);
+    gOver.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(0.09, durationSec * 0.35));
+
+    const tap = ctx.createBufferSource();
+    tap.buffer = this.getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(Math.min(2600, Math.max(700, freq * 2.2)), t);
+    bp.Q.value = 2.6;
+    const gTap = ctx.createGain();
+    gTap.gain.setValueAtTime(0.0001, t);
+    gTap.gain.linearRampToValueAtTime(volume * 0.2, t + 0.002);
+    gTap.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+
+    fund.connect(gFund);
+    overtone.connect(gOver);
+    tap.connect(bp);
+    bp.connect(gTap);
+
+    this.connectVoice(gFund, ctx, reverbAmt);
+    this.connectVoice(gOver, ctx, reverbAmt * 0.6);
+    this.connectVoice(gTap, ctx, 0.08);
+
+    fund.start(t);
+    overtone.start(t);
+    tap.start(t);
+    fund.stop(t + durationSec + 0.04);
+    overtone.stop(t + durationSec + 0.04);
+    tap.stop(t + 0.035);
   }
 
-  public playCelebration(): void {
-    const melody = [
-      { f: 523.25, d: 0.0 },
-      { f: 659.25, d: 0.09 },
-      { f: 783.99, d: 0.18 },
-      { f: 1046.5, d: 0.28 },
-      { f: 880.0, d: 0.42 },
-      { f: 1046.5, d: 0.54 },
+  /** Warm crystalline celesta/harp bell note */
+  private playWarmBell(
+    freq: number,
+    durationSec: number,
+    volume: number,
+    delaySec = 0,
+    reverbAmt = 0.48
+  ): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const t = ctx.currentTime + delaySec;
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, t);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(freq * 2, t);
+
+    const osc3 = ctx.createOscillator();
+    osc3.type = 'sine';
+    osc3.frequency.setValueAtTime(freq * 3.004, t);
+
+    const g1 = ctx.createGain();
+    g1.gain.setValueAtTime(0.0001, t);
+    g1.gain.linearRampToValueAtTime(volume, t + 0.006);
+    g1.gain.exponentialRampToValueAtTime(0.0001, t + durationSec);
+
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.linearRampToValueAtTime(volume * 0.22, t + 0.003);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + durationSec * 0.52);
+
+    const g3 = ctx.createGain();
+    g3.gain.setValueAtTime(0.0001, t);
+    g3.gain.linearRampToValueAtTime(volume * 0.08, t + 0.002);
+    g3.gain.exponentialRampToValueAtTime(0.0001, t + durationSec * 0.28);
+
+    osc1.connect(g1);
+    osc2.connect(g2);
+    osc3.connect(g3);
+
+    this.connectVoice(g1, ctx, reverbAmt);
+    this.connectVoice(g2, ctx, reverbAmt * 0.7);
+    this.connectVoice(g3, ctx, reverbAmt * 0.4);
+
+    osc1.start(t);
+    osc2.start(t);
+    osc3.start(t);
+    osc1.stop(t + durationSec + 0.05);
+    osc2.stop(t + durationSec + 0.05);
+    osc3.stop(t + durationSec + 0.05);
+  }
+
+  /** Soft wooden bubble/tap for button clicks and gentle UI touches */
+  public playPop(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    const base = 360 + Math.random() * 28;
+    osc.frequency.setValueAtTime(base, t);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.48, t + 0.045);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.25, t + 0.09);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.14, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+
+    // Subtle soft wooden tap transient
+    const tap = ctx.createBufferSource();
+    tap.buffer = this.getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1150, t);
+    bp.Q.value = 1.8;
+    const gTap = ctx.createGain();
+    gTap.gain.setValueAtTime(0.0001, t);
+    gTap.gain.linearRampToValueAtTime(0.07, t + 0.003);
+    gTap.gain.exponentialRampToValueAtTime(0.0001, t + 0.025);
+
+    osc.connect(gain);
+    tap.connect(bp);
+    bp.connect(gTap);
+    this.connectVoice(gain, ctx, 0.2);
+    this.connectVoice(gTap, ctx, 0.06);
+
+    osc.start(t);
+    tap.start(t);
+    osc.stop(t + 0.13);
+    tap.stop(t + 0.04);
+  }
+
+  /** Realistic soft storybook page turn */
+  public playPageFlip(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(900, t);
+    bp.frequency.exponentialRampToValueAtTime(2200, t + 0.09);
+    bp.frequency.exponentialRampToValueAtTime(1200, t + 0.22);
+    bp.Q.value = 1.1;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(3400, t);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.18, t + 0.055);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+
+    src.connect(bp);
+    bp.connect(lp);
+    lp.connect(gain);
+    this.connectVoice(gain, ctx, 0.18);
+
+    src.start(t);
+    src.stop(t + 0.28);
+
+    // Subtle soft paper-settle marimba note
+    this.playMarimbaBar(392, 0.18, 0.075, 0.06, 0.24);
+  }
+
+  /** Warm rosewood marimba pentatonic note for counting & picking */
+  public playCountNote(step: number): void {
+    const pentatonic = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
+    const idx = Math.max(0, Math.min(pentatonic.length - 1, step - 1));
+    this.playMarimbaBar(pentatonic[idx], 0.34, 0.22, 0, 0.28);
+  }
+
+  /** Warm harp + celesta major-9th success chime */
+  public playSuccessChime(): void {
+    const notes: [number, number][] = [
+      [523.25, 0],
+      [659.25, 0.065],
+      [783.99, 0.13],
+      [987.77, 0.2],
+      [1046.5, 0.27],
     ];
-    melody.forEach((m) => {
-      this.playTone(m.f, 0.34, { type: 'triangle', volume: 0.16, delaySec: m.d });
+    notes.forEach(([freq, delay], i) => {
+      if (i < 3) {
+        this.playMarimbaBar(freq, 0.42, 0.14, delay, 0.34);
+      }
+      this.playWarmBell(freq, 0.65 + i * 0.08, i === notes.length - 1 ? 0.13 : 0.09, delay, 0.48);
+    });
+  }
+
+  /** Gentle cozy wooden double-tap nudge (never harsh or buzzing) */
+  public playSoftHint(): void {
+    this.playMarimbaBar(293.66, 0.18, 0.13, 0, 0.22);
+    this.playMarimbaBar(246.94, 0.24, 0.11, 0.12, 0.24);
+  }
+
+  /** Realistic warm hollow cottage-door knock */
+  public playWoodKnock(step: number = 1): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const vary = Math.min(step, 10) * 4.5 + (Math.random() * 8 - 4);
+
+    // Hollow woody cavity resonance
+    const body = ctx.createOscillator();
+    body.type = 'sine';
+    body.frequency.setValueAtTime(215 + vary, t);
+    body.frequency.exponentialRampToValueAtTime(112 + vary * 0.4, t + 0.065);
+
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.setValueAtTime(0.0001, t);
+    bodyGain.gain.linearRampToValueAtTime(0.32, t + 0.003);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.105);
+
+    // Second higher wood plank overtone
+    const plank = ctx.createOscillator();
+    plank.type = 'triangle';
+    plank.frequency.setValueAtTime(420 + vary * 1.4, t);
+    plank.frequency.exponentialRampToValueAtTime(250 + vary, t + 0.032);
+    const plankLp = ctx.createBiquadFilter();
+    plankLp.type = 'lowpass';
+    plankLp.frequency.value = 1100;
+    const plankGain = ctx.createGain();
+    plankGain.gain.setValueAtTime(0.0001, t);
+    plankGain.gain.linearRampToValueAtTime(0.11, t + 0.002);
+    plankGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+
+    // Crisp knuckle transient burst
+    const knuckle = ctx.createBufferSource();
+    knuckle.buffer = this.getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(860 + vary * 4, t);
+    bp.Q.value = 2.1;
+    const gKnuckle = ctx.createGain();
+    gKnuckle.gain.setValueAtTime(0.0001, t);
+    gKnuckle.gain.linearRampToValueAtTime(0.24, t + 0.002);
+    gKnuckle.gain.exponentialRampToValueAtTime(0.0001, t + 0.026);
+
+    body.connect(bodyGain);
+    plank.connect(plankLp);
+    plankLp.connect(plankGain);
+    knuckle.connect(bp);
+    bp.connect(gKnuckle);
+
+    this.connectVoice(bodyGain, ctx, 0.2);
+    this.connectVoice(plankGain, ctx, 0.16);
+    this.connectVoice(gKnuckle, ctx, 0.1);
+
+    body.start(t);
+    plank.start(t);
+    knuckle.start(t);
+    body.stop(t + 0.13);
+    plank.stop(t + 0.06);
+    knuckle.stop(t + 0.04);
+  }
+
+  /** Warm joyful marimba + celesta celebration flourish */
+  public playCelebration(): void {
+    const melody: { f: number; d: number; dur: number }[] = [
+      { f: 523.25, d: 0.0, dur: 0.35 },
+      { f: 659.25, d: 0.08, dur: 0.35 },
+      { f: 783.99, d: 0.16, dur: 0.38 },
+      { f: 1046.5, d: 0.26, dur: 0.6 },
+      { f: 880.0, d: 0.39, dur: 0.4 },
+      { f: 1046.5, d: 0.51, dur: 0.9 },
+    ];
+    melody.forEach((m, i) => {
+      this.playMarimbaBar(m.f, m.dur, 0.17, m.d, 0.34);
+      if (i >= 2) {
+        this.playWarmBell(m.f, m.dur + 0.35, i === melody.length - 1 ? 0.13 : 0.085, m.d, 0.5);
+      }
     });
   }
 
@@ -370,6 +725,8 @@ class StorybookSoundEngine {
 
   private speakUtterance(utter: SpeechSynthesisUtterance): void {
     try {
+      // Keep a live reference so desktop Chrome GC cannot drop onend or cut speech mid-sentence
+      this.activeUtterance = utter;
       if (window.speechSynthesis.paused) {
         window.speechSynthesis.resume();
       }
@@ -379,27 +736,75 @@ class StorybookSoundEngine {
     }
   }
 
+  private playMp3Chunk(
+    url: string,
+    rate: number,
+    activeToken: number,
+    onSuccess: () => void,
+    onFallback: () => void
+  ): void {
+    if (typeof Audio === 'undefined') {
+      onFallback();
+      return;
+    }
+    let settled = false;
+    const finishSuccess = () => {
+      if (settled) return;
+      settled = true;
+      if (this.activeAudio === audio) this.activeAudio = null;
+      if (activeToken === this.speechToken && this.settings.speechEnabled) {
+        onSuccess();
+      }
+    };
+    const triggerFallback = () => {
+      if (settled) return;
+      settled = true;
+      if (this.activeAudio === audio) this.activeAudio = null;
+      audio.onended = null;
+      audio.onerror = null;
+      if (activeToken === this.speechToken && this.settings.speechEnabled) {
+        onFallback();
+      }
+    };
+
+    let audio: HTMLAudioElement;
+    try {
+      audio = new Audio(url);
+      audio.preload = 'auto';
+      audio.playbackRate = rate;
+      this.activeAudio = audio;
+      audio.onended = finishSuccess;
+      audio.onerror = triggerFallback;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(triggerFallback);
+      }
+    } catch {
+      onFallback();
+    }
+  }
+
   public speakUk(
     input: string | string[],
     pauseBetweenMs: number = 380,
     onDone?: () => void
   ): void {
-    if (this.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (!this.settings.speechEnabled || typeof window === 'undefined') {
       onDone?.();
       return;
     }
 
-    const rawChunks = (Array.isArray(input)
+    const sourceChunks = (Array.isArray(input)
       ? input
       : input
           .split(/[.!?;·—]+/)
           .map((part) => part.trim())
           .filter(Boolean)
     )
-      .map((part) => prepareSpeechText(part))
+      .map((part) => part.trim())
       .filter(Boolean);
 
-    if (rawChunks.length === 0) {
+    if (sourceChunks.length === 0) {
       onDone?.();
       return;
     }
@@ -407,10 +812,12 @@ class StorybookSoundEngine {
     this.clearSpeechQueue();
     const activeToken = this.speechToken;
     let completed = false;
+    musicPreviewEngine.setDucked(true);
 
     const finish = () => {
       if (completed || activeToken !== this.speechToken) return;
       completed = true;
+      musicPreviewEngine.setDucked(false);
       if (this.speechFallbackTimer !== null) {
         clearTimeout(this.speechFallbackTimer);
         this.speechFallbackTimer = null;
@@ -419,48 +826,148 @@ class StorybookSoundEngine {
     };
 
     if (onDone) {
-      const totalChars = rawChunks.reduce((sum, chunk) => sum + chunk.length, 0);
-      const maxWaitMs = Math.min(5500, Math.max(2200, totalChars * 130 + rawChunks.length * pauseBetweenMs));
+      const totalChars = sourceChunks.reduce((sum, chunk) => sum + chunk.length, 0);
+      const speedFactor = 0.8 / Math.max(0.6, this.getSpeechRate());
+      const maxWaitMs = Math.min(
+        6800,
+        Math.max(2200, (totalChars * 130 + sourceChunks.length * pauseBetweenMs) * speedFactor)
+      );
       this.speechFallbackTimer = setTimeout(finish, maxWaitMs);
     }
 
-    this.runWithVoices((ukVoice) => {
-      if (this.muted || activeToken !== this.speechToken) {
+    const hasSpeechSynthesis = 'speechSynthesis' in window;
+
+    const speakWithBrowserSynthesis = (
+      sourceChunk: string,
+      ukVoice: SpeechSynthesisVoice | null,
+      onChunkDone: () => void,
+      onSynthesisError?: () => void
+    ) => {
+      if (!hasSpeechSynthesis) {
+        if (onSynthesisError) onSynthesisError();
+        else onChunkDone();
+        return;
+      }
+      const prepared = prepareSpeechText(sourceChunk);
+      if (!prepared) {
+        onChunkDone();
+        return;
+      }
+      if (!this.settings.speechEnabled || activeToken !== this.speechToken) {
+        finish();
+        return;
+      }
+      try {
+        const utter = this.createUkrainianUtterance(
+          prepared,
+          ukVoice,
+          this.getSpeechRate(),
+          1.04
+        );
+        let settled = false;
+        const once = (failed: boolean) => {
+          if (settled || !this.settings.speechEnabled || activeToken !== this.speechToken) return;
+          settled = true;
+          if (failed && onSynthesisError) {
+            onSynthesisError();
+          } else {
+            onChunkDone();
+          }
+        };
+        utter.onend = () => once(false);
+        utter.onerror = () => once(true);
+        this.speakUtterance(utter);
+      } catch {
+        if (onSynthesisError) onSynthesisError();
+        else onChunkDone();
+      }
+    };
+
+    const playMp3WithManifest = (
+      manifest: TtsManifest | null,
+      chunk: string,
+      onSuccess: () => void,
+      onMissingOrError: () => void
+    ) => {
+      const mp3Url = resolveTtsAudioUrl(manifest, chunk);
+      if (mp3Url) {
+        this.playMp3Chunk(mp3Url, this.getSpeechRate(), activeToken, onSuccess, onMissingOrError);
+      } else {
+        onMissingOrError();
+      }
+    };
+
+    const startPlayback = (ukVoice: SpeechSynthesisVoice | null, manifest: TtsManifest | null) => {
+      if (!this.settings.speechEnabled || activeToken !== this.speechToken) {
         finish();
         return;
       }
 
       const speakNext = (index: number) => {
-        if (this.muted || activeToken !== this.speechToken || index >= rawChunks.length) {
+        if (
+          !this.settings.speechEnabled ||
+          activeToken !== this.speechToken ||
+          index >= sourceChunks.length
+        ) {
           finish();
           return;
         }
-        try {
-          const utter = this.createUkrainianUtterance(rawChunks[index], ukVoice, 0.72, 1.04);
 
-          let advanced = false;
-          const scheduleNext = () => {
-            if (advanced || this.muted || activeToken !== this.speechToken) return;
-            advanced = true;
-            if (index + 1 < rawChunks.length) {
-              this.speechTimer = setTimeout(() => {
-                speakNext(index + 1);
-              }, pauseBetweenMs);
+        const chunk = sourceChunks[index];
+        const advance = () => {
+          if (!this.settings.speechEnabled || activeToken !== this.speechToken) return;
+          if (index + 1 < sourceChunks.length) {
+            this.speechTimer = setTimeout(() => {
+              speakNext(index + 1);
+            }, pauseBetweenMs);
+          } else {
+            finish();
+          }
+        };
+
+        if (ukVoice) {
+          // Priority 1: system Ukrainian synthesized voice; fallback to MP3 only on error.
+          speakWithBrowserSynthesis(chunk, ukVoice, advance, () => {
+            if (!this.settings.speechEnabled || activeToken !== this.speechToken) return;
+            if (this.ttsManifest || manifest) {
+              playMp3WithManifest(this.ttsManifest ?? manifest, chunk, advance, advance);
             } else {
-              finish();
+              this.getTtsManifestBriefly().then((loaded) => {
+                if (!this.settings.speechEnabled || activeToken !== this.speechToken) return;
+                playMp3WithManifest(loaded, chunk, advance, advance);
+              });
             }
-          };
-
-          utter.onend = scheduleNext;
-          utter.onerror = scheduleNext;
-          this.speakUtterance(utter);
-        } catch {
-          finish();
+          });
+        } else {
+          // No Ukrainian system voice available: use pre-recorded Ostap MP3s first, then browser fallback.
+          playMp3WithManifest(manifest, chunk, advance, () => {
+            speakWithBrowserSynthesis(chunk, null, advance);
+          });
         }
       };
 
       speakNext(0);
-    });
+    };
+
+    if (hasSpeechSynthesis) {
+      this.runWithVoices((ukVoice) => {
+        if (!this.settings.speechEnabled || activeToken !== this.speechToken) {
+          finish();
+          return;
+        }
+        if (ukVoice) {
+          startPlayback(ukVoice, this.ttsManifest);
+        } else if (this.ttsManifest) {
+          startPlayback(null, this.ttsManifest);
+        } else {
+          this.getTtsManifestBriefly().then((manifest) => startPlayback(null, manifest));
+        }
+      });
+    } else if (this.ttsManifest) {
+      startPlayback(null, this.ttsManifest);
+    } else {
+      this.getTtsManifestBriefly().then((manifest) => startPlayback(null, manifest));
+    }
   }
 
   public speakStoryParagraphs(
@@ -468,7 +975,7 @@ class StorybookSoundEngine {
     onParagraphChange?: (index: number | null) => void,
     onDone?: () => void
   ): void {
-    if (this.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (!this.settings.speechEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
       onParagraphChange?.(null);
       onDone?.();
       return;
@@ -488,28 +995,35 @@ class StorybookSoundEngine {
     const finish = () => {
       if (completed || activeToken !== this.speechToken) return;
       completed = true;
+      musicPreviewEngine.setDucked(false);
       onParagraphChange?.(null);
       onDone?.();
     };
 
+    musicPreviewEngine.setDucked(true);
     this.runWithVoices((ukVoice) => {
-      if (this.muted || activeToken !== this.speechToken) {
+      if (!this.settings.speechEnabled || activeToken !== this.speechToken) {
         finish();
         return;
       }
 
       const speakParagraph = (idx: number) => {
-        if (this.muted || activeToken !== this.speechToken || idx >= cleanedParagraphs.length) {
+        if (!this.settings.speechEnabled || activeToken !== this.speechToken || idx >= cleanedParagraphs.length) {
           finish();
           return;
         }
         onParagraphChange?.(idx);
         try {
-          const utter = this.createUkrainianUtterance(cleanedParagraphs[idx], ukVoice, 0.78, 1.03);
+          const utter = this.createUkrainianUtterance(
+            cleanedParagraphs[idx],
+            ukVoice,
+            this.getSpeechRate(),
+            1.03
+          );
 
           let advanced = false;
           const scheduleNext = () => {
-            if (advanced || this.muted || activeToken !== this.speechToken) return;
+            if (advanced || !this.settings.speechEnabled || activeToken !== this.speechToken) return;
             advanced = true;
             if (idx + 1 < cleanedParagraphs.length) {
               this.speechTimer = setTimeout(() => {
@@ -534,11 +1048,14 @@ class StorybookSoundEngine {
 }
 
 export const soundEngine = new StorybookSoundEngine();
-// Eagerly warm up speechSynthesis voices so the first tap on Android/Samsung already sees uk-UA.
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  try {
-    window.speechSynthesis.getVoices?.();
-  } catch {
-    // ignore
+// Eagerly warm up Ostap TTS manifest and speechSynthesis fallback voices on startup.
+if (typeof window !== 'undefined') {
+  void soundEngine.preloadTtsManifest();
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.getVoices?.();
+    } catch {
+      // ignore
+    }
   }
 }

@@ -75,6 +75,7 @@ export interface PurchasedPuzzle {
   rows: number;
   purchasedAt: number;
   completedCount: number;
+  cutSeed?: string;
 }
 
 export function makeCottageMemoryId(animalId: AnimalId): string {
@@ -396,6 +397,9 @@ export function normalizePurchasedPuzzles(saved: unknown): PurchasedPuzzle[] {
         typeof raw.completedCount === 'number' && raw.completedCount >= 0
           ? Math.floor(raw.completedCount)
           : 0,
+      ...(typeof raw.cutSeed === 'string' && raw.cutSeed.trim().length > 0
+        ? { cutSeed: raw.cutSeed }
+        : {}),
     });
   }
   return out;
@@ -409,12 +413,18 @@ export interface PurchasePuzzleResult {
   nextPurchasedPuzzles: PurchasedPuzzle[];
 }
 
+function generatePuzzleCutSeed(puzzleId: string, now: number): string {
+  const rand = Math.floor(Math.random() * 0xffffffff).toString(36);
+  return `${puzzleId}:${now.toString(36)}:${rand}`;
+}
+
 export function tryPurchasePuzzle(
   stars: number,
   purchasedPuzzles: readonly PurchasedPuzzle[],
   memoryId: string,
   pieces: number,
-  now: number = Date.now()
+  now: number = Date.now(),
+  cutSeed?: string
 ): PurchasePuzzleResult {
   const memory = getMemoryItemById(memoryId);
   if (!memory) {
@@ -462,6 +472,7 @@ export function tryPurchasePuzzle(
     rows: grid.rows,
     purchasedAt: now,
     completedCount: 0,
+    cutSeed: cutSeed && cutSeed.trim().length > 0 ? cutSeed : generatePuzzleCutSeed(id, now),
   };
   return {
     ok: true,
@@ -484,11 +495,70 @@ export function incrementPuzzleCompleted(
 
 export type EdgeSign = -1 | 0 | 1;
 
+export interface JigsawEdgeProfile {
+  /** +1 protrudes toward canonical outward normal (+y for horizontal seam, +x for vertical seam), -1 indents opposite, 0 flat border. */
+  sign: EdgeSign;
+  /** Offset of tab center along the seam as a fraction of seam length (typically [-0.10, +0.10]). */
+  centerShift: number;
+  /** Multiplier for tab bulb width (typically [0.84, 1.16]). */
+  widthScale: number;
+  /** Multiplier for tab neck width (typically [0.76, 1.24]). */
+  neckScale: number;
+  /** Multiplier for tab depth (typically [0.80, 1.10], clamped so max |v| <= 0.205 * min(w, h)). */
+  depthScale: number;
+  /** Horizontal/vertical skew of the tab tip relative to its base, as fraction of tabW (typically [-0.16, +0.16]). */
+  skew: number;
+  /** Gentle bow of the first shoulder segment, as fraction of min(w, h) (typically [-0.030, +0.030]). */
+  wave1: number;
+  /** Gentle bow of the second shoulder segment, as fraction of min(w, h) (typically [-0.030, +0.030]). */
+  wave2: number;
+  /** Small perpendicular offset where the first side of the neck meets the seam, as fraction of min(w, h). */
+  shoulder1: number;
+  /** Small perpendicular offset where the second side of the neck meets the seam, as fraction of min(w, h). */
+  shoulder2: number;
+}
+
 export interface JigsawEdges {
   top: EdgeSign;
   right: EdgeSign;
   bottom: EdgeSign;
   left: EdgeSign;
+  profiles?: {
+    top: JigsawEdgeProfile;
+    right: JigsawEdgeProfile;
+    bottom: JigsawEdgeProfile;
+    left: JigsawEdgeProfile;
+  };
+}
+
+function flatEdgeProfile(): JigsawEdgeProfile {
+  return {
+    sign: 0,
+    centerShift: 0,
+    widthScale: 1,
+    neckScale: 1,
+    depthScale: 1,
+    skew: 0,
+    wave1: 0,
+    wave2: 0,
+    shoulder1: 0,
+    shoulder2: 0,
+  };
+}
+
+function defaultEdgeProfile(sign: EdgeSign): JigsawEdgeProfile {
+  return {
+    sign,
+    centerShift: 0,
+    widthScale: 1,
+    neckScale: 1,
+    depthScale: 1,
+    skew: 0,
+    wave1: 0,
+    wave2: 0,
+    shoulder1: 0,
+    shoulder2: 0,
+  };
 }
 
 function hashSeed(str: string): number {
@@ -502,89 +572,158 @@ function hashSeed(str: string): number {
 
 export function generateJigsawEdges(cols: number, rows: number, seedStr: string): JigsawEdges[] {
   let state = hashSeed(seedStr) || 1;
-  const nextSign = (): EdgeSign => {
+  const nextUnit = (): number => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return (state & 1) === 0 ? 1 : -1;
+    return state / 4294967296;
+  };
+  const nextRange = (min: number, max: number): number => min + nextUnit() * (max - min);
+  const nextSign = (): EdgeSign => (nextUnit() < 0.5 ? 1 : -1);
+
+  const nextProfile = (): JigsawEdgeProfile => {
+    const sign = nextSign();
+    return {
+      sign,
+      centerShift: nextRange(-0.1, 0.1),
+      widthScale: nextRange(0.84, 1.16),
+      neckScale: nextRange(0.76, 1.24),
+      depthScale: nextRange(0.8, 1.1),
+      skew: nextRange(-0.16, 0.16),
+      wave1: nextRange(-0.03, 0.03),
+      wave2: nextRange(-0.03, 0.03),
+      shoulder1: nextRange(-0.02, 0.02),
+      shoulder2: nextRange(-0.02, 0.02),
+    };
   };
 
   const grid: JigsawEdges[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const top: EdgeSign = r === 0 ? 0 : ((-grid[(r - 1) * cols + c].bottom) as EdgeSign);
-      const left: EdgeSign = c === 0 ? 0 : ((-grid[r * cols + (c - 1)].right) as EdgeSign);
-      const right: EdgeSign = c === cols - 1 ? 0 : nextSign();
-      const bottom: EdgeSign = r === rows - 1 ? 0 : nextSign();
-      grid.push({ top, right, bottom, left });
+      const topProfile =
+        r === 0 ? flatEdgeProfile() : grid[(r - 1) * cols + c].profiles!.bottom;
+      const leftProfile =
+        c === 0 ? flatEdgeProfile() : grid[r * cols + (c - 1)].profiles!.right;
+      const rightProfile = c === cols - 1 ? flatEdgeProfile() : nextProfile();
+      const bottomProfile = r === rows - 1 ? flatEdgeProfile() : nextProfile();
+
+      const top: EdgeSign = topProfile.sign === 0 ? 0 : ((-topProfile.sign) as EdgeSign);
+      const left: EdgeSign = leftProfile.sign === 0 ? 0 : ((-leftProfile.sign) as EdgeSign);
+      const right: EdgeSign = rightProfile.sign;
+      const bottom: EdgeSign = bottomProfile.sign;
+
+      grid.push({
+        top,
+        right,
+        bottom,
+        left,
+        profiles: {
+          top: topProfile,
+          right: rightProfile,
+          bottom: bottomProfile,
+          left: leftProfile,
+        },
+      });
     }
   }
   return grid;
 }
 
-function drawHorizontalJigsawEdge(
-  x1: number,
-  y1: number,
-  x2: number,
-  sign: EdgeSign,
-  outwardSign: 1 | -1,
-  w: number,
-  h: number
-): string {
-  const f = (n: number) => n.toFixed(2);
-  if (sign === 0) return `L ${f(x2)} ${f(y1)}`;
-  const tabW = Math.min(w, h) * 0.22;
-  const neckW = tabW * 0.48;
-  const tabD = tabW * 0.85;
-  const dir = x2 >= x1 ? 1 : -1;
-  const mx = (x1 + x2) / 2;
-  const depth = tabD * sign * outwardSign;
-  const p1x = mx - dir * neckW * 1.1;
-  const p2x = mx - dir * neckW * 0.55;
-  const p3x = mx - dir * tabW * 0.82;
-  const p4x = mx + dir * tabW * 0.82;
-  const p5x = mx + dir * neckW * 0.55;
-  const p6x = mx + dir * neckW * 1.1;
+type Pt = [number, number];
+type CubicSeg = [Pt, Pt, Pt, Pt];
+
+/**
+ * Builds the 4 canonical cubic Bezier segments along u in [0, length] with
+ * perpendicular offset v relative to the grid line. Both neighboring pieces and
+ * the seam highlight share these exact control points (simply reversing segment
+ * and point order when traversed backward) so seams always match pixel-for-pixel.
+ */
+function buildCanonicalSeamBeziers(
+  length: number,
+  minCellDim: number,
+  profile: JigsawEdgeProfile
+): CubicSeg[] {
+  const baseTabW = minCellDim * 0.215;
+  const tabW = baseTabW * profile.widthScale;
+  const neckW = tabW * 0.47 * profile.neckScale;
+  // Cap total protrusion at 0.205 * minCellDim so organic tabs stay cleanly inside existing padding
+  const maxDepth = minCellDim * 0.205;
+  const rawDepth = baseTabW * 0.85 * profile.depthScale;
+  const depth = Math.min(rawDepth, maxDepth) * profile.sign;
+  const skew = tabW * profile.skew;
+
+  const halfNeckSpan = neckW * 1.12;
+  const rawMx = length * (0.5 + profile.centerShift);
+  const minMargin = Math.max(length * 0.14, halfNeckSpan + minCellDim * 0.04);
+  const mx = Math.min(length - minMargin, Math.max(minMargin, rawMx));
+
+  const p1u = Math.max(length * 0.1, mx - halfNeckSpan);
+  const p2u = Math.min(length * 0.9, mx + halfNeckSpan);
+  const shoulderV1 = profile.shoulder1 * minCellDim;
+  const shoulderV2 = profile.shoulder2 * minCellDim;
+  const waveV1 = profile.wave1 * minCellDim;
+  const waveV2 = profile.wave2 * minCellDim;
+
+  const p0: Pt = [0, 0];
+  const p1: Pt = [p1u, shoulderV1];
+  const pTop: Pt = [mx + skew, depth];
+  const p2: Pt = [p2u, shoulderV2];
+  const p3: Pt = [length, 0];
+
+  const s1c1: Pt = [p1u * 0.34, waveV1];
+  const s1c2: Pt = [p1u * 0.72, shoulderV1 * 0.65 - waveV1 * 0.25];
+
+  const t1c1: Pt = [mx - neckW * 0.5 + skew * 0.2, shoulderV1];
+  const t1c2: Pt = [mx - tabW * 0.86 + skew * 0.85, depth * 0.86];
+
+  const t2c1: Pt = [mx + tabW * 0.86 + skew * 0.85, depth * 0.86];
+  const t2c2: Pt = [mx + neckW * 0.5 + skew * 0.2, shoulderV2];
+
+  const rightSpan = length - p2u;
+  const s2c1: Pt = [p2u + rightSpan * 0.28, shoulderV2 * 0.65 - waveV2 * 0.25];
+  const s2c2: Pt = [p2u + rightSpan * 0.66, waveV2];
+
   return [
-    `L ${f(p1x)} ${f(y1)}`,
-    `C ${f(p2x)} ${f(y1)}, ${f(p3x)} ${f(y1 + depth * 0.85)}, ${f(mx)} ${f(y1 + depth)}`,
-    `C ${f(p4x)} ${f(y1 + depth * 0.85)}, ${f(p5x)} ${f(y1)}, ${f(p6x)} ${f(y1)}`,
-    `L ${f(x2)} ${f(y1)}`,
-  ].join(' ');
+    [p0, s1c1, s1c2, p1],
+    [p1, t1c1, t1c2, pTop],
+    [pTop, t2c1, t2c2, p2],
+    [p2, s2c1, s2c2, p3],
+  ];
 }
 
-function drawVerticalJigsawEdge(
-  x1: number,
-  y1: number,
-  y2: number,
-  sign: EdgeSign,
-  outwardSign: 1 | -1,
-  w: number,
-  h: number
+function emitEdgePath(
+  originX: number,
+  originY: number,
+  orientation: 'horizontal' | 'vertical',
+  length: number,
+  minCellDim: number,
+  profile: JigsawEdgeProfile,
+  reverse: boolean
 ): string {
   const f = (n: number) => n.toFixed(2);
-  if (sign === 0) return `L ${f(x1)} ${f(y2)}`;
-  const tabW = Math.min(w, h) * 0.22;
-  const neckW = tabW * 0.48;
-  const tabD = tabW * 0.85;
-  const dir = y2 >= y1 ? 1 : -1;
-  const my = (y1 + y2) / 2;
-  const depth = tabD * sign * outwardSign;
-  const p1y = my - dir * neckW * 1.1;
-  const p2y = my - dir * neckW * 0.55;
-  const p3y = my - dir * tabW * 0.82;
-  const p4y = my + dir * tabW * 0.82;
-  const p5y = my + dir * neckW * 0.55;
-  const p6y = my + dir * neckW * 1.1;
-  return [
-    `L ${f(x1)} ${f(p1y)}`,
-    `C ${f(x1)} ${f(p2y)}, ${f(x1 + depth * 0.85)} ${f(p3y)}, ${f(x1 + depth)} ${f(my)}`,
-    `C ${f(x1 + depth * 0.85)} ${f(p4y)}, ${f(x1)} ${f(p5y)}, ${f(x1)} ${f(p6y)}`,
-    `L ${f(x1)} ${f(y2)}`,
-  ].join(' ');
+  const mapPt = ([u, v]: Pt): string => {
+    const px = orientation === 'horizontal' ? originX + u : originX + v;
+    const py = orientation === 'horizontal' ? originY + v : originY + u;
+    return `${f(px)} ${f(py)}`;
+  };
+
+  if (profile.sign === 0) {
+    const endPt: Pt = reverse ? [0, 0] : [length, 0];
+    return `L ${mapPt(endPt)}`;
+  }
+
+  const segs = buildCanonicalSeamBeziers(length, minCellDim, profile);
+  const ordered = reverse ? [...segs].reverse() : segs;
+  return ordered
+    .map((seg) => {
+      const [, c1, c2, end] = reverse ? ([seg[3], seg[2], seg[1], seg[0]] as CubicSeg) : seg;
+      return `C ${mapPt(c1)}, ${mapPt(c2)}, ${mapPt(end)}`;
+    })
+    .join(' ');
 }
 
 /**
- * Generates an SVG path for a classic jigsaw piece occupying rectangle (x, y, w, h)
- * with smooth rounded tabs protruding outward (+1) or indented inward (-1).
+ * Generates an SVG path for a classic cardboard-style jigsaw piece occupying
+ * rectangle (x, y, w, h) with organic, slightly varied edges shared identically
+ * by adjacent neighbors.
  */
 export function buildJigsawPiecePath(
   x: number,
@@ -594,12 +733,18 @@ export function buildJigsawPiecePath(
   edges: JigsawEdges
 ): string {
   const f = (n: number) => n.toFixed(2);
+  const minDim = Math.min(w, h);
+  const topProfile = edges.profiles?.top ?? defaultEdgeProfile((-edges.top) as EdgeSign);
+  const rightProfile = edges.profiles?.right ?? defaultEdgeProfile(edges.right);
+  const bottomProfile = edges.profiles?.bottom ?? defaultEdgeProfile(edges.bottom);
+  const leftProfile = edges.profiles?.left ?? defaultEdgeProfile((-edges.left) as EdgeSign);
+
   return [
     `M ${f(x)} ${f(y)}`,
-    drawHorizontalJigsawEdge(x, y, x + w, edges.top, -1, w, h),
-    drawVerticalJigsawEdge(x + w, y, y + h, edges.right, 1, w, h),
-    drawHorizontalJigsawEdge(x + w, y + h, x, edges.bottom, 1, w, h),
-    drawVerticalJigsawEdge(x, y + h, y, edges.left, -1, w, h),
+    emitEdgePath(x, y, 'horizontal', w, minDim, topProfile, false),
+    emitEdgePath(x + w, y, 'vertical', h, minDim, rightProfile, false),
+    emitEdgePath(x, y + h, 'horizontal', w, minDim, bottomProfile, true),
+    emitEdgePath(x, y, 'vertical', h, minDim, leftProfile, true),
     'Z',
   ].join(' ');
 }
@@ -614,13 +759,95 @@ export function buildJigsawSeamPath(
   w: number,
   h: number,
   side: 'right' | 'bottom',
-  sign: EdgeSign
+  sign: EdgeSign,
+  profile?: JigsawEdgeProfile
 ): string {
   const f = (n: number) => n.toFixed(2);
+  const minDim = Math.min(w, h);
+  const activeProfile = profile ?? defaultEdgeProfile(sign);
   if (side === 'right') {
-    return `M ${f(x + w)} ${f(y)} ${drawVerticalJigsawEdge(x + w, y, y + h, sign, 1, w, h)}`;
+    return `M ${f(x + w)} ${f(y)} ${emitEdgePath(x + w, y, 'vertical', h, minDim, activeProfile, false)}`;
   }
-  return `M ${f(x + w)} ${f(y + h)} ${drawHorizontalJigsawEdge(x + w, y + h, x, sign, 1, w, h)}`;
+  return `M ${f(x + w)} ${f(y + h)} ${emitEdgePath(x, y + h, 'horizontal', w, minDim, activeProfile, true)}`;
+}
+
+/**
+ * Finds the topmost visible piece under tabletop point (px, py) by scanning
+ * `groupOrder` from top to bottom and delegating exact silhouette testing to
+ * `isPointInPiece(pieceId, localX, localY)` in board coordinates.
+ */
+export function findTopPieceAtPoint(
+  px: number,
+  py: number,
+  groupOrder: readonly number[],
+  groupedPieces: ReadonlyMap<number, readonly number[]>,
+  positions: readonly PiecePosition[],
+  pieceGeoms: readonly { origX: number; origY: number }[],
+  cellW: number,
+  cellH: number,
+  isPointInPiece: (pieceId: number, localX: number, localY: number) => boolean
+): number | null {
+  const tabMargin = Math.min(cellW, cellH) * 0.25 + 3;
+  for (let gi = groupOrder.length - 1; gi >= 0; gi--) {
+    const gId = groupOrder[gi];
+    const memberIds = groupedPieces.get(gId);
+    if (!memberIds || memberIds.length === 0) continue;
+
+    for (let mi = memberIds.length - 1; mi >= 0; mi--) {
+      const id = memberIds[mi];
+      const pos = positions[id];
+      if (
+        px < pos.x - tabMargin ||
+        px > pos.x + cellW + tabMargin ||
+        py < pos.y - tabMargin ||
+        py > pos.y + cellH + tabMargin
+      ) {
+        continue;
+      }
+      const g = pieceGeoms[id];
+      const localX = px - pos.x + g.origX;
+      const localY = py - pos.y + g.origY;
+      if (isPointInPiece(id, localX, localY)) {
+        return id;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * When at most `maxSingles` unattached single-piece groups remain on the board,
+ * moves them to the very top layers of `groupOrder` (preserving their relative
+ * order) so they can never get trapped underneath large assembled clusters.
+ */
+export function keepLastSinglePiecesOnTop(
+  groupOrder: readonly number[],
+  groupIds: readonly number[],
+  maxSingles: number = 3
+): number[] {
+  if (groupOrder.length <= 1 || maxSingles <= 0) {
+    return [...groupOrder];
+  }
+
+  const counts = new Map<number, number>();
+  for (let i = 0; i < groupIds.length; i++) {
+    const gId = groupIds[i];
+    counts.set(gId, (counts.get(gId) ?? 0) + 1);
+  }
+
+  const singles: number[] = [];
+  const assembled: number[] = [];
+  for (let i = 0; i < groupOrder.length; i++) {
+    const gId = groupOrder[i];
+    if (counts.get(gId) === 1) singles.push(gId);
+    else assembled.push(gId);
+  }
+
+  if (singles.length === 0 || singles.length > maxSingles || assembled.length === 0) {
+    return [...groupOrder];
+  }
+
+  return [...assembled, ...singles];
 }
 
 export function shufflePuzzlePieces(count: number, rng: () => number = Math.random): number[] {
@@ -721,7 +948,8 @@ export function snapAndMergeGroup(
   rows: number,
   cellW: number,
   cellH: number,
-  snapRadius: number
+  snapRadius: number,
+  excludedGroupIds?: ReadonlySet<number>
 ): SnapResult {
   const dirs = [
     [-1, 0],
@@ -746,7 +974,8 @@ export function snapAndMergeGroup(
       const nc = c + dc;
       if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
       const neighborId = nr * cols + nc;
-      if (groupIds[neighborId] === draggedGroupId) continue;
+      const neighborGroupId = groupIds[neighborId];
+      if (neighborGroupId === draggedGroupId || excludedGroupIds?.has(neighborGroupId)) continue;
 
       const b = positions[neighborId];
       const idealDx = dc * cellW;
@@ -797,7 +1026,7 @@ export function snapAndMergeGroup(
         if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
         const neighborId = nr * cols + nc;
         const targetGroup = nextGroupIds[neighborId];
-        if (targetGroup === draggedGroupId) continue;
+        if (targetGroup === draggedGroupId || excludedGroupIds?.has(targetGroup)) continue;
 
         const b = nextPositions[neighborId];
         const err = Math.hypot(b.x - (a.x + dc * cellW), b.y - (a.y + dr * cellH));
@@ -823,6 +1052,118 @@ export function snapAndMergeGroup(
 
   return {
     snapped: mergedTargets.size > 0,
+    positions: nextPositions,
+    groupIds: nextGroupIds,
+    mergedGroupCount: mergedTargets.size,
+  };
+}
+
+/**
+ * When the hint ghost projection is visible, checks whether any piece in
+ * `draggedGroupId` is close enough to its expected board position. If so,
+ * shifts the dragged group into exact alignment on the projection and merges
+ * any neighboring groups that are already aligned within tolerance.
+ */
+export function snapGroupToBoardOrigin(
+  positions: readonly PiecePosition[],
+  groupIds: readonly number[],
+  draggedGroupId: number,
+  cols: number,
+  rows: number,
+  cellW: number,
+  cellH: number,
+  boardOriginX: number,
+  boardOriginY: number,
+  snapRadius: number,
+  excludedGroupIds?: ReadonlySet<number>
+): SnapResult {
+  let bestDist = Infinity;
+  let bestShiftX = 0;
+  let bestShiftY = 0;
+  let found = false;
+
+  for (let id = 0; id < positions.length; id++) {
+    if (groupIds[id] !== draggedGroupId) continue;
+    const r = Math.floor(id / cols);
+    const c = id % cols;
+    const targetX = boardOriginX + c * cellW;
+    const targetY = boardOriginY + r * cellH;
+    const shiftX = targetX - positions[id].x;
+    const shiftY = targetY - positions[id].y;
+    const dist = Math.hypot(shiftX, shiftY);
+
+    if (dist <= snapRadius && dist < bestDist) {
+      bestDist = dist;
+      bestShiftX = shiftX;
+      bestShiftY = shiftY;
+      found = true;
+    }
+  }
+
+  if (!found) {
+    return {
+      snapped: false,
+      positions: [...positions],
+      groupIds: [...groupIds],
+      mergedGroupCount: 0,
+    };
+  }
+
+  const nextPositions = positions.map((p, idx) =>
+    groupIds[idx] === draggedGroupId ? { x: p.x + bestShiftX, y: p.y + bestShiftY } : p
+  );
+
+  // Merge with any already-aligned neighboring groups touching the snapped projection position
+  const dirs = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ] as const;
+  const nextGroupIds = [...groupIds];
+  const mergedTargets = new Set<number>();
+  const alignTol = Math.max(2, Math.min(cellW, cellH) * 0.04);
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let id = 0; id < nextPositions.length; id++) {
+      if (nextGroupIds[id] !== draggedGroupId) continue;
+      const r = Math.floor(id / cols);
+      const c = id % cols;
+      const a = nextPositions[id];
+
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+        const neighborId = nr * cols + nc;
+        const targetGroup = nextGroupIds[neighborId];
+        if (targetGroup === draggedGroupId || excludedGroupIds?.has(targetGroup)) continue;
+
+        const b = nextPositions[neighborId];
+        const err = Math.hypot(b.x - (a.x + dc * cellW), b.y - (a.y + dr * cellH));
+        if (err <= alignTol) {
+          const gShiftX = a.x + dc * cellW - b.x;
+          const gShiftY = a.y + dr * cellH - b.y;
+          for (let k = 0; k < nextGroupIds.length; k++) {
+            if (nextGroupIds[k] === targetGroup) {
+              nextGroupIds[k] = draggedGroupId;
+              nextPositions[k] = {
+                x: nextPositions[k].x + gShiftX,
+                y: nextPositions[k].y + gShiftY,
+              };
+            }
+          }
+          mergedTargets.add(targetGroup);
+          changed = true;
+        }
+      }
+    }
+  }
+
+  return {
+    snapped: true,
     positions: nextPositions,
     groupIds: nextGroupIds,
     mergedGroupCount: mergedTargets.size,

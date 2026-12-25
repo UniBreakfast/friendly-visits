@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Play, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Music, Play, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { TITLE_BG_IMAGE } from '../game/data';
 import { DifficultyLevel } from '../game/engine';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -8,22 +8,58 @@ interface TitleScreenProps {
   difficulty: DifficultyLevel;
   visitsCompleted: number;
   muted: boolean;
-  onToggleMute: () => void;
+  soundLabel?: string;
+  onOpenAudioSettings: () => void;
+  onOpenControlPanel: () => void;
   onSelectDifficulty: (level: DifficultyLevel) => void;
   onStartGame: () => void;
   onOpenAlphabet: () => void;
+  onOpenMusicLab: () => void;
 }
 
 export function TitleScreen({
   difficulty,
   visitsCompleted,
   muted,
-  onToggleMute,
+  soundLabel,
+  onOpenAudioSettings,
+  onOpenControlPanel,
   onSelectDifficulty,
   onStartGame,
   onOpenAlphabet,
+  onOpenMusicLab,
 }: TitleScreenProps) {
   const [bgFailed, setBgFailed] = React.useState(false);
+  const [showKeyboardHint, setShowKeyboardHint] = React.useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return true;
+    }
+    return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  });
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(hover: hover) and (pointer: fine)')
+        : null;
+    const onPointerMediaChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        setShowKeyboardHint(true);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key && e.key !== 'Unidentified') {
+        setShowKeyboardHint(true);
+      }
+    };
+    mq?.addEventListener('change', onPointerMediaChange);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      mq?.removeEventListener('change', onPointerMediaChange);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, []);
 
   return (
     <div className="relative min-h-dvh w-full overflow-x-hidden overflow-y-auto bg-[#F5EEDB] flex flex-col justify-between">
@@ -63,21 +99,49 @@ export function TitleScreen({
         }}
       />
 
-      {/* Top utility install & mute controls */}
-      <div className="relative z-10 flex items-center justify-end gap-3 p-3.5 sm:p-5 md:p-6">
+      {/* Top utility install, control panel & mute controls */}
+      <div className="relative z-10 flex flex-wrap items-center justify-end gap-2 sm:gap-3 p-3.5 sm:p-5 md:p-6">
+        <button
+          type="button"
+          data-testid="open-control-panel-btn"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            onOpenControlPanel();
+          }}
+          aria-label="Панель керування завданнями"
+          className="flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-[#FFF9EE]/95 border-2 border-[#3B281E]/20 text-[#3B281E] font-bold text-sm shadow-sm hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] transition-transform active:scale-95 cursor-pointer"
+        >
+          <SlidersHorizontal className="w-4 h-4 sm:w-5 sm:h-5 text-[#2D6A4F]" />
+          <span className="whitespace-nowrap">Керування</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="open-music-lab-btn"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            onOpenMusicLab();
+          }}
+          className="flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-[#FFF9EE]/95 border-2 border-[#E9961A]/50 text-[#3B281E] font-bold text-sm shadow-sm hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] transition-transform active:scale-95 cursor-pointer"
+        >
+          <Music className="w-4 h-4 sm:w-5 sm:h-5 text-[#9A5B0B]" />
+          <span className="whitespace-nowrap">Музика</span>
+        </button>
+
         <PWAInstallButton variant="toolbar" />
 
         <button
           type="button"
+          data-testid="open-audio-settings-btn"
           onClick={(e) => {
             e.currentTarget.blur();
-            onToggleMute();
+            onOpenAudioSettings();
           }}
-          aria-label={muted ? 'Увімкнути звук' : 'Вимкнути звук'}
+          aria-label="Налаштування звуку"
           className="flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-[#FFF9EE]/95 border-2 border-[#3B281E]/20 text-[#3B281E] font-bold text-sm shadow-sm hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] transition-transform active:scale-95 cursor-pointer"
         >
           {muted ? <VolumeX className="w-5 h-5 text-[#D95D39]" /> : <Volume2 className="w-5 h-5 text-[#2D6A4F]" />}
-          <span className="whitespace-nowrap">{muted ? 'Звук вимкнено' : 'Звук увімкнено'}</span>
+          <span className="whitespace-nowrap">{soundLabel ?? (muted ? 'Тиша' : 'Звук')}</span>
         </button>
       </div>
 
@@ -216,7 +280,9 @@ export function TitleScreen({
           className="text-xs sm:text-sm font-bold text-[#5D473A]"
           style={{ textShadow: '0 1px 10px rgba(255,249,238,0.95)' }}
         >
-          Enter або Пробіл — Грати · Esc — Пауза · Натискай на звірят і хатинки
+          {showKeyboardHint
+            ? 'Enter або Пробіл — Грати · Esc — Пауза · Натискай на звірят і хатинки'
+            : 'Натискай на звірят і хатинки'}
         </p>
       </footer>
     </div>

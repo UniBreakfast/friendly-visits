@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { getMemoryIdByImageUrl } from '../game/puzzles';
+import { useBackHandler } from '../utils/backNavigation';
 import { soundEngine } from '../utils/sound';
 import { useRecordMemoryShown } from './MemoryTrackerContext';
 
@@ -57,6 +58,8 @@ export function ImageZoomProvider({ children }: { children: React.ReactNode }) {
   const closePreview = React.useCallback(() => {
     setPreview(null);
   }, []);
+
+  useBackHandler(preview !== null, closePreview);
 
   const markPointerReleaseSuppress = React.useCallback(() => {
     const now = performance.now();

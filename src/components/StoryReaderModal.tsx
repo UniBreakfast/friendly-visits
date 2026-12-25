@@ -8,6 +8,7 @@ import {
   getOrderedStoriesForVisitChooser,
   getStoryParagraphTurns,
 } from '../game/stories';
+import { musicPreviewEngine } from '../utils/musicPreviewSynth';
 import { soundEngine } from '../utils/sound';
 import { AnimalPortrait } from './StoryIcons';
 import { StoryIllustrationFrame } from './StoryIllustrations';
@@ -27,6 +28,13 @@ export function StoryNarratorModal({
   onSelectStory,
   onClose,
 }: StoryNarratorModalProps) {
+  React.useEffect(() => {
+    musicPreviewEngine.playCue('guitar_flute_duet', 'Вибір оповідача історії', {
+      volume: 0.52,
+      priority: 1,
+    });
+  }, []);
+
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -185,10 +193,25 @@ export function StoryReaderModal({
   }, [onClose]);
 
   React.useEffect(() => {
+    const storyOpenPool = [
+      'harp_story_open',
+      'piano_fireplace',
+      'harp_flute_forest',
+      'autumn_tea_cozy',
+    ];
+    let hash = 0;
+    for (let i = 0; i < story.id.length; i++) {
+      hash = (hash * 31 + story.id.charCodeAt(i)) >>> 0;
+    }
+    const chosenId = storyOpenPool[hash % storyOpenPool.length];
+    musicPreviewEngine.playCue(chosenId, `Читання історії: ${story.title}`, {
+      volume: 0.52,
+      priority: 2,
+    });
     return () => {
       soundEngine.clearSpeechQueue();
     };
-  }, [story.id]);
+  }, [story.id, story.title]);
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -207,6 +230,10 @@ export function StoryReaderModal({
     const nextChecked = e.target.checked;
     if (nextChecked) {
       soundEngine.playSuccessChime();
+      musicPreviewEngine.playCue('harp_story_close', 'Історію прочитано', {
+        volume: 0.64,
+        priority: 2,
+      });
     } else {
       soundEngine.playPop();
     }

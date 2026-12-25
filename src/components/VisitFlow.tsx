@@ -5,6 +5,8 @@ import {
   LetterPictureOption,
   PackingTrayState,
   VisitMission,
+  VisitStageKind,
+  VisitStageSlot,
   createPackingTrayState,
   evaluateBasketCount,
   evaluateDoorKnock,
@@ -22,14 +24,29 @@ import {
 } from '../game/engine';
 import { evaluateSyllableTap } from '../game/syllables';
 import {
+  CompareChoice,
+  FairShareState,
+  createFairShareState,
+  evaluateCompareChoice,
+  evaluateFairShare,
+  evaluateMissingNumberChoice,
+  moveNextTableTreatToPlate,
+  returnOnePlateTreatToTable,
+} from '../game/mathTasks';
+import { loadVisitDraft, saveVisitDraft } from '../game/sessionStorage';
+import {
+  ANIMAL_STORIES,
   AnimalStory,
   canOpenStoryChooser,
 } from '../game/stories';
+import { useBackHandler } from '../utils/backNavigation';
+import { musicPreviewEngine } from '../utils/musicPreviewSynth';
 import { soundEngine, spokenLetterLabel, spokenNumberLabel } from '../utils/sound';
 import { useMinWidth } from '../utils/useMinWidth';
 import { useLongPressZoom } from './ImageZoomModal';
 import { AlphabetIllustration, AnimalPortrait, CottageWelcomeScene, TreatSvg } from './StoryIcons';
 import { StoryNarratorModal, StoryReaderModal } from './StoryReaderModal';
+import { CompareStage, FairShareStage, MissingNumberStage } from './MathTaskStages';
 
 interface VisitFlowProps {
   mission: VisitMission;
@@ -45,6 +62,9 @@ type VisitStep =
   | 'remember'
   | 'pack_letter'
   | 'pack_count'
+  | 'compare'
+  | 'missing_number'
+  | 'fair_share'
   | 'host_prep'
   | 'syllables'
   | 'knock_door'
@@ -56,6 +76,7 @@ interface LetterPictureCardProps {
   disabled: boolean;
   isWiggling: boolean;
   onSelect: (optionId: string) => void;
+  onSkip?: () => void;
 }
 
 function LetterPictureCard({
@@ -64,6 +85,7 @@ function LetterPictureCard({
   disabled,
   isWiggling,
   onSelect,
+  onSkip,
 }: LetterPictureCardProps) {
   const longPressProps = useLongPressZoom(
     {
@@ -85,11 +107,13 @@ function LetterPictureCard({
         {...longPressProps}
         data-zoomable="true"
         onClick={() => {
-          if (!disabled) {
-            onSelect(opt.id);
+          if (disabled) {
+            onSkip?.();
+            return;
           }
+          onSelect(opt.id);
         }}
-        aria-disabled={disabled}
+        aria-disabled={disabled && !onSkip}
         aria-label={isSelected ? `Обрано: ${opt.word}` : `Картинка: ${opt.word}`}
         data-target={opt.isTarget ? 'true' : 'false'}
         className={`w-full min-h-[9.25rem] sm:min-h-[10.25rem] p-3 rounded-3xl border-3 flex flex-col items-center justify-center gap-2 shadow-sm transition-transform touch-callout-none select-none ${
@@ -126,9 +150,15 @@ function LetterPictureCard({
       ) : (
         <button
           type="button"
-          onClick={() => soundEngine.speakUk([opt.word])}
+          disabled={disabled}
+          onClick={() => {
+            if (disabled) return;
+            soundEngine.speakUk([opt.word]);
+          }}
           aria-label={`Послухати: ${opt.word}`}
-          className="absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] shadow-sm cursor-pointer"
+          className={`absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full bg-[#FDF4E3] border border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] shadow-sm ${
+            disabled ? 'opacity-50 cursor-default' : 'hover:bg-[#FCEACA] cursor-pointer'
+          }`}
         >
           <Volume2 className="w-4 h-4" />
         </button>
@@ -155,54 +185,248 @@ export function VisitFlow({
   const trayMaxPerRow = isDesktop ? 5 : 4;
   const hostPrepMaxPerRow = isWide ? 6 : 5;
 
-  const [step, setStep] = React.useState<VisitStep>('remember');
+  const [initialDraft] = React.useState(() => loadVisitDraft(mission));
+  const isDynamicPlan = Boolean(mission.stagePlan && mission.stagePlan.length > 0);
+  const initialStageIndex =
+    initialDraft && isDynamicPlan
+      ? Math.min(Math.max(0, initialDraft.activeStageIndex ?? 0), mission.stagePlan!.length - 1)
+      : 0;
+  const initialFairShareTotal =
+    (isDynamicPlan
+      ? mission.stagePlan![initialStageIndex]?.fairShareChallenge?.totalCount
+      : undefined) ??
+    mission.fairShareChallenge?.totalCount ??
+    0;
+
+  const [activeStageIndex, setActiveStageIndex] = React.useState<number>(initialStageIndex);
+  const [completedStageIds, setCompletedStageIds] = React.useState<string[]>(
+    () => initialDraft?.completedStageIds ?? []
+  );
+
+  const [step, setStep] = React.useState<VisitStep>(() => {
+    if (!initialDraft) return 'remember';
+    if (initialDraft.step === 'knock_door' && initialDraft.doorOpened) return 'celebrate';
+    return initialDraft.step;
+  });
   const [peekOpen, setPeekOpen] = React.useState(false);
   const [feedback, setFeedback] = React.useState<string>('');
   const [feedbackTone, setFeedbackTone] = React.useState<'good' | 'hint'>('good');
   const [wiggleKey, setWiggleKey] = React.useState<string | null>(null);
-  const [packingTray, setPackingTray] = React.useState<PackingTrayState>(() =>
-    createPackingTrayState(mission.trayTotalCount)
+  const [packingTray, setPackingTray] = React.useState<PackingTrayState>(
+    () => initialDraft?.packingTray ?? createPackingTrayState(mission.trayTotalCount)
   );
   const basketCount = getBasketTreatCount(packingTray);
-  const [selectedPictureIds, setSelectedPictureIds] = React.useState<string[]>([]);
-  const [letterChallengeDone, setLetterChallengeDone] = React.useState<boolean>(false);
-  const [hostPrepIds, setHostPrepIds] = React.useState<string[]>([]);
-  const [hostPrepDone, setHostPrepDone] = React.useState<boolean>(false);
-  const [placedSyllableIds, setPlacedSyllableIds] = React.useState<string[]>([]);
-  const [syllablesDone, setSyllablesDone] = React.useState<boolean>(false);
-  const [knockCount, setKnockCount] = React.useState<number>(0);
-  const [doorOpened, setDoorOpened] = React.useState<boolean>(false);
+  const [selectedPictureIds, setSelectedPictureIds] = React.useState<string[]>(
+    () => initialDraft?.selectedPictureIds ?? []
+  );
+  const [letterChallengeDone, setLetterChallengeDone] = React.useState<boolean>(
+    () => initialDraft?.letterChallengeDone ?? false
+  );
+  const [packCountDone, setPackCountDone] = React.useState<boolean>(false);
+  const [mathTaskDone, setMathTaskDone] = React.useState<boolean>(
+    () => initialDraft?.mathTaskDone ?? false
+  );
+  const [fairShareState, setFairShareState] = React.useState<FairShareState>(() => {
+    if (
+      initialDraft?.fairShareState &&
+      initialFairShareTotal > 0 &&
+      initialDraft.fairShareState.itemLocations.length === initialFairShareTotal
+    ) {
+      return initialDraft.fairShareState;
+    }
+    return createFairShareState(initialFairShareTotal);
+  });
+  const [hostPrepIds, setHostPrepIds] = React.useState<string[]>(
+    () => initialDraft?.hostPrepIds ?? []
+  );
+  const [hostPrepDone, setHostPrepDone] = React.useState<boolean>(
+    () => initialDraft?.hostPrepDone ?? false
+  );
+  const [placedSyllableIds, setPlacedSyllableIds] = React.useState<string[]>(
+    () => initialDraft?.placedSyllableIds ?? []
+  );
+  const [syllablesDone, setSyllablesDone] = React.useState<boolean>(
+    () => initialDraft?.syllablesDone ?? false
+  );
+  const [knockCount, setKnockCount] = React.useState<number>(
+    () => initialDraft?.knockCount ?? 0
+  );
+  const [doorOpened, setDoorOpened] = React.useState<boolean>(
+    () => initialDraft?.doorOpened ?? false
+  );
   const [knockPulse, setKnockPulse] = React.useState<boolean>(false);
   const knockPulseTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [mistakesCount, setMistakesCount] = React.useState<number>(0);
+  const [mistakesCount, setMistakesCount] = React.useState<number>(
+    () => initialDraft?.mistakesCount ?? 0
+  );
   const [storyChooserOpen, setStoryChooserOpen] = React.useState<boolean>(false);
-  const [chosenStoryForVisit, setChosenStoryForVisit] = React.useState<AnimalStory | null>(null);
+  const [chosenStoryForVisit, setChosenStoryForVisit] = React.useState<AnimalStory | null>(() => {
+    if (!initialDraft?.chosenStoryId) return null;
+    return ANIMAL_STORIES.find((s) => s.id === initialDraft.chosenStoryId) ?? null;
+  });
   const [activeStory, setActiveStory] = React.useState<AnimalStory | null>(null);
   const transitionTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingTransitionRef = React.useRef<(() => void) | null>(null);
+  const doorTransitionTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const celebratedMissionRef = React.useRef<VisitMission | null>(
+    initialDraft?.celebrated ? mission : null
+  );
+  const hydratedMissionIdRef = React.useRef<string | null>(
+    initialDraft ? mission.id : null
+  );
+
+  useBackHandler(storyChooserOpen, () => setStoryChooserOpen(false));
+  useBackHandler(activeStory !== null, () => setActiveStory(null));
 
   const clearTransitionTimer = () => {
     if (transitionTimerRef.current !== null) {
       clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = null;
     }
+    if (doorTransitionTimerRef.current !== null) {
+      clearTimeout(doorTransitionTimerRef.current);
+      doorTransitionTimerRef.current = null;
+    }
   };
 
-  const speakAndTransition = (
-    chunks: string | string[],
-    minDelayMs: number,
+  const skipPendingTransition = (): boolean => {
+    const nextAction = pendingTransitionRef.current;
+    if (!nextAction) return false;
+    pendingTransitionRef.current = null;
+    clearTransitionTimer();
+    soundEngine.clearSpeechQueue();
+    musicPreviewEngine.stop(0.18);
+    nextAction();
+    return true;
+  };
+
+  const hasBothMusicAndSpeech = (): boolean => {
+    const s = soundEngine.getSettings();
+    return s.musicEnabled && s.speechEnabled;
+  };
+
+  const completeTransition = (nextAction: () => void) => {
+    if (pendingTransitionRef.current !== nextAction) return;
+    pendingTransitionRef.current = null;
+    clearTransitionTimer();
+    nextAction();
+  };
+
+  const playSuccessAndTransition = (
+    options: {
+      speechChunks: string | string[];
+      cueSlot: string;
+      cueIds: readonly string[];
+      cueLabel: string;
+      cueVolume?: number;
+      minDelayMs: number;
+    },
     onComplete: () => void
   ) => {
     clearTransitionTimer();
+    const { speechChunks, cueSlot, cueIds, cueLabel, cueVolume = 0.62, minDelayMs } = options;
+    const settings = soundEngine.getSettings();
+    const useMusicInsteadOfSpeech = settings.musicEnabled;
+
+    pendingTransitionRef.current = onComplete;
+
+    if (useMusicInsteadOfSpeech) {
+      // Stop any prompt speech cleanly so only the success miniature plays
+      soundEngine.clearSpeechQueue();
+      const started = musicPreviewEngine.playRandomCue(cueSlot, cueIds, cueLabel, {
+        volume: cueVolume,
+        priority: 2,
+        onEnded: () => {
+          completeTransition(onComplete);
+        },
+      });
+      if (!started) {
+        transitionTimerRef.current = setTimeout(() => {
+          transitionTimerRef.current = null;
+          completeTransition(onComplete);
+        }, minDelayMs);
+      }
+      return;
+    }
+
+    // Music is off: play warm acoustic chime + spoken confirmation and wait for speech
+    soundEngine.playSuccessChime();
     const startedAt = Date.now();
-    soundEngine.speakUk(chunks, 380, () => {
+    soundEngine.speakUk(speechChunks, 380, () => {
       const elapsed = Date.now() - startedAt;
       const remaining = Math.max(220, minDelayMs - elapsed);
       clearTransitionTimer();
       transitionTimerRef.current = setTimeout(() => {
         transitionTimerRef.current = null;
-        onComplete();
+        completeTransition(onComplete);
       }, remaining);
     });
+  };
+
+  const activeSlot = isDynamicPlan ? (mission.stagePlan![activeStageIndex] ?? null) : null;
+  const activeCompareChallenge = activeSlot?.compareChallenge ?? mission.compareChallenge;
+  const activeMissingNumberChallenge =
+    activeSlot?.missingNumberChallenge ?? mission.missingNumberChallenge;
+  const activeFairShareChallenge = activeSlot?.fairShareChallenge ?? mission.fairShareChallenge;
+  const activeHostPrep = activeSlot?.hostPrep ?? mission.hostPrep;
+  const activeSyllableChallenge = activeSlot?.syllableChallenge ?? mission.syllableChallenge;
+
+  const hasLetterStep = !mission.skipLetterStep;
+  const hasPackCountStep = !mission.skipPackCountStep;
+  const hasCompareStep =
+    mission.mathTaskType === 'compare' && Boolean(mission.compareChallenge);
+  const hasMissingNumberStep =
+    mission.mathTaskType === 'missing_number' && Boolean(mission.missingNumberChallenge);
+  const hasFairShareStep =
+    mission.mathTaskType === 'fair_share' && Boolean(mission.fairShareChallenge);
+  const hasSyllablesStep =
+    mission.explorerStep4Type === 'syllables' && mission.syllableChallenge !== null;
+  const hasHostPrepStep =
+    mission.explorerStep4Type !== 'syllables' && mission.hostPrep !== null;
+  const hasDoorStep = !mission.skipDoorStep;
+
+  const usesLetterInVisit = isDynamicPlan
+    ? mission.stagePlan!.some(
+        (s) =>
+          s.kind === 'pack_letter' || (s.kind === 'host_prep' && s.hostPrep?.topic === 'letter')
+      )
+    : hasLetterStep || (hasHostPrepStep && mission.hostPrep?.topic === 'letter');
+  const usesNumberInVisit = isDynamicPlan
+    ? mission.stagePlan!.some(
+        (s) =>
+          s.kind === 'pack_count' ||
+          s.kind === 'knock_door' ||
+          (s.kind === 'host_prep' && s.hostPrep?.topic === 'number')
+      )
+    : hasPackCountStep || hasDoorStep || (hasHostPrepStep && mission.hostPrep?.topic === 'number');
+
+  const enabledTaskSteps: VisitStep[] = [
+    ...(hasLetterStep ? (['pack_letter'] as VisitStep[]) : []),
+    ...(hasPackCountStep ? (['pack_count'] as VisitStep[]) : []),
+    ...(hasCompareStep
+      ? (['compare'] as VisitStep[])
+      : hasMissingNumberStep
+        ? (['missing_number'] as VisitStep[])
+        : hasFairShareStep
+          ? (['fair_share'] as VisitStep[])
+          : []),
+    ...(hasSyllablesStep
+      ? (['syllables'] as VisitStep[])
+      : hasHostPrepStep
+        ? (['host_prep'] as VisitStep[])
+        : []),
+    ...(hasDoorStep ? (['knock_door'] as VisitStep[]) : []),
+  ];
+
+  const getNextStepAfter = (current: VisitStep): VisitStep | 'finish' => {
+    if (current === 'remember') {
+      return enabledTaskSteps[0] ?? 'finish';
+    }
+    const idx = enabledTaskSteps.indexOf(current);
+    if (idx === -1) {
+      return enabledTaskSteps[0] ?? 'finish';
+    }
+    return enabledTaskSteps[idx + 1] ?? 'finish';
   };
 
   const letterMatchMode = getLetterMatchMode(mission.targetLetter);
@@ -219,9 +443,94 @@ export function VisitFlow({
           `Слово, ${mission.targetLetterWord}.`,
         ];
 
-  // Reset internal state when mission changes
+  const buildRememberSpeech = (lead: string) => [
+    lead,
+    ...(usesLetterInVisit ? buildRememberLetterSpeech() : []),
+    ...(usesNumberInVisit
+      ? [`${usesLetterInVisit ? 'І число' : 'Число'}, ${spokenNumberLabel(mission.targetCount)}.`]
+      : []),
+  ];
+
+  // Reset internal state when mission changes (preserve draft restored for the exact same mission.id)
   React.useEffect(() => {
+    if (hydratedMissionIdRef.current === mission.id) {
+      hydratedMissionIdRef.current = null;
+      return () => {
+        pendingTransitionRef.current = null;
+        clearTransitionTimer();
+      };
+    }
+
+    const savedDraft = loadVisitDraft(mission);
+    if (savedDraft) {
+      pendingTransitionRef.current = null;
+      clearTransitionTimer();
+      const restoredStep: VisitStep =
+        savedDraft.step === 'knock_door' && savedDraft.doorOpened ? 'celebrate' : savedDraft.step;
+      const planLen = mission.stagePlan?.length ?? 0;
+      const restoredStageIndex =
+        planLen > 0
+          ? Math.min(Math.max(0, savedDraft.activeStageIndex ?? 0), planLen - 1)
+          : 0;
+      const restoredFairShareTotal =
+        (planLen > 0
+          ? mission.stagePlan![restoredStageIndex]?.fairShareChallenge?.totalCount
+          : undefined) ??
+        mission.fairShareChallenge?.totalCount ??
+        0;
+      celebratedMissionRef.current = savedDraft.celebrated ? mission : null;
+      setActiveStageIndex(restoredStageIndex);
+      setCompletedStageIds(savedDraft.completedStageIds ?? []);
+      setStep(restoredStep);
+      setPeekOpen(false);
+      setFeedback('');
+      setFeedbackTone('good');
+      setWiggleKey(null);
+      setPackingTray(savedDraft.packingTray);
+      setSelectedPictureIds(savedDraft.selectedPictureIds);
+      setLetterChallengeDone(savedDraft.letterChallengeDone);
+      setPackCountDone(false);
+      setMathTaskDone(savedDraft.mathTaskDone === true);
+      setFairShareState(
+        savedDraft.fairShareState &&
+          restoredFairShareTotal > 0 &&
+          savedDraft.fairShareState.itemLocations.length === restoredFairShareTotal
+          ? savedDraft.fairShareState
+          : createFairShareState(restoredFairShareTotal)
+      );
+      setHostPrepIds(savedDraft.hostPrepIds);
+      setHostPrepDone(savedDraft.hostPrepDone);
+      setPlacedSyllableIds(savedDraft.placedSyllableIds);
+      setSyllablesDone(savedDraft.syllablesDone);
+      setKnockCount(savedDraft.knockCount);
+      setDoorOpened(savedDraft.doorOpened);
+      setKnockPulse(false);
+      setMistakesCount(savedDraft.mistakesCount);
+      setStoryChooserOpen(false);
+      setChosenStoryForVisit(
+        savedDraft.chosenStoryId
+          ? (ANIMAL_STORIES.find((s) => s.id === savedDraft.chosenStoryId) ?? null)
+          : null
+      );
+      setActiveStory(null);
+      return () => {
+        pendingTransitionRef.current = null;
+        clearTransitionTimer();
+      };
+    }
+
+    const freshFairShareTotal =
+      (mission.stagePlan && mission.stagePlan.length > 0
+        ? mission.stagePlan[0]?.fairShareChallenge?.totalCount
+        : undefined) ??
+      mission.fairShareChallenge?.totalCount ??
+      0;
+
+    pendingTransitionRef.current = null;
+    celebratedMissionRef.current = null;
     clearTransitionTimer();
+    setActiveStageIndex(0);
+    setCompletedStageIds([]);
     setStep('remember');
     setPeekOpen(false);
     setFeedback('');
@@ -230,6 +539,9 @@ export function VisitFlow({
     setPackingTray(createPackingTrayState(mission.trayTotalCount));
     setSelectedPictureIds([]);
     setLetterChallengeDone(false);
+    setPackCountDone(false);
+    setMathTaskDone(false);
+    setFairShareState(createFairShareState(freshFairShareTotal));
     setHostPrepIds([]);
     setHostPrepDone(false);
     setPlacedSyllableIds([]);
@@ -246,35 +558,220 @@ export function VisitFlow({
     setChosenStoryForVisit(null);
     setActiveStory(null);
     soundEngine.playPageFlip();
-    soundEngine.speakUk([
-      'Запам’ятай запрошення!',
-      ...buildRememberLetterSpeech(),
-      `І число, ${spokenNumberLabel(mission.targetCount)}.`,
-    ]);
+    soundEngine.speakUk(buildRememberSpeech('Запам’ятай запрошення!'));
     return () => {
+      pendingTransitionRef.current = null;
       clearTransitionTimer();
     };
   }, [mission]);
 
-  const handleStartPacking = () => {
-    soundEngine.playPop();
+  // Persist current visit draft so returning after OS kill/close resumes the same stage and choices
+  React.useEffect(() => {
+    saveVisitDraft({
+      missionId: mission.id,
+      step,
+      packingTray,
+      selectedPictureIds,
+      letterChallengeDone,
+      mathTaskDone,
+      fairShareState,
+      hostPrepIds,
+      hostPrepDone,
+      placedSyllableIds,
+      syllablesDone,
+      knockCount,
+      doorOpened,
+      mistakesCount,
+      chosenStoryId: chosenStoryForVisit?.id ?? null,
+      celebrated: celebratedMissionRef.current === mission || step === 'celebrate',
+      activeStageIndex,
+      completedStageIds,
+    });
+  }, [
+    mission,
+    step,
+    packingTray,
+    selectedPictureIds,
+    letterChallengeDone,
+    mathTaskDone,
+    fairShareState,
+    hostPrepIds,
+    hostPrepDone,
+    placedSyllableIds,
+    syllablesDone,
+    knockCount,
+    doorOpened,
+    mistakesCount,
+    chosenStoryForVisit,
+    activeStageIndex,
+    completedStageIds,
+  ]);
+
+  const resetStateForSlot = (slot: VisitStageSlot) => {
     setFeedback('');
     setFeedbackTone('good');
-    setStep('pack_letter');
-    if (mission.letterChallengeType === 'pick_pictures') {
-      const countLabel = mission.letterPictureTargetCount === 2 ? 'дві' : 'три';
-      if (letterMatchMode === 'contains') {
-        soundEngine.speakUk([
-          mission.targetLetter === 'Ь'
-            ? `Знайди ${countLabel} картинки, у словах яких є м’який знак!`
-            : `Знайди ${countLabel} картинки, у словах яких є літера ${spokenLetterLabel(mission.targetLetter)}!`,
-        ]);
-      } else {
-        soundEngine.speakUk([`Знайди ${countLabel} картинки на літеру з листівочки!`]);
-      }
-    } else {
-      soundEngine.speakUk(['Яку літеру ми запам’ятали на листівочці?']);
+    setWiggleKey(null);
+    if (slot.kind === 'pack_letter') {
+      setSelectedPictureIds([]);
+      setLetterChallengeDone(false);
+    } else if (slot.kind === 'pack_count') {
+      setPackCountDone(false);
+      setPackingTray(createPackingTrayState(mission.trayTotalCount));
+    } else if (slot.kind === 'compare' || slot.kind === 'missing_number') {
+      setMathTaskDone(false);
+    } else if (slot.kind === 'fair_share') {
+      setMathTaskDone(false);
+      setFairShareState(createFairShareState(slot.fairShareChallenge?.totalCount ?? 0));
+    } else if (slot.kind === 'host_prep') {
+      setHostPrepIds([]);
+      setHostPrepDone(false);
+    } else if (slot.kind === 'syllables') {
+      setPlacedSyllableIds([]);
+      setSyllablesDone(false);
+    } else if (slot.kind === 'knock_door') {
+      setKnockCount(0);
     }
+  };
+
+  const enterStep = (
+    target: VisitStep | 'finish',
+    speechDelayMs = 0,
+    slotOverride?: VisitStageSlot
+  ) => {
+    const slot = slotOverride ?? activeSlot;
+    const compareCh = slot?.compareChallenge ?? mission.compareChallenge;
+    const missingCh = slot?.missingNumberChallenge ?? mission.missingNumberChallenge;
+    const fairCh = slot?.fairShareChallenge ?? mission.fairShareChallenge;
+    const sylCh = slot?.syllableChallenge ?? mission.syllableChallenge;
+    const hpCh = slot?.hostPrep ?? mission.hostPrep;
+
+    setFeedback('');
+    setFeedbackTone('good');
+    if (target === 'finish') {
+      finishVisit();
+      return;
+    }
+    if (target === 'pack_letter') {
+      setStep('pack_letter');
+      if (mission.letterChallengeType === 'pick_pictures') {
+        const countLabel = mission.letterPictureTargetCount === 2 ? 'дві' : 'три';
+        if (letterMatchMode === 'contains') {
+          soundEngine.speakUk(
+            [
+              mission.targetLetter === 'Ь'
+                ? `Знайди ${countLabel} картинки, у словах яких є м’який знак!`
+                : `Знайди ${countLabel} картинки, у словах яких є літера ${spokenLetterLabel(mission.targetLetter)}!`,
+            ],
+            speechDelayMs
+          );
+        } else {
+          soundEngine.speakUk([`Знайди ${countLabel} картинки на літеру з листівочки!`], speechDelayMs);
+        }
+      } else {
+        soundEngine.speakUk(['Яку літеру ми запам’ятали на листівочці?'], speechDelayMs);
+      }
+      return;
+    }
+    if (target === 'pack_count') {
+      setStep('pack_count');
+      soundEngine.speakUk(
+        ['А тепер поклади у кошик потрібну кількість подарунків!'],
+        speechDelayMs || 380
+      );
+      return;
+    }
+    if (target === 'compare' && compareCh) {
+      setStep('compare');
+      soundEngine.speakUk([compareCh.spokenPrompt], speechDelayMs);
+      return;
+    }
+    if (target === 'missing_number' && missingCh) {
+      setStep('missing_number');
+      soundEngine.speakUk([missingCh.spokenPrompt], speechDelayMs);
+      return;
+    }
+    if (target === 'fair_share' && fairCh) {
+      setStep('fair_share');
+      soundEngine.speakUk([fairCh.spokenPrompt], speechDelayMs);
+      return;
+    }
+    if (target === 'syllables' && sylCh) {
+      setStep('syllables');
+      soundEngine.speakUk([sylCh.spokenPrompt], speechDelayMs);
+      return;
+    }
+    if (target === 'host_prep' && hpCh) {
+      setStep('host_prep');
+      if (hpCh.mode === 'clear_extras') {
+        soundEngine.speakUk(
+          [
+            `${host.shortName} готує для ${guest.genitiveName} улюблене частування!`,
+            hpCh.topic === 'letter'
+              ? `Це ${hpCh.guestTreatWord}! Прибери зайві літери!`
+              : 'Порахуй частування і прибери зайві числа!',
+          ],
+          speechDelayMs
+        );
+      } else {
+        soundEngine.speakUk(
+          [
+            `${host.shortName} накриває на стіл для ${guest.genitiveName}!`,
+            hpCh.topic === 'letter'
+              ? `Це ${hpCh.guestTreatWord}! Вибери потрібну літеру!`
+              : 'Порахуй частування і вибери потрібне число!',
+          ],
+          speechDelayMs
+        );
+      }
+      return;
+    }
+    if (target === 'knock_door') {
+      goToKnockDoor();
+      return;
+    }
+    finishVisit();
+  };
+
+  const advanceFromCurrentStage = (legacyCurrent: VisitStep, speechDelayMs = 0) => {
+    if (isDynamicPlan) {
+      const currentSlot = mission.stagePlan![activeStageIndex];
+      if (currentSlot) {
+        setCompletedStageIds((prev) =>
+          prev.includes(currentSlot.id) ? prev : [...prev, currentSlot.id]
+        );
+      }
+      const nextIdx = activeStageIndex + 1;
+      if (nextIdx >= mission.stagePlan!.length) {
+        finishVisit();
+        return;
+      }
+      const nextSlot = mission.stagePlan![nextIdx];
+      setActiveStageIndex(nextIdx);
+      resetStateForSlot(nextSlot);
+      enterStep(nextSlot.kind, speechDelayMs, nextSlot);
+      return;
+    }
+    enterStep(getNextStepAfter(legacyCurrent), speechDelayMs);
+  };
+
+  const handleStartPacking = () => {
+    if (skipPendingTransition()) return;
+    soundEngine.playPop();
+    musicPreviewEngine.stop(0.18);
+    soundEngine.clearSpeechQueue();
+    if (isDynamicPlan) {
+      const firstSlot = mission.stagePlan![0];
+      if (!firstSlot) {
+        finishVisit();
+        return;
+      }
+      setActiveStageIndex(0);
+      setCompletedStageIds([]);
+      resetStateForSlot(firstSlot);
+      enterStep(firstSlot.kind, 0, firstSlot);
+      return;
+    }
+    enterStep(getNextStepAfter('remember'));
   };
 
   const handlePickLetter = (letter: string) => {
@@ -282,16 +779,19 @@ export function VisitFlow({
     const res = evaluateLetterChoice(mission, letter);
     if (res.correct) {
       setLetterChallengeDone(true);
-      soundEngine.playSuccessChime();
       setFeedbackTone('good');
       setFeedback(res.message);
-      speakAndTransition(
-        ['Чудово!', `Це літера ${spokenLetterLabel(letter)}.`],
-        900,
+      playSuccessAndTransition(
+        {
+          speechChunks: ['Чудово!', `Це літера ${spokenLetterLabel(letter)}.`],
+          cueSlot: 'visit_letter',
+          cueIds: ['marimba_breeze', 'marimba_celesta_hop', 'kalimba_meadow'],
+          cueLabel: 'Літеру знайдено!',
+          cueVolume: 0.62,
+          minDelayMs: 900,
+        },
         () => {
-          setFeedback('');
-          setStep('pack_count');
-          soundEngine.speakUk(['А тепер поклади у кошик потрібну кількість подарунків!'], 380);
+          advanceFromCurrentStage('pack_letter', 380);
         }
       );
     } else {
@@ -319,14 +819,17 @@ export function VisitFlow({
       setFeedback(res.message);
       if (res.completed) {
         setLetterChallengeDone(true);
-        soundEngine.playSuccessChime();
-        speakAndTransition(
-          res.spokenChunks,
-          950,
+        playSuccessAndTransition(
+          {
+            speechChunks: res.spokenChunks,
+            cueSlot: 'visit_letter',
+            cueIds: ['marimba_breeze', 'marimba_celesta_hop', 'kalimba_meadow'],
+            cueLabel: 'Картинки на літеру знайдено!',
+            cueVolume: 0.62,
+            minDelayMs: 950,
+          },
           () => {
-            setFeedback('');
-            setStep('pack_count');
-            soundEngine.speakUk(['А тепер поклади у кошик потрібну кількість подарунків!'], 380);
+            advanceFromCurrentStage('pack_letter', 380);
           }
         );
       } else if (res.tappedOption) {
@@ -345,6 +848,7 @@ export function VisitFlow({
   };
 
   const handleAddTreat = (trayIndex: number) => {
+    if (packCountDone) return;
     const res = moveTrayTreatToBasket(packingTray, trayIndex);
     if (!res.moved) return;
     setPackingTray(res.nextState);
@@ -354,6 +858,7 @@ export function VisitFlow({
   };
 
   const handleRemoveTreat = (basketIndex: number) => {
+    if (packCountDone) return;
     const res = returnBasketTreatToTray(packingTray, basketIndex);
     if (!res.moved) return;
     setPackingTray(res.nextState);
@@ -373,39 +878,28 @@ export function VisitFlow({
     }
   };
 
+  const advanceAfterPackCount = () => {
+    advanceFromCurrentStage('pack_count');
+  };
+
   const handleCheckBasket = () => {
+    if (packCountDone) return;
     const res = evaluateBasketCount(mission, basketCount);
     if (res.status === 'exact') {
-      soundEngine.playSuccessChime();
+      setPackCountDone(true);
       setFeedbackTone('good');
       setFeedback(res.message);
-      speakAndTransition(res.message, 850, () => {
-        if (mission.explorerStep4Type === 'syllables' && mission.syllableChallenge) {
-          setFeedback('');
-          setStep('syllables');
-          soundEngine.speakUk([mission.syllableChallenge.spokenPrompt]);
-        } else if (mission.hostPrep) {
-          setFeedback('');
-          setStep('host_prep');
-          if (mission.hostPrep.mode === 'clear_extras') {
-            soundEngine.speakUk([
-              `${host.shortName} готує для ${guest.genitiveName} улюблене частування!`,
-              mission.hostPrep.topic === 'letter'
-                ? `Це ${mission.hostPrep.guestTreatWord}! Прибери зайві літери!`
-                : 'Порахуй частування і прибери зайві числа!',
-            ]);
-          } else {
-            soundEngine.speakUk([
-              `${host.shortName} накриває на стіл для ${guest.genitiveName}!`,
-              mission.hostPrep.topic === 'letter'
-                ? `Це ${mission.hostPrep.guestTreatWord}! Вибери потрібну літеру!`
-                : 'Порахуй частування і вибери потрібне число!',
-            ]);
-          }
-        } else {
-          goToKnockDoor();
-        }
-      });
+      playSuccessAndTransition(
+        {
+          speechChunks: res.message,
+          cueSlot: 'visit_basket',
+          cueIds: ['basket_pack_skip', 'marimba_celesta_hop', 'guitar_marimba_trip'],
+          cueLabel: 'Кошик зібрано!',
+          cueVolume: 0.62,
+          minDelayMs: 850,
+        },
+        advanceAfterPackCount
+      );
     } else {
       setMistakesCount((prev) => prev + 1);
       soundEngine.playSoftHint();
@@ -418,18 +912,27 @@ export function VisitFlow({
   };
 
   const handleHostPrepTap = (itemId: string) => {
-    if (!mission.hostPrep || hostPrepDone) return;
-    const res = evaluateHostPrepTap(mission.hostPrep, itemId, hostPrepIds);
+    if (!activeHostPrep || hostPrepDone) return;
+    const res = evaluateHostPrepTap(activeHostPrep, itemId, hostPrepIds);
     if (res.accepted) {
       setHostPrepIds(res.nextIds);
       setFeedbackTone('good');
       setFeedback(res.message);
       if (res.completed) {
         setHostPrepDone(true);
-        soundEngine.playSuccessChime();
-        speakAndTransition(res.message, 900, () => {
-          goToKnockDoor();
-        });
+        playSuccessAndTransition(
+          {
+            speechChunks: res.message,
+            cueSlot: 'visit_step4',
+            cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+            cueLabel: 'Частування готове!',
+            cueVolume: 0.62,
+            minDelayMs: 900,
+          },
+          () => {
+            advanceFromCurrentStage('host_prep');
+          }
+        );
       } else {
         soundEngine.playCountNote(res.nextIds.length);
       }
@@ -445,18 +948,27 @@ export function VisitFlow({
   };
 
   const handleSyllableTap = (tileId: string) => {
-    if (!mission.syllableChallenge || syllablesDone) return;
-    const res = evaluateSyllableTap(mission.syllableChallenge, placedSyllableIds, tileId);
+    if (!activeSyllableChallenge || syllablesDone) return;
+    const res = evaluateSyllableTap(activeSyllableChallenge, placedSyllableIds, tileId);
     if (res.accepted) {
       setPlacedSyllableIds(res.nextPlacedIds);
       setFeedbackTone('good');
       setFeedback(res.message);
       if (res.completed) {
         setSyllablesDone(true);
-        soundEngine.playSuccessChime();
-        speakAndTransition(res.message, 950, () => {
-          goToKnockDoor();
-        });
+        playSuccessAndTransition(
+          {
+            speechChunks: res.message,
+            cueSlot: 'visit_step4',
+            cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+            cueLabel: 'Слово складено!',
+            cueVolume: 0.62,
+            minDelayMs: 950,
+          },
+          () => {
+            advanceFromCurrentStage('syllables');
+          }
+        );
       } else {
         soundEngine.playCountNote(res.nextPlacedIds.length);
       }
@@ -472,13 +984,64 @@ export function VisitFlow({
 
   const finishVisit = () => {
     setDoorOpened(true);
-    soundEngine.playCelebration();
+    soundEngine.clearSpeechQueue();
+    const both = hasBothMusicAndSpeech();
+    if (!both) {
+      soundEngine.playCelebration();
+    }
     onCompleteMission(mission);
-    setTimeout(() => {
+    if (doorTransitionTimerRef.current !== null) {
+      clearTimeout(doorTransitionTimerRef.current);
+    }
+    doorTransitionTimerRef.current = setTimeout(() => {
+      doorTransitionTimerRef.current = null;
       setStep('celebrate');
-      soundEngine.speakUk(getCelebrateSpeechChunks(host, mission.returnGiftTitle));
     }, 650);
   };
+
+  React.useEffect(() => {
+    if (step !== 'celebrate' || !doorOpened) return;
+    if (celebratedMissionRef.current === mission) return;
+    celebratedMissionRef.current = mission;
+    let cancelled = false;
+    const settings = soundEngine.getSettings();
+    const speakGreeting = () => {
+      if (cancelled) return;
+      soundEngine.speakUk(getCelebrateSpeechChunks(host, mission.returnGiftTitle));
+    };
+
+    if (settings.musicEnabled) {
+      soundEngine.clearSpeechQueue();
+      const cueLabel = newlyUnlockedAnimalId ? 'Новий лісовий друг!' : 'Свято у гостях!';
+      const cueOptions = {
+        volume: newlyUnlockedAnimalId ? 0.72 : 0.64,
+        priority: 4,
+        onEnded: () => {
+          // Wait for the celebration miniature to finish before reading the greeting aloud
+          if (!cancelled && settings.speechEnabled) {
+            speakGreeting();
+          }
+        },
+      };
+      const started = newlyUnlockedAnimalId
+        ? musicPreviewEngine.playCue('new_friend_unlock', cueLabel, cueOptions)
+        : musicPreviewEngine.playRandomCue(
+            'visit_celebrate',
+            ['level_clear_folk', 'door_knock_welcome', 'guitar_strum_sunny'],
+            cueLabel,
+            cueOptions
+          );
+      if (!started && settings.speechEnabled) {
+        speakGreeting();
+      }
+    } else if (settings.speechEnabled) {
+      speakGreeting();
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [step, doorOpened, mission, newlyUnlockedAnimalId, host]);
 
   const handleDoorKnockTap = () => {
     if (doorOpened) return;
@@ -493,20 +1056,9 @@ export function VisitFlow({
     soundEngine.playWoodKnock(next);
 
     const res = evaluateDoorKnock(mission, next);
+    setFeedback(res.message);
     if (res.status === 'opened') {
-      setFeedback(res.message);
       finishVisit();
-    } else if (res.status === 'waiting') {
-      setFeedback(res.message);
-    } else {
-      setMistakesCount((prev) => prev + 1);
-      soundEngine.playSoftHint();
-      setFeedback(res.message);
-      setWiggleKey('door-knock');
-      setTimeout(() => {
-        setWiggleKey(null);
-        setKnockCount(0);
-      }, 650);
     }
   };
 
@@ -526,21 +1078,167 @@ export function VisitFlow({
     }
   };
 
-  const hasSyllablesStep =
-    mission.explorerStep4Type === 'syllables' && mission.syllableChallenge !== null;
-  const hasStep4 = hasSyllablesStep || mission.hostPrep !== null;
-  const stepIndex =
-    step === 'remember'
-      ? 1
-      : step === 'pack_letter'
-        ? 2
-        : step === 'pack_count'
-          ? 3
-          : step === 'host_prep' || step === 'syllables'
-            ? 4
-            : hasStep4
-              ? 5
-              : 4;
+  const handleCompareChoose = (choice: CompareChoice) => {
+    if (!activeCompareChallenge || mathTaskDone) return;
+    const res = evaluateCompareChoice(activeCompareChallenge, choice);
+    if (res.correct) {
+      setMathTaskDone(true);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Порівняння виконано!',
+          cueVolume: 0.62,
+          minDelayMs: 900,
+        },
+        () => {
+          advanceFromCurrentStage('compare');
+        }
+      );
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(`compare-${choice}`);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
+  const handleMissingNumberChoose = (num: number) => {
+    if (!activeMissingNumberChallenge || mathTaskDone) return;
+    const res = evaluateMissingNumberChoice(activeMissingNumberChallenge, num);
+    if (res.correct) {
+      setMathTaskDone(true);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Число знайдено!',
+          cueVolume: 0.62,
+          minDelayMs: 900,
+        },
+        () => {
+          advanceFromCurrentStage('missing_number');
+        }
+      );
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(`missing-${num}`);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
+  const handleFairShareAdd = (plateIndex: number) => {
+    if (!activeFairShareChallenge || mathTaskDone) return;
+    const res = moveNextTableTreatToPlate(
+      fairShareState,
+      plateIndex,
+      activeFairShareChallenge.plateCount
+    );
+    if (!res.moved) return;
+    setFairShareState(res.nextState);
+    soundEngine.playCountNote(res.newPlateCount);
+    setFeedback('');
+  };
+
+  const handleFairShareRemove = (plateIndex: number) => {
+    if (!activeFairShareChallenge || mathTaskDone) return;
+    const res = returnOnePlateTreatToTable(fairShareState, plateIndex);
+    if (!res.moved) return;
+    setFairShareState(res.nextState);
+    soundEngine.playPop();
+    setFeedback('');
+  };
+
+  const handleFairShareCheck = () => {
+    if (!activeFairShareChallenge || mathTaskDone) return;
+    const res = evaluateFairShare(activeFairShareChallenge, fairShareState);
+    if (res.correct) {
+      setMathTaskDone(true);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Поділили порівну!',
+          cueVolume: 0.62,
+          minDelayMs: 950,
+        },
+        () => {
+          advanceFromCurrentStage('fair_share');
+        }
+      );
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey('fair-share-btn');
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
+  const STAGE_LABELS: Record<VisitStageKind, string> = {
+    pack_letter: 'Літера',
+    pack_count: 'Лічба',
+    compare: 'Порівняй',
+    missing_number: 'Сусіди',
+    fair_share: 'Поділи',
+    host_prep: 'Стіл',
+    syllables: 'Склади',
+    knock_door: 'У гості',
+  };
+
+  const breadcrumbItems: Array<{ key: string; label: string; isActive: boolean }> = isDynamicPlan
+    ? [
+        { key: 'remember', label: 'Запам’ятай', isActive: step === 'remember' },
+        ...mission.stagePlan!.map((slot, idx) => ({
+          key: slot.id,
+          label: STAGE_LABELS[slot.kind],
+          isActive: step !== 'remember' && step !== 'celebrate' && idx === activeStageIndex,
+        })),
+      ]
+    : [
+        { key: 'remember', label: 'Запам’ятай', isActive: step === 'remember' },
+        ...(hasLetterStep
+          ? [{ key: 'pack_letter', label: 'Літера', isActive: step === 'pack_letter' }]
+          : []),
+        ...(hasPackCountStep
+          ? [{ key: 'pack_count', label: 'Лічба', isActive: step === 'pack_count' }]
+          : []),
+        ...(hasCompareStep
+          ? [{ key: 'compare', label: 'Порівняй', isActive: step === 'compare' }]
+          : hasMissingNumberStep
+            ? [{ key: 'missing_number', label: 'Сусіди', isActive: step === 'missing_number' }]
+            : hasFairShareStep
+              ? [{ key: 'fair_share', label: 'Поділи', isActive: step === 'fair_share' }]
+              : []),
+        ...(hasSyllablesStep
+          ? [{ key: 'syllables', label: 'Склади', isActive: step === 'syllables' }]
+          : hasHostPrepStep
+            ? [{ key: 'host_prep', label: 'Стіл', isActive: step === 'host_prep' }]
+            : []),
+        ...(hasDoorStep
+          ? [{ key: 'knock_door', label: 'У гості', isActive: step === 'knock_door' }]
+          : []),
+      ];
+
+  const canPeek = usesLetterInVisit || usesNumberInVisit;
 
   return (
     <main className="w-full max-w-4xl mx-auto px-4 sm:px-6 pb-10 pt-2 flex flex-col gap-5">
@@ -548,38 +1246,17 @@ export function VisitFlow({
       {step !== 'celebrate' && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-2">
           <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base font-extrabold text-[#5D473A]">
-            <span className={stepIndex === 1 ? 'text-[#2D6A4F] underline underline-offset-4' : ''}>
-              1. Запам’ятай
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className={stepIndex === 2 ? 'text-[#2D6A4F] underline underline-offset-4' : ''}>
-              2. Літера
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className={stepIndex === 3 ? 'text-[#2D6A4F] underline underline-offset-4' : ''}>
-              3. Лічба
-            </span>
-            {hasStep4 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className={stepIndex === 4 ? 'text-[#2D6A4F] underline underline-offset-4' : ''}>
-                  {hasSyllablesStep ? '4. Склади' : '4. Стіл'}
+            {breadcrumbItems.map((item, idx) => (
+              <React.Fragment key={item.key}>
+                {idx > 0 && <span aria-hidden="true">·</span>}
+                <span className={item.isActive ? 'text-[#2D6A4F] underline underline-offset-4' : ''}>
+                  {idx + 1}. {item.label}
                 </span>
-              </>
-            )}
-            <span aria-hidden="true">·</span>
-            <span
-              className={
-                stepIndex === (hasStep4 ? 5 : 4)
-                  ? 'text-[#2D6A4F] underline underline-offset-4'
-                  : ''
-              }
-            >
-              {hasStep4 ? '5. У гості' : '4. У гості'}
-            </span>
+              </React.Fragment>
+            ))}
           </div>
 
-          {step !== 'remember' && (
+          {step !== 'remember' && canPeek && (
             <button
               type="button"
               onClick={() => {
@@ -596,20 +1273,24 @@ export function VisitFlow({
       )}
 
       {/* Optional Peek Card */}
-      {peekOpen && step !== 'remember' && step !== 'celebrate' && (
+      {peekOpen && canPeek && step !== 'remember' && step !== 'celebrate' && (
         <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#E9961A] p-4 flex items-center justify-center gap-6 animate-hop-in">
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-bold text-[#6E5849]">Літера:</span>
-            <span className="w-12 h-12 rounded-xl bg-[#FDF4E3] border-2 border-[#E9961A] flex items-center justify-center font-display text-3xl font-bold text-[#3B281E]">
-              {mission.targetLetter}
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-bold text-[#6E5849]">Число:</span>
-            <span className="w-12 h-12 rounded-xl bg-[#EBF6FA] border-2 border-[#3A86A8] flex items-center justify-center font-display text-3xl font-bold text-[#3B281E] tabular-nums">
-              {mission.targetCount}
-            </span>
-          </div>
+          {usesLetterInVisit && (
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-bold text-[#6E5849]">Літера:</span>
+              <span className="w-12 h-12 rounded-xl bg-[#FDF4E3] border-2 border-[#E9961A] flex items-center justify-center font-display text-3xl font-bold text-[#3B281E]">
+                {mission.targetLetter}
+              </span>
+            </div>
+          )}
+          {usesNumberInVisit && (
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-bold text-[#6E5849]">Число:</span>
+              <span className="w-12 h-12 rounded-xl bg-[#EBF6FA] border-2 border-[#3A86A8] flex items-center justify-center font-display text-3xl font-bold text-[#3B281E] tabular-nums">
+                {mission.targetCount}
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -621,86 +1302,94 @@ export function VisitFlow({
             <div className="text-left">
               <div className="text-sm font-extrabold text-[#6E5849]">Листівочка від друга</div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#3B281E]">
-                {host.shortName} запрошує {guest.genitiveName}!
+                {host.shortName} запрошує {guest.accusativeName}!
               </h1>
               <p className="text-base font-bold text-[#5D473A] mt-1">{host.greeting}</p>
             </div>
           </div>
 
           {/* Memory Target Plaque (no nested card-within-card) */}
-          <div className="w-full max-w-xl grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div className="flex flex-col items-center justify-center gap-2.5 p-5 rounded-3xl bg-[#FDF4E3] border-2 border-[#E9961A]/40">
-              <span className="text-sm font-extrabold text-[#6E5849]">Запам’ятай літеру</span>
-              <div className="w-24 h-24 rounded-2xl bg-white border-3 border-[#E9961A] flex items-center justify-center font-display text-6xl font-bold text-[#3B281E]">
-                {mission.targetLetter}
-              </div>
-              <div className="flex items-center gap-2">
-                <AlphabetIllustration
-                  info={{
-                    ...getLetterInfo(mission.targetLetter),
-                    word: mission.targetLetterWord,
-                    spokenHint:
-                      letterMatchMode === 'contains'
-                        ? `${mission.targetLetter} — у слові ${mission.targetLetterWord}`
-                        : `${mission.targetLetter} — ${mission.targetLetterWord}`,
-                    imageUrl: mission.targetLetterImageUrl,
-                  }}
-                  className="w-12 h-12"
-                />
-                <span className="text-lg font-extrabold text-[#3B281E]">
-                  {letterMatchMode === 'contains'
-                    ? `${mission.targetLetter} — у слові ${mission.targetLetterWord}`
-                    : `${mission.targetLetter} — ${mission.targetLetterWord}`}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-col items-center justify-center gap-2.5 p-5 rounded-3xl bg-[#EBF6FA] border-2 border-[#3A86A8]/40">
-              <span className="text-sm font-extrabold text-[#6E5849]">Запам’ятай скільки</span>
-              <div className="w-24 h-24 rounded-2xl bg-white border-3 border-[#3A86A8] flex items-center justify-center font-display text-6xl font-bold text-[#3B281E] tabular-nums">
-                {mission.targetCount}
-              </div>
-              {mission.difficulty === 'toddler' && (
-                <div className="flex items-center gap-1.5" aria-hidden="true">
-                  {Array.from({ length: mission.targetCount }).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className="w-3.5 h-3.5 rounded-full bg-[#3A86A8]"
+          {(usesLetterInVisit || usesNumberInVisit) && (
+            <div
+              className={`w-full grid gap-5 ${
+                usesLetterInVisit && usesNumberInVisit
+                  ? 'max-w-xl grid-cols-1 sm:grid-cols-2'
+                  : 'max-w-sm grid-cols-1'
+              }`}
+            >
+              {usesLetterInVisit && (
+                <div className="flex flex-col items-center justify-center gap-2.5 p-5 rounded-3xl bg-[#FDF4E3] border-2 border-[#E9961A]/40">
+                  <span className="text-sm font-extrabold text-[#6E5849]">Запам’ятай літеру</span>
+                  <div className="w-24 h-24 rounded-2xl bg-white border-3 border-[#E9961A] flex items-center justify-center font-display text-6xl font-bold text-[#3B281E]">
+                    {mission.targetLetter}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <AlphabetIllustration
+                      info={{
+                        ...getLetterInfo(mission.targetLetter),
+                        word: mission.targetLetterWord,
+                        spokenHint:
+                          letterMatchMode === 'contains'
+                            ? `${mission.targetLetter} — у слові ${mission.targetLetterWord}`
+                            : `${mission.targetLetter} — ${mission.targetLetterWord}`,
+                        imageUrl: mission.targetLetterImageUrl,
+                      }}
+                      className="w-12 h-12"
                     />
-                  ))}
+                    <span className="text-lg font-extrabold text-[#3B281E]">
+                      {letterMatchMode === 'contains'
+                        ? `${mission.targetLetter} — у слові ${mission.targetLetterWord}`
+                        : `${mission.targetLetter} — ${mission.targetLetterWord}`}
+                    </span>
+                  </div>
                 </div>
               )}
-              <div className="flex items-center gap-2">
-                <TreatSvg visual={treat.id} className="w-11 h-11" />
-                <span className="text-lg font-extrabold text-[#3B281E]">
-                  {formatUkrainianPlural(mission.targetCount, treat.plurals)}
-                </span>
-              </div>
+
+              {usesNumberInVisit && (
+                <div className="flex flex-col items-center justify-center gap-2.5 p-5 rounded-3xl bg-[#EBF6FA] border-2 border-[#3A86A8]/40">
+                  <span className="text-sm font-extrabold text-[#6E5849]">Запам’ятай скільки</span>
+                  <div className="w-24 h-24 rounded-2xl bg-white border-3 border-[#3A86A8] flex items-center justify-center font-display text-6xl font-bold text-[#3B281E] tabular-nums">
+                    {mission.targetCount}
+                  </div>
+                  {mission.difficulty === 'toddler' && (
+                    <div className="flex items-center gap-1.5" aria-hidden="true">
+                      {Array.from({ length: mission.targetCount }).map((_, idx) => (
+                        <span
+                          key={idx}
+                          className="w-3.5 h-3.5 rounded-full bg-[#3A86A8]"
+                        />
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <TreatSvg visual={treat.id} className="w-11 h-11" />
+                    <span className="text-lg font-extrabold text-[#3B281E]">
+                      {formatUkrainianPlural(mission.targetCount, treat.plurals)}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <button
-              type="button"
-              onClick={() =>
-                soundEngine.speakUk([
-                  'Запам’ятай!',
-                  ...buildRememberLetterSpeech(),
-                  `І число, ${spokenNumberLabel(mission.targetCount)}.`,
-                ])
-              }
-              className="flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white hover:bg-[#F7EFE0] border-2 border-[#3B281E]/25 text-[#3B281E] font-extrabold text-lg cursor-pointer"
-            >
-              <Volume2 className="w-5 h-5 text-[#2D6A4F]" />
-              <span>Послухати ще раз</span>
-            </button>
+            {(usesLetterInVisit || usesNumberInVisit) && (
+              <button
+                type="button"
+                onClick={() => soundEngine.speakUk(buildRememberSpeech('Запам’ятай!'))}
+                className="flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white hover:bg-[#F7EFE0] border-2 border-[#3B281E]/25 text-[#3B281E] font-extrabold text-lg cursor-pointer"
+              >
+                <Volume2 className="w-5 h-5 text-[#2D6A4F]" />
+                <span>Послухати ще раз</span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={handleStartPacking}
               className="flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-2xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer"
             >
-              <span>Ми запам’ятали!</span>
+              <span>{usesLetterInVisit || usesNumberInVisit ? 'Ми запам’ятали!' : 'Почати!'}</span>
               <ArrowRight className="w-6 h-6" />
             </button>
           </div>
@@ -768,19 +1457,29 @@ export function VisitFlow({
                 mission.letterChoices.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
               }`}
             >
-              {mission.letterChoices.map((letter) => (
-                <button
-                  key={letter}
-                  type="button"
-                  onClick={() => handlePickLetter(letter)}
-                  aria-label={`Обрати літеру ${letter}`}
-                  className={`h-28 sm:h-32 rounded-3xl bg-white hover:bg-[#FDF4E3] border-3 border-[#3B281E]/25 border-b-6 font-display text-5xl sm:text-6xl font-bold text-[#3B281E] shadow-sm transition-transform hover:-translate-y-1 active:translate-y-0.5 cursor-pointer ${
-                    wiggleKey === `letter-${letter}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
-                  }`}
-                >
-                  {letter}
-                </button>
-              ))}
+              {mission.letterChoices.map((letter) => {
+                const isCorrectLetter = letterChallengeDone && letter === mission.targetLetter;
+                return (
+                  <button
+                    key={letter}
+                    type="button"
+                    disabled={letterChallengeDone}
+                    onClick={() => handlePickLetter(letter)}
+                    aria-label={`Обрати літеру ${letter}`}
+                    className={`h-28 sm:h-32 rounded-3xl border-3 font-display text-5xl sm:text-6xl font-bold shadow-sm transition-transform ${
+                      isCorrectLetter
+                        ? 'bg-[#EEF6E6] border-[#2D6A4F] border-b-6 text-[#2D6A4F] cursor-default'
+                        : letterChallengeDone
+                          ? 'bg-white border-[#3B281E]/20 border-b-6 text-[#3B281E] opacity-55 cursor-default'
+                          : `bg-white hover:bg-[#FDF4E3] border-[#3B281E]/25 border-b-6 text-[#3B281E] hover:-translate-y-1 active:translate-y-0.5 cursor-pointer ${
+                              wiggleKey === `letter-${letter}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
+                            }`
+                    }`}
+                  >
+                    {letter}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -792,6 +1491,23 @@ export function VisitFlow({
             >
               {feedback}
             </p>
+          )}
+
+          {letterChallengeDone && (
+            <button
+              type="button"
+              data-testid="visit-next-stage-btn"
+              onClick={() => {
+                if (!skipPendingTransition()) {
+                  advanceFromCurrentStage('pack_letter');
+                }
+              }}
+              aria-label="Перейти до наступного етапу"
+              className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-2xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer animate-hop-in"
+            >
+              <span>Далі</span>
+              <ArrowRight className="w-6 h-6" />
+            </button>
           )}
         </section>
       )}
@@ -829,11 +1545,16 @@ export function VisitFlow({
                         <button
                           key={idx}
                           type="button"
+                          disabled={packCountDone}
                           onClick={() => handleAddTreat(idx)}
                           data-slot-index={idx}
                           data-filled="true"
                           aria-label={`Покласти ${treat.plurals[0]} у кошик (${idx + 1})`}
-                          className="w-14 h-14 sm:w-15 sm:h-15 rounded-2xl bg-[#FFF9EE] hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 p-0.5 overflow-hidden flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                          className={`w-14 h-14 sm:w-15 sm:h-15 rounded-2xl bg-[#FFF9EE] border-2 border-[#3B281E]/20 p-0.5 overflow-hidden flex items-center justify-center transition-transform ${
+                            packCountDone
+                              ? 'opacity-65 cursor-default'
+                              : 'hover:bg-[#FDF4E3] hover:scale-105 active:scale-95 cursor-pointer'
+                          }`}
                         >
                           <TreatSvg visual={treat.id} className="w-full h-full" />
                         </button>
@@ -873,11 +1594,16 @@ export function VisitFlow({
                         <button
                           key={idx}
                           type="button"
+                          disabled={packCountDone}
                           onClick={() => handleRemoveTreat(idx)}
                           data-slot-index={idx}
                           data-filled="true"
                           aria-label={`Забрати гостинець з кошика (${idx + 1})`}
-                          className="w-14 h-14 sm:w-15 sm:h-15 rounded-2xl bg-white border-2 border-[#C97B1A]/40 p-0.5 overflow-hidden flex items-center justify-center shadow-sm hover:bg-[#FCEEE9] transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                          className={`w-14 h-14 sm:w-15 sm:h-15 rounded-2xl bg-white border-2 border-[#C97B1A]/40 p-0.5 overflow-hidden flex items-center justify-center shadow-sm transition-transform ${
+                            packCountDone
+                              ? 'cursor-default'
+                              : 'hover:bg-[#FCEEE9] hover:scale-105 active:scale-95 cursor-pointer'
+                          }`}
                         >
                           <TreatSvg visual={treat.id} className="w-full h-full" />
                         </button>
@@ -898,43 +1624,122 @@ export function VisitFlow({
           </div>
 
           {feedback && (
-            <p className="text-base sm:text-lg font-extrabold text-[#D95D39]">
+            <p
+              className={`text-base sm:text-lg font-extrabold ${
+                feedbackTone === 'good' ? 'text-[#2D6A4F]' : 'text-[#D95D39]'
+              }`}
+            >
               {feedback}
             </p>
           )}
 
-          <button
-            type="button"
-            onClick={handleCheckBasket}
-            className={`flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-2xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer ${
-              wiggleKey === 'basket-btn' ? 'animate-wiggle-soft' : ''
-            }`}
-          >
-            <Check className="w-7 h-7" />
-            <span>Готово! Нести в гості!</span>
-          </button>
+          {packCountDone ? (
+            <button
+              type="button"
+              data-testid="visit-next-stage-btn"
+              onClick={() => {
+                if (!skipPendingTransition()) {
+                  advanceAfterPackCount();
+                }
+              }}
+              aria-label="Перейти до наступного етапу"
+              className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-2xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer animate-hop-in"
+            >
+              <span>Далі</span>
+              <ArrowRight className="w-6 h-6" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleCheckBasket}
+              className={`flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-2xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer ${
+                wiggleKey === 'basket-btn' ? 'animate-wiggle-soft' : ''
+              }`}
+            >
+              <Check className="w-7 h-7" />
+              <span>Готово! Нести в гості!</span>
+            </button>
+          )}
         </section>
       )}
 
+      {/* B1: COMPARE TWO PLATES / SIGNS */}
+      {step === 'compare' && activeCompareChallenge && (
+        <CompareStage
+          guestAnimal={guest}
+          hostAnimal={host}
+          challenge={activeCompareChallenge}
+          done={mathTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onChoose={handleCompareChoose}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('compare');
+            }
+          }}
+        />
+      )}
+
+      {/* B2: MISSING NUMBER / NEIGHBORS */}
+      {step === 'missing_number' && activeMissingNumberChallenge && (
+        <MissingNumberStage
+          guestAnimal={guest}
+          challenge={activeMissingNumberChallenge}
+          done={mathTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onChoose={handleMissingNumberChoose}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('missing_number');
+            }
+          }}
+        />
+      )}
+
+      {/* B3: FAIR SHARE */}
+      {step === 'fair_share' && activeFairShareChallenge && (
+        <FairShareStage
+          challenge={activeFairShareChallenge}
+          state={fairShareState}
+          done={mathTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onAddToPlate={handleFairShareAdd}
+          onRemoveFromPlate={handleFairShareRemove}
+          onCheck={handleFairShareCheck}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('fair_share');
+            }
+          }}
+        />
+      )}
+
       {/* STEP 4 (EXPLORER 4+): HOST PREPARES GUEST'S FAVORITE TREAT */}
-      {step === 'host_prep' && mission.hostPrep && (() => {
-        const guestTreat = getTreatById(mission.hostPrep.guestTreatId);
+      {step === 'host_prep' && activeHostPrep && (() => {
+        const hp = activeHostPrep;
+        const guestTreat = getTreatById(hp.guestTreatId);
         return (
           <section className="rounded-3xl bg-[#FFF9EE] border-3 border-[#3B281E]/25 p-5 sm:p-6 shadow-md animate-hop-in flex flex-col items-center text-center gap-4">
             <div className="flex items-center gap-4">
               <AnimalPortrait animal={host} className="w-18 h-18 sm:w-20 sm:h-20" />
               <div className="text-left">
                 <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#3B281E]">
-                  {mission.hostPrep.mode === 'clear_extras'
+                  {hp.mode === 'clear_extras'
                     ? `${host.shortName} готується до зустрічі ${guest.genitiveName}!`
                     : `${host.shortName} накриває на стіл для ${guest.genitiveName}!`}
                 </h2>
                 <p className="text-sm sm:text-base font-bold text-[#5D473A]">
-                  {mission.hostPrep.mode === 'clear_extras'
-                    ? mission.hostPrep.topic === 'letter'
+                  {hp.mode === 'clear_extras'
+                    ? hp.topic === 'letter'
                       ? `Прибери зі столу зайві літери — залиш першу літеру улюбленого смаколика ${guest.genitiveName}!`
                       : `Порахуй смаколики, які полюбляє ${guest.shortName}, та прибери зайві числа!`
-                    : mission.hostPrep.topic === 'letter'
+                    : hp.topic === 'letter'
                       ? `Вибери картки з першою літерою улюбленого смаколика ${guest.genitiveName} і накрий на стіл!`
                       : `Порахуй смаколики, які полюбляє ${guest.shortName}, та накрий стіл потрібним числом!`}
                 </p>
@@ -949,8 +1754,8 @@ export function VisitFlow({
                   <span className="text-sm sm:text-base font-extrabold text-[#3B281E] text-left">
                     {guest.shortName} любить{' '}
                     <strong className="text-[#2D6A4F]">
-                      {mission.hostPrep.topic === 'letter'
-                        ? mission.hostPrep.guestTreatAccusativeWord
+                      {hp.topic === 'letter'
+                        ? hp.guestTreatAccusativeWord
                         : guestTreat.accusativeGiftTitle}
                     </strong>
                   </span>
@@ -958,20 +1763,24 @@ export function VisitFlow({
 
                 <button
                   type="button"
-                  onClick={() =>
+                  disabled={hostPrepDone}
+                  onClick={() => {
+                    if (hostPrepDone) return;
                     soundEngine.speakUk(
-                      mission.hostPrep!.topic === 'letter'
+                      hp.topic === 'letter'
                         ? [
-                            `${guest.shortName} любить ${mission.hostPrep!.guestTreatAccusativeWord}.`,
+                            `${guest.shortName} любить ${hp.guestTreatAccusativeWord}.`,
                             'Яка перша літера?',
                           ]
                         : [
                             `${host.shortName} готує ${guestTreat.accusativeGiftTitle}.`,
                             'Порахуй, скільки їх!',
                           ]
-                    )
-                  }
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDF4E3] hover:bg-[#FCEACA] border border-[#E9961A]/40 text-xs font-extrabold text-[#3B281E] cursor-pointer"
+                    );
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDF4E3] border border-[#E9961A]/40 text-xs font-extrabold text-[#3B281E] ${
+                    hostPrepDone ? 'opacity-50 cursor-default' : 'hover:bg-[#FCEACA] cursor-pointer'
+                  }`}
                 >
                   <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
                   <span>Послухати</span>
@@ -981,17 +1790,17 @@ export function VisitFlow({
               <div
                 data-testid="host-prep-treats"
                 className="flex flex-col items-center justify-center gap-2 py-0.5"
-                aria-label={`${mission.hostPrep.preparedCount} смаколиків`}
+                aria-label={`${hp.preparedCount} смаколиків`}
               >
                 {splitIntoBalancedRows(
-                  Array.from({ length: mission.hostPrep.preparedCount }, (_, idx) => idx),
+                  Array.from({ length: hp.preparedCount }, (_, idx) => idx),
                   hostPrepMaxPerRow
                 ).map((row, rowIdx) => (
                   <div key={rowIdx} data-row-index={rowIdx} className="flex items-center justify-center gap-2">
                     {row.map((idx) => (
                       <TreatSvg
                         key={idx}
-                        visual={mission.hostPrep!.guestTreatId}
+                        visual={hp.guestTreatId}
                         className="w-12 h-12 sm:w-14 sm:h-14"
                       />
                     ))}
@@ -1000,17 +1809,17 @@ export function VisitFlow({
               </div>
             </div>
 
-            {mission.hostPrep.mode === 'clear_extras' ? (
+            {hp.mode === 'clear_extras' ? (
               <div className="w-full max-w-xl rounded-3xl bg-[#F7EFE0] border-3 border-[#C97B1A]/45 p-4 sm:p-5 flex flex-col gap-3">
                 <div className="text-base font-extrabold text-[#3B281E]">
                   Залишилося прибрати зайвих:{' '}
                   <span className="font-display text-2xl text-[#D95D39] tabular-nums">
-                    {mission.hostPrep.items.filter((i) => !i.isNeeded).length - hostPrepIds.length}
+                    {hp.items.filter((i) => !i.isNeeded).length - hostPrepIds.length}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
-                  {mission.hostPrep.items.map((item) => {
+                  {hp.items.map((item) => {
                     const isCleared = hostPrepIds.includes(item.id);
                     if (isCleared) {
                       return (
@@ -1027,14 +1836,19 @@ export function VisitFlow({
                       <button
                         key={item.id}
                         type="button"
+                        disabled={hostPrepDone}
                         onClick={() => handleHostPrepTap(item.id)}
                         aria-label={
-                          mission.hostPrep!.topic === 'letter'
+                          hp.topic === 'letter'
                             ? `Прибрати літеру ${item.label}`
                             : `Прибрати число ${item.label}`
                         }
-                        className={`h-20 sm:h-24 rounded-2xl bg-white hover:bg-[#FCEEE9] border-3 border-[#3B281E]/25 border-b-5 font-display text-4xl sm:text-5xl font-bold text-[#3B281E] tabular-nums shadow-sm transition-transform hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
-                          wiggleKey === `prep-${item.id}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
+                        className={`h-20 sm:h-24 rounded-2xl border-3 font-display text-4xl sm:text-5xl font-bold tabular-nums shadow-sm transition-transform ${
+                          hostPrepDone
+                            ? 'bg-[#EEF6E6] border-[#2D6A4F] border-b-5 text-[#2D6A4F] cursor-default'
+                            : `bg-white hover:bg-[#FCEEE9] border-[#3B281E]/25 border-b-5 text-[#3B281E] hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
+                                wiggleKey === `prep-${item.id}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
+                              }`
                         }`}
                       >
                         {item.label}
@@ -1054,15 +1868,15 @@ export function VisitFlow({
                     </span>{' '}
                     з{' '}
                     <span className="font-display text-2xl text-[#3B281E] tabular-nums">
-                      {mission.hostPrep.neededCount}
+                      {hp.neededCount}
                     </span>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-center gap-4">
-                    {Array.from({ length: mission.hostPrep.neededCount }).map((_, slotIdx) => {
+                    {Array.from({ length: hp.neededCount }).map((_, slotIdx) => {
                       const placedId = hostPrepIds[slotIdx];
                       const placedItem = placedId
-                        ? mission.hostPrep!.items.find((i) => i.id === placedId)
+                        ? hp.items.find((i) => i.id === placedId)
                         : null;
                       if (placedItem) {
                         return (
@@ -1072,7 +1886,7 @@ export function VisitFlow({
                           >
                             {placedItem.label}
                             <div className="absolute -right-2 -bottom-2 w-8 h-8 rounded-xl bg-[#FFF9EE] border-2 border-[#1B4332] overflow-hidden flex items-center justify-center">
-                              <TreatSvg visual={mission.hostPrep!.guestTreatId} className="w-full h-full" />
+                              <TreatSvg visual={hp.guestTreatId} className="w-full h-full" />
                             </div>
                           </div>
                         );
@@ -1095,7 +1909,7 @@ export function VisitFlow({
                     Обери потрібні картки з таці:
                   </div>
                   <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                    {mission.hostPrep.items.map((item) => {
+                    {hp.items.map((item) => {
                       const isPlaced = hostPrepIds.includes(item.id);
                       if (isPlaced) {
                         return (
@@ -1112,14 +1926,19 @@ export function VisitFlow({
                         <button
                           key={item.id}
                           type="button"
+                          disabled={hostPrepDone}
                           onClick={() => handleHostPrepTap(item.id)}
                           aria-label={
-                            mission.hostPrep!.topic === 'letter'
+                            hp.topic === 'letter'
                               ? `Поставити на стіл літеру ${item.label}`
                               : `Поставити на стіл число ${item.label}`
                           }
-                          className={`h-18 sm:h-20 rounded-2xl bg-[#FFF9EE] hover:bg-[#FDF4E3] border-3 border-[#3B281E]/25 border-b-5 font-display text-3xl sm:text-4xl font-bold text-[#3B281E] tabular-nums shadow-sm transition-transform hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
-                            wiggleKey === `prep-${item.id}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
+                          className={`h-18 sm:h-20 rounded-2xl border-3 font-display text-3xl sm:text-4xl font-bold tabular-nums shadow-sm transition-transform ${
+                            hostPrepDone
+                              ? 'bg-[#FFF9EE] border-[#3B281E]/20 border-b-5 text-[#3B281E] opacity-55 cursor-default'
+                              : `bg-[#FFF9EE] hover:bg-[#FDF4E3] border-[#3B281E]/25 border-b-5 text-[#3B281E] hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
+                                  wiggleKey === `prep-${item.id}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
+                                }`
                           }`}
                         >
                           {item.label}
@@ -1140,13 +1959,30 @@ export function VisitFlow({
                 {feedback}
               </p>
             )}
+
+            {hostPrepDone && (
+              <button
+                type="button"
+                data-testid="visit-next-stage-btn"
+                onClick={() => {
+                  if (!skipPendingTransition()) {
+                    advanceFromCurrentStage('host_prep');
+                  }
+                }}
+                aria-label={isDynamicPlan ? 'Перейти до наступного етапу' : 'Перейти до дверей хатинки'}
+                className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-2xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer animate-hop-in"
+              >
+                <span>Далі</span>
+                <ArrowRight className="w-6 h-6" />
+              </button>
+            )}
           </section>
         );
       })()}
 
       {/* STEP 4 (EXPLORER 4+ ALTERNATE): ASSEMBLE WORD OR PHRASE FROM SYLLABLES */}
-      {step === 'syllables' && mission.syllableChallenge && (() => {
-        const challenge = mission.syllableChallenge;
+      {step === 'syllables' && activeSyllableChallenge && (() => {
+        const challenge = activeSyllableChallenge;
         const headerAnimal = challenge.kind === 'guest' ? guest : host;
         let slotCursor = 0;
 
@@ -1199,8 +2035,14 @@ export function VisitFlow({
                 </p>
                 <button
                   type="button"
-                  onClick={() => soundEngine.speakUk([challenge.displayTitle])}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FDF4E3] hover:bg-[#FCEACA] border border-[#E9961A]/50 text-sm font-extrabold text-[#3B281E] cursor-pointer"
+                  disabled={syllablesDone}
+                  onClick={() => {
+                    if (syllablesDone) return;
+                    soundEngine.speakUk([challenge.displayTitle]);
+                  }}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FDF4E3] border border-[#E9961A]/50 text-sm font-extrabold text-[#3B281E] ${
+                    syllablesDone ? 'opacity-50 cursor-default' : 'hover:bg-[#FCEACA] cursor-pointer'
+                  }`}
                 >
                   <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
                   <span>Послухати</span>
@@ -1298,12 +2140,17 @@ export function VisitFlow({
                     <button
                       key={tile.id}
                       type="button"
+                      disabled={syllablesDone}
                       data-testid={`syllable-tile-${tile.id}`}
                       data-syllable-text={tile.text}
                       onClick={() => handleSyllableTap(tile.id)}
                       aria-label={`Обрати склад ${tile.text}`}
-                      className={`min-w-[3.75rem] sm:min-w-[4.75rem] h-14 sm:h-16 px-3 sm:px-4 rounded-2xl bg-[#FFF9EE] hover:bg-[#FDF4E3] border-3 border-[#3B281E]/25 border-b-5 font-display text-xl sm:text-2xl font-bold text-[#3B281E] shadow-sm transition-transform hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
-                        wiggleKey === `syl-${tile.id}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
+                      className={`min-w-[3.75rem] sm:min-w-[4.75rem] h-14 sm:h-16 px-3 sm:px-4 rounded-2xl border-3 font-display text-xl sm:text-2xl font-bold shadow-sm transition-transform ${
+                        syllablesDone
+                          ? 'bg-[#FFF9EE] border-[#3B281E]/20 border-b-5 text-[#3B281E] opacity-55 cursor-default'
+                          : `bg-[#FFF9EE] hover:bg-[#FDF4E3] border-[#3B281E]/25 border-b-5 text-[#3B281E] hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
+                              wiggleKey === `syl-${tile.id}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
+                            }`
                       }`}
                     >
                       {tile.text}
@@ -1321,6 +2168,23 @@ export function VisitFlow({
               >
                 {feedback}
               </p>
+            )}
+
+            {syllablesDone && (
+              <button
+                type="button"
+                data-testid="visit-next-stage-btn"
+                onClick={() => {
+                  if (!skipPendingTransition()) {
+                    advanceFromCurrentStage('syllables');
+                  }
+                }}
+                aria-label={isDynamicPlan ? 'Перейти до наступного етапу' : 'Перейти до дверей хатинки'}
+                className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-2xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer animate-hop-in"
+              >
+                <span>Далі</span>
+                <ArrowRight className="w-6 h-6" />
+              </button>
             )}
           </section>
         );
@@ -1347,12 +2211,15 @@ export function VisitFlow({
             <div className="flex flex-col items-center gap-4">
               <button
                 type="button"
+                disabled={doorOpened}
                 onClick={handleDoorKnockTap}
                 aria-label="Постукати у двері"
                 data-testid="door-knock-button"
-                className={`group relative w-60 sm:w-68 aspect-[3/4] rounded-3xl overflow-hidden bg-[#FFF9EE] border-3 border-[#3B281E]/25 shadow-lg transition-transform hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
-                  wiggleKey === 'door-knock' ? 'animate-wiggle-soft' : ''
-                } ${doorOpened ? 'opacity-65 scale-95' : ''}`}
+                className={`group relative w-60 sm:w-68 aspect-[3/4] rounded-3xl overflow-hidden bg-[#FFF9EE] border-3 border-[#3B281E]/25 shadow-lg transition-transform ${
+                  doorOpened
+                    ? 'opacity-65 scale-95 cursor-default'
+                    : 'hover:-translate-y-0.5 active:scale-95 cursor-pointer'
+                }`}
               >
                 <img
                   src={host.doorImageUrl}
@@ -1383,19 +2250,29 @@ export function VisitFlow({
                 mission.doorNumberChoices.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
               }`}
             >
-              {mission.doorNumberChoices.map((num) => (
-                <button
-                  key={num}
-                  type="button"
-                  onClick={() => handleDoorNumberChoice(num)}
-                  aria-label={`Обрати число ${num}`}
-                  className={`h-28 sm:h-32 rounded-3xl bg-white hover:bg-[#EBF6FA] border-3 border-[#3B281E]/25 border-b-6 font-display text-5xl font-bold text-[#3B281E] tabular-nums shadow-sm transition-transform hover:-translate-y-1 active:translate-y-0.5 cursor-pointer ${
-                    wiggleKey === `door-num-${num}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
-                  }`}
-                >
-                  {num}
-                </button>
-              ))}
+              {mission.doorNumberChoices.map((num) => {
+                const isCorrectNumber = doorOpened && num === mission.targetCount;
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    disabled={doorOpened}
+                    onClick={() => handleDoorNumberChoice(num)}
+                    aria-label={`Обрати число ${num}`}
+                    className={`h-28 sm:h-32 rounded-3xl border-3 font-display text-5xl font-bold tabular-nums shadow-sm transition-transform ${
+                      isCorrectNumber
+                        ? 'bg-[#EEF6E6] border-[#2D6A4F] border-b-6 text-[#2D6A4F] cursor-default'
+                        : doorOpened
+                          ? 'bg-white border-[#3B281E]/20 border-b-6 text-[#3B281E] opacity-55 cursor-default'
+                          : `bg-white hover:bg-[#EBF6FA] border-[#3B281E]/25 border-b-6 text-[#3B281E] hover:-translate-y-1 active:translate-y-0.5 cursor-pointer ${
+                              wiggleKey === `door-num-${num}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
+                            }`
+                    }`}
+                  >
+                    {num}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -1495,6 +2372,8 @@ export function VisitFlow({
                   data-testid="tell-story-button"
                   onClick={() => {
                     if (chosenStoryForVisit !== null) return;
+                    soundEngine.clearSpeechQueue();
+                    musicPreviewEngine.stop(0.18);
                     soundEngine.playPageFlip();
                     setStoryChooserOpen(true);
                   }}

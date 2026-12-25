@@ -1,10 +1,14 @@
 import React from 'react';
+import { CheckCircle2, X } from 'lucide-react';
 import { AlphabetPlaygroundModal } from './components/AlphabetPlaygroundModal';
+import { AudioSettingsModal } from './components/AudioSettingsModal';
+import { ControlPanelModal } from './components/ControlPanelModal';
 import { GameHud } from './components/GameHud';
 import { GiftAlbumModal } from './components/GiftAlbumModal';
 import { ImageZoomProvider } from './components/ImageZoomModal';
 import { MemoriesGallery } from './components/MemoriesGallery';
 import { MemoryTrackerProvider } from './components/MemoryTrackerContext';
+import { MusicLabModal } from './components/MusicLabModal';
 import { PauseModal } from './components/PauseModal';
 import { PuzzleGameModal } from './components/PuzzleGameModal';
 import { OfflineIndicator } from './components/PWAInstallButton';
@@ -33,35 +37,93 @@ import {
   tryPurchasePuzzle,
   unlockMemoryIds,
 } from './game/puzzles';
+import {
+  clearAllPuzzleDrafts,
+  clearVisitDraft,
+  loadAppSession,
+  saveAppSession,
+} from './game/sessionStorage';
 import { ANIMAL_STORIES, updateReadStoryIds } from './game/stories';
 import { loadProgress, resetProgress, saveProgress } from './game/storage';
+import type { TaskSettings } from './game/taskSettings';
+import {
+  AudioSettings,
+  loadAudioSettings,
+  saveAudioSettings,
+} from './utils/audioSettings';
+import { useBackHandler, useBackNavigationRoot } from './utils/backNavigation';
+import { musicPreviewEngine } from './utils/musicPreviewSynth';
+import { getSharedAudioContext } from './utils/sharedAudioContext';
 import { soundEngine } from './utils/sound';
 
 type ScreenState = 'title' | 'playing' | 'paused';
 
 export default function App() {
-  usePWAUpdates();
+  const { updateNoticeVisible, dismissUpdateNotice } = usePWAUpdates();
 
-  const [progress, setProgress] = React.useState<PlayerProgress>(() => loadProgress());
-  const [screen, setScreen] = React.useState<ScreenState>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('autostart') === '1') return 'playing';
-    }
-    return 'title';
+  const showExitToast = useBackNavigationRoot();
+
+  const [initialBoot] = React.useState(() => {
+    const initialProgress = loadProgress();
+    const savedSession = loadAppSession(initialProgress);
+    const hasAutoStart =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('autostart') === '1';
+    const initialPair = savedSession
+      ? { guestId: savedSession.selectedGuestId, hostId: savedSession.selectedHostId }
+      : pickRandomInitialVisitPair(initialProgress.unlockedAnimals);
+    const initialPuzzle =
+      savedSession?.activePuzzleId
+        ? (initialProgress.purchasedPuzzles.find((p) => p.id === savedSession.activePuzzleId) ??
+          null)
+        : null;
+    return {
+      progress: initialProgress,
+      screen: (hasAutoStart ? 'playing' : (savedSession?.screen ?? 'title')) as ScreenState,
+      pair: initialPair,
+      activeMission: hasAutoStart ? null : (savedSession?.activeMission ?? null),
+      newlyUnlockedAnimalId: hasAutoStart ? null : (savedSession?.newlyUnlockedAnimalId ?? null),
+      showGallery: hasAutoStart ? false : (savedSession?.showGallery ?? false),
+      activePuzzle: hasAutoStart ? null : initialPuzzle,
+    };
   });
 
-  const [muted, setMuted] = React.useState(false);
+  const [progress, setProgress] = React.useState<PlayerProgress>(initialBoot.progress);
+  const [screen, setScreen] = React.useState<ScreenState>(initialBoot.screen);
+
+  const [audioSettings, setAudioSettings] = React.useState<AudioSettings>(() =>
+    loadAudioSettings()
+  );
+  const [showAudioSettings, setShowAudioSettings] = React.useState(false);
+  const [showControlPanel, setShowControlPanel] = React.useState(false);
   const [{ guestId: selectedGuestId, hostId: selectedHostId }, setSelectedVisitPair] =
-    React.useState<{ guestId: AnimalId; hostId: AnimalId }>(() =>
-      pickRandomInitialVisitPair(progress.unlockedAnimals)
-    );
-  const [activeMission, setActiveMission] = React.useState<VisitMission | null>(null);
-  const [newlyUnlockedAnimalId, setNewlyUnlockedAnimalId] = React.useState<AnimalId | null>(null);
+    React.useState<{ guestId: AnimalId; hostId: AnimalId }>(initialBoot.pair);
+  const [activeMission, setActiveMission] = React.useState<VisitMission | null>(
+    initialBoot.activeMission
+  );
+  const [newlyUnlockedAnimalId, setNewlyUnlockedAnimalId] = React.useState<AnimalId | null>(
+    initialBoot.newlyUnlockedAnimalId
+  );
   const [showGiftAlbum, setShowGiftAlbum] = React.useState(false);
   const [showAlphabet, setShowAlphabet] = React.useState(false);
-  const [showGallery, setShowGallery] = React.useState(false);
-  const [activePuzzle, setActivePuzzle] = React.useState<PurchasedPuzzle | null>(null);
+  const [showMusicLab, setShowMusicLab] = React.useState(false);
+  const [showGallery, setShowGallery] = React.useState(initialBoot.showGallery);
+  const [activePuzzle, setActivePuzzle] = React.useState<PurchasedPuzzle | null>(
+    initialBoot.activePuzzle
+  );
+
+  const allAudioMuted =
+    !audioSettings.musicEnabled && !audioSettings.sfxEnabled && !audioSettings.speechEnabled;
+
+  const soundButtonLabel = allAudioMuted
+    ? 'Тиша'
+    : !audioSettings.musicEnabled && !audioSettings.sfxEnabled && audioSettings.speechEnabled
+      ? 'Лише голос'
+      : audioSettings.musicEnabled && !audioSettings.sfxEnabled
+        ? 'Музика'
+        : !audioSettings.musicEnabled && audioSettings.sfxEnabled
+          ? 'Звуки дій'
+          : 'Звук';
 
   // Sync game state to document.body.dataset.state
   React.useEffect(() => {
@@ -72,6 +134,27 @@ export default function App() {
   React.useEffect(() => {
     saveProgress(progress);
   }, [progress]);
+
+  // Persist active session state so returning after OS kill/close resumes where the child left off
+  React.useEffect(() => {
+    saveAppSession({
+      screen: screen === 'paused' ? 'playing' : screen,
+      selectedGuestId,
+      selectedHostId,
+      activeMission,
+      newlyUnlockedAnimalId,
+      showGallery,
+      activePuzzleId: activePuzzle?.id ?? null,
+    });
+  }, [
+    screen,
+    selectedGuestId,
+    selectedHostId,
+    activeMission,
+    newlyUnlockedAnimalId,
+    showGallery,
+    activePuzzle,
+  ]);
 
   // Apply explicit UI scale or release back to responsive CSS auto-scaling
   React.useEffect(() => {
@@ -85,30 +168,164 @@ export default function App() {
     }
   }, [progress.uiScale]);
 
-  const handleToggleMute = React.useCallback(() => {
-    setMuted((prev) => {
-      const next = !prev;
-      soundEngine.setMuted(next);
-      return next;
-    });
+  // Sync & persist audio settings
+  React.useEffect(() => {
+    soundEngine.applySettings(audioSettings);
+    saveAudioSettings(audioSettings);
+  }, [audioSettings]);
+
+  const hasPlayedInitialTitleRef = React.useRef(false);
+  const titleMusicBlockedByOverlay =
+    showAlphabet || showMusicLab || showAudioSettings || showControlPanel;
+
+  // Play the title waltz when opening the app on the title screen.
+  // If browser autoplay policy suspends AudioContext, start it on the first backdrop tap/key.
+  React.useEffect(() => {
+    if (screen !== 'title' || titleMusicBlockedByOverlay || hasPlayedInitialTitleRef.current) {
+      return;
+    }
+    if (!audioSettings.musicEnabled) {
+      return;
+    }
+
+    const playTitleWaltz = () => {
+      if (hasPlayedInitialTitleRef.current) return;
+      hasPlayedInitialTitleRef.current = true;
+      musicPreviewEngine.playCue('title_waltz', 'Титульний екран', {
+        volume: 0.58,
+        priority: 1,
+      });
+    };
+
+    const ctx = getSharedAudioContext();
+    if (!ctx) return;
+
+    if (ctx.state === 'running') {
+      playTitleWaltz();
+      return;
+    }
+
+    const onFirstGesture = (e: Event) => {
+      // Skip button taps so buttons like "Грати", "Абетка", "Музика" play their own cues without overlap
+      if (e.target instanceof Element && e.target.closest('button')) {
+        return;
+      }
+      if (e instanceof KeyboardEvent && (e.key === 'Enter' || e.key === ' ')) {
+        return;
+      }
+      cleanup();
+      playTitleWaltz();
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+    };
+
+    window.addEventListener('pointerdown', onFirstGesture, true);
+    window.addEventListener('keydown', onFirstGesture, true);
+    return cleanup;
+  }, [screen, titleMusicBlockedByOverlay, audioSettings.musicEnabled]);
+
+  const handleOpenAudioSettings = React.useCallback(() => {
+    soundEngine.playPop();
+    setShowAudioSettings(true);
   }, []);
 
   const handleStartGame = React.useCallback(() => {
     soundEngine.playPageFlip();
+    musicPreviewEngine.playCue('guitar_morning', 'Вихід на галявину', {
+      volume: 0.62,
+      priority: 1,
+    });
     setScreen('playing');
   }, []);
+
+  const handleReturnToTitle = React.useCallback(() => {
+    soundEngine.clearSpeechQueue();
+    musicPreviewEngine.stop(0.18);
+    musicPreviewEngine.playCue('title_waltz', 'Титульний екран', {
+      volume: 0.58,
+      priority: 1,
+    });
+    clearVisitDraft();
+    setActiveMission(null);
+    setShowGallery(false);
+    setActivePuzzle(null);
+    setScreen('title');
+  }, []);
+
+  const handleReturnFromVisit = React.useCallback(() => {
+    soundEngine.clearSpeechQueue();
+    musicPreviewEngine.stop(0.18);
+    soundEngine.playPop();
+    musicPreviewEngine.playRandomCue(
+      'return_home',
+      ['ukulele_walk', 'guitar_morning', 'kalimba_meadow'],
+      'Повернення на галявину',
+      {
+        volume: 0.52,
+        priority: 1,
+      }
+    );
+    clearVisitDraft();
+    setActiveMission(null);
+  }, []);
+
+  const handleCloseGallery = React.useCallback(() => {
+    soundEngine.playPop();
+    musicPreviewEngine.playRandomCue(
+      'return_home',
+      ['ukulele_walk', 'guitar_morning', 'kalimba_meadow'],
+      'Повернення на галявину',
+      {
+        volume: 0.5,
+        priority: 1,
+      }
+    );
+    setShowGallery(false);
+  }, []);
+
+  // Register Android back-gesture / browser Back handlers in hierarchical LIFO order
+  useBackHandler(screen === 'playing' || screen === 'paused', handleReturnToTitle);
+  useBackHandler(showGallery && !activeMission, handleCloseGallery);
+  useBackHandler(activeMission !== null, handleReturnFromVisit);
+  useBackHandler(showGiftAlbum, () => setShowGiftAlbum(false));
+  useBackHandler(showAlphabet, () => setShowAlphabet(false));
+  useBackHandler(showMusicLab, () => setShowMusicLab(false));
+  useBackHandler(activePuzzle !== null, () => setActivePuzzle(null));
+  useBackHandler(showAudioSettings, () => setShowAudioSettings(false));
+  useBackHandler(screen === 'paused', () => setScreen('playing'));
 
   // Keyboard shortcuts: Enter/Space on title starts game, Escape/P pauses/resumes
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (screen === 'title' && !showAlphabet && (e.key === 'Enter' || e.key === ' ')) {
+      if (
+        screen === 'title' &&
+        !showAlphabet &&
+        !showMusicLab &&
+        !showAudioSettings &&
+        (e.key === 'Enter' || e.key === ' ')
+      ) {
         e.preventDefault();
         handleStartGame();
         return;
       }
       if (e.key === 'Escape' || (e.key.toLowerCase() === 'p' && screen !== 'title')) {
+        if (showControlPanel) {
+          setShowControlPanel(false);
+          return;
+        }
+        if (showAudioSettings) {
+          setShowAudioSettings(false);
+          return;
+        }
         if (activePuzzle) {
           setActivePuzzle(null);
+          return;
+        }
+        if (showMusicLab) {
+          setShowMusicLab(false);
           return;
         }
         if (showGiftAlbum) {
@@ -132,11 +349,26 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, activePuzzle, showAlphabet, showGiftAlbum, showGallery, activeMission, handleStartGame]);
+  }, [
+    screen,
+    activePuzzle,
+    showAlphabet,
+    showMusicLab,
+    showAudioSettings,
+    showControlPanel,
+    showGiftAlbum,
+    showGallery,
+    activeMission,
+    handleStartGame,
+  ]);
 
   const handleSelectDifficulty = (difficulty: DifficultyLevel) => {
     soundEngine.playPop();
     setProgress((prev) => ({ ...prev, difficulty }));
+  };
+
+  const handleUpdateTaskSettings = (taskSettings: TaskSettings) => {
+    setProgress((prev) => ({ ...prev, taskSettings }));
   };
 
   const handleSelectUiScale = (uiScale: UiScaleOption) => {
@@ -187,9 +419,16 @@ export default function App() {
       Math.random,
       hostTurn,
       guestTurn,
-      receivedGiftVisuals
+      receivedGiftVisuals,
+      progress.taskSettings
     );
     setNewlyUnlockedAnimalId(null);
+    if (!(audioSettings.musicEnabled && audioSettings.speechEnabled)) {
+      musicPreviewEngine.playCue('guitar_strum_sunny', 'Початок візиту', {
+        volume: 0.56,
+        priority: 2,
+      });
+    }
     setActiveMission(mission);
   };
 
@@ -202,6 +441,9 @@ export default function App() {
   };
 
   const handleNextVisit = () => {
+    soundEngine.clearSpeechQueue();
+    musicPreviewEngine.stop(0.18);
+    clearVisitDraft();
     const nextGuest = selectedHostId;
     const nextHost = pickRandomNextHost(progress.unlockedAnimals, nextGuest);
     setSelectedVisitPair({ guestId: nextGuest, hostId: nextHost });
@@ -226,8 +468,17 @@ export default function App() {
     (memoryId: string, pieces: number): PurchasedPuzzle | null => {
       const res = tryPurchasePuzzle(progress.stars, progress.purchasedPuzzles, memoryId, pieces);
       if (!res.ok || !res.puzzle) return null;
+      const purchasedAt = res.puzzle.purchasedAt;
+      const cutSeed = res.puzzle.cutSeed;
       setProgress((prev) => {
-        const safe = tryPurchasePuzzle(prev.stars, prev.purchasedPuzzles, memoryId, pieces);
+        const safe = tryPurchasePuzzle(
+          prev.stars,
+          prev.purchasedPuzzles,
+          memoryId,
+          pieces,
+          purchasedAt,
+          cutSeed
+        );
         if (!safe.ok) return prev;
         return {
           ...prev,
@@ -249,6 +500,8 @@ export default function App() {
 
   const handleRestartProgress = () => {
     const fresh = resetProgress(progress.difficulty);
+    clearVisitDraft();
+    clearAllPuzzleDrafts();
     setProgress(fresh);
     setActiveMission(null);
     setActivePuzzle(null);
@@ -268,11 +521,29 @@ export default function App() {
         <TitleScreen
           difficulty={progress.difficulty}
           visitsCompleted={progress.visitsCompleted}
-          muted={muted}
-          onToggleMute={handleToggleMute}
+          muted={allAudioMuted}
+          soundLabel={soundButtonLabel}
+          onOpenAudioSettings={handleOpenAudioSettings}
+          onOpenControlPanel={() => {
+            soundEngine.playPop();
+            setShowControlPanel(true);
+          }}
           onSelectDifficulty={handleSelectDifficulty}
           onStartGame={handleStartGame}
-          onOpenAlphabet={() => setShowAlphabet(true)}
+          onOpenAlphabet={() => {
+            soundEngine.playPageFlip();
+            musicPreviewEngine.playRandomCue(
+              'alphabet_open',
+              ['alphabet_meadow_song', 'marimba_celesta_hop'],
+              'Весела Абетка',
+              {
+                volume: 0.56,
+                priority: 1,
+              }
+            );
+            setShowAlphabet(true);
+          }}
+          onOpenMusicLab={() => setShowMusicLab(true)}
         />
       ) : (
         <div
@@ -287,36 +558,59 @@ export default function App() {
             giftsCount={progress.giftShelf.length}
             unlockedCount={progress.unlockedAnimals.length}
             totalAnimals={ANIMALS.length}
-            muted={muted}
+            muted={allAudioMuted}
             canGoHome={activeMission !== null || showGallery}
             onGoHome={() => {
+              soundEngine.clearSpeechQueue();
+              musicPreviewEngine.stop(0.18);
               soundEngine.playPop();
+              musicPreviewEngine.playRandomCue(
+                'return_home',
+                ['ukulele_walk', 'guitar_morning', 'kalimba_meadow'],
+                'Повернення на галявину',
+                {
+                  volume: 0.52,
+                  priority: 1,
+                }
+              );
+              clearVisitDraft();
               setActiveMission(null);
               setShowGallery(false);
             }}
             onOpenGifts={() => {
               soundEngine.playPageFlip();
+              musicPreviewEngine.playCue('music_box_lullaby', 'Скарбничка подарунків', {
+                volume: 0.5,
+                priority: 1,
+              });
               setShowGiftAlbum(true);
             }}
             onOpenAlphabet={() => {
               soundEngine.playPageFlip();
+              musicPreviewEngine.playRandomCue(
+                'alphabet_open',
+                ['alphabet_meadow_song', 'marimba_celesta_hop'],
+                'Весела Абетка',
+                {
+                  volume: 0.56,
+                  priority: 1,
+                }
+              );
               setShowAlphabet(true);
             }}
-            onToggleMute={handleToggleMute}
+            onOpenAudioSettings={handleOpenAudioSettings}
             onPause={() => setScreen('paused')}
           />
 
           {activeMission ? (
             <VisitFlow
+              key={activeMission.id}
               mission={activeMission}
               newlyUnlockedAnimalId={newlyUnlockedAnimalId}
               readStoryIds={progress.readStoryIds}
               onToggleStoryRead={handleToggleStoryRead}
               onCompleteMission={handleCompleteMission}
-              onReturnToVillage={() => {
-                soundEngine.playPop();
-                setActiveMission(null);
-              }}
+              onReturnToVillage={handleReturnFromVisit}
               onNextVisit={handleNextVisit}
             />
           ) : showGallery ? (
@@ -324,10 +618,7 @@ export default function App() {
               progress={progress}
               onPurchasePuzzle={handlePurchasePuzzle}
               onOpenPuzzle={setActivePuzzle}
-              onClose={() => {
-                soundEngine.playPop();
-                setShowGallery(false);
-              }}
+              onClose={handleCloseGallery}
             />
           ) : (
             <VillageMap
@@ -339,6 +630,15 @@ export default function App() {
               onStartVisit={handleStartVisit}
               onOpenGallery={() => {
                 soundEngine.playPageFlip();
+                musicPreviewEngine.playRandomCue(
+                  'gallery_open',
+                  ['gallery_dream', 'forest_puzzle_think'],
+                  'Галерея спогадів',
+                  {
+                    volume: 0.54,
+                    priority: 1,
+                  }
+                );
                 setShowGallery(true);
               }}
             />
@@ -357,10 +657,7 @@ export default function App() {
           onUnlockAllForTesting={handleUnlockAllForTesting}
           onResume={() => setScreen('playing')}
           onRestartProgress={handleRestartProgress}
-          onBackToTitle={() => {
-            setActiveMission(null);
-            setScreen('title');
-          }}
+          onBackToTitle={handleReturnToTitle}
         />
       )}
 
@@ -376,6 +673,27 @@ export default function App() {
         <AlphabetPlaygroundModal onClose={() => setShowAlphabet(false)} />
       )}
 
+      {showAudioSettings && (
+        <AudioSettingsModal
+          settings={audioSettings}
+          onChange={setAudioSettings}
+          onClose={() => setShowAudioSettings(false)}
+        />
+      )}
+
+      {showControlPanel && (
+        <ControlPanelModal
+          difficulty={progress.difficulty}
+          settings={progress.taskSettings}
+          onChange={handleUpdateTaskSettings}
+          onClose={() => setShowControlPanel(false)}
+        />
+      )}
+
+      {showMusicLab && (
+        <MusicLabModal onClose={() => setShowMusicLab(false)} />
+      )}
+
       {activePuzzle && activePuzzleMemory && (
         <PuzzleGameModal
           memory={activePuzzleMemory}
@@ -386,6 +704,47 @@ export default function App() {
       )}
 
       <OfflineIndicator />
+
+      {updateNoticeVisible && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="pwa-updated-toast"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[210] w-[min(92vw,26rem)] flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#FFF9EE] border-3 border-[#2D6A4F] shadow-xl animate-hop-in"
+        >
+          <span className="w-9 h-9 rounded-xl bg-[#EEF6E6] border border-[#2D6A4F]/30 flex items-center justify-center text-[#2D6A4F] shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </span>
+          <div className="flex-1 min-w-0 text-left">
+            <div className="font-display text-base font-bold text-[#3B281E] leading-tight">
+              Додаток успішно оновлено!
+            </div>
+            <div className="text-xs font-semibold text-[#5D473A]">
+              У вас найсвіжіша версія гри.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={dismissUpdateNotice}
+            aria-label="Закрити повідомлення про оновлення"
+            data-testid="pwa-updated-toast-close"
+            className="w-8 h-8 rounded-xl bg-[#F5EBD6] hover:bg-[#EAE0CA] text-[#3B281E] flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {showExitToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="exit-confirm-toast"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] max-w-[90vw] px-5 py-3 rounded-2xl bg-[#3B281E]/95 text-[#FFF9EE] border-2 border-[#E9961A]/60 shadow-xl text-center font-bold text-sm sm:text-base pointer-events-none"
+        >
+          Свайпніть або натисніть «Назад» ще раз, щоб вийти
+        </div>
+      )}
       </div>
     </ImageZoomProvider>
     </MemoryTrackerProvider>

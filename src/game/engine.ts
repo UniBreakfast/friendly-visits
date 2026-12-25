@@ -19,7 +19,26 @@ import {
   inflectByGender,
 } from './data';
 import { spokenLetterLabel } from '../utils/sound';
-import { SyllableChallenge, createSyllableChallenge } from './syllables';
+import { SyllableChallenge, SYLLABLE_TARGET_KINDS, createSyllableChallenge } from './syllables';
+import {
+  CompareChallenge,
+  EDIBLE_TREAT_IDS,
+  FairShareChallenge,
+  MissingNumberChallenge,
+  createCompareChallenge,
+  createFairShareChallenge,
+  createMissingNumberChallenge,
+} from './mathTasks';
+import {
+  TaskSettings,
+  createDefaultTaskSettings,
+  isCompareActiveForDifficulty,
+  isFairShareActiveForDifficulty,
+  isHostPrepActiveForDifficulty,
+  isMissingNumberActiveForDifficulty,
+  isSyllablesActiveForDifficulty,
+  normalizeTaskSettings,
+} from './taskSettings';
 
 export type DifficultyLevel = 'toddler' | 'explorer';
 export type DoorChallengeType = 'knocks' | 'number_match';
@@ -95,6 +114,7 @@ export interface PlayerProgress {
   unlockedMemoryIds: string[];
   purchasedPuzzles: PurchasedPuzzle[];
   uiScale: UiScaleOption;
+  taskSettings: TaskSettings;
 }
 
 export interface VisitMission {
@@ -120,6 +140,69 @@ export interface VisitMission {
   returnGiftVisual: GiftVisualId;
   returnGiftTitle: string;
   sceneStyle: VisitSceneStyle;
+  skipLetterStep?: boolean;
+  skipPackCountStep?: boolean;
+  skipDoorStep?: boolean;
+  mathTaskType?: 'compare' | 'missing_number' | 'fair_share' | null;
+  compareChallenge?: CompareChallenge | null;
+  missingNumberChallenge?: MissingNumberChallenge | null;
+  fairShareChallenge?: FairShareChallenge | null;
+  stagePlan?: VisitStageSlot[];
+}
+
+export type VisitStageKind =
+  | 'pack_letter'
+  | 'pack_count'
+  | 'compare'
+  | 'missing_number'
+  | 'fair_share'
+  | 'host_prep'
+  | 'syllables'
+  | 'knock_door';
+
+export interface VisitStageSlot {
+  id: string;
+  kind: VisitStageKind;
+  compareChallenge?: CompareChallenge;
+  missingNumberChallenge?: MissingNumberChallenge;
+  fairShareChallenge?: FairShareChallenge;
+  hostPrep?: HostPrepChallenge;
+  syllableChallenge?: SyllableChallenge;
+}
+
+const RANDOMIZABLE_STAGE_KINDS = new Set<VisitStageKind>([
+  'compare',
+  'missing_number',
+  'fair_share',
+  'host_prep',
+  'syllables',
+]);
+
+function getSlotChallengeSignature(slot: VisitStageSlot): string {
+  switch (slot.kind) {
+    case 'compare': {
+      const c = slot.compareChallenge;
+      return c ? `compare|${c.mode}|${c.questionKind}|${c.leftCount}|${c.rightCount}|${c.treatId}` : 'compare';
+    }
+    case 'missing_number': {
+      const m = slot.missingNumberChallenge;
+      return m ? `missing|${m.step}|${m.position}|${m.sequence.join(',')}` : 'missing';
+    }
+    case 'fair_share': {
+      const f = slot.fairShareChallenge;
+      return f ? `fair|${f.plateCount}|${f.totalCount}|${f.treatId}|${f.allowRemainder}` : 'fair';
+    }
+    case 'host_prep': {
+      const h = slot.hostPrep;
+      return h ? `host|${h.mode}|${h.topic}|${h.guestTreatId}|${h.items.map((i) => i.id).join(',')}` : 'host';
+    }
+    case 'syllables': {
+      const s = slot.syllableChallenge;
+      return s ? `syl|${s.kind}|${s.displayTitle}` : 'syl';
+    }
+    default:
+      return slot.kind;
+  }
 }
 
 export function getUnlockThresholdForPosition(position: number): number {
@@ -167,6 +250,7 @@ export function createInitialProgress(
     unlockedMemoryIds: [],
     purchasedPuzzles: [],
     uiScale: 'auto',
+    taskSettings: createDefaultTaskSettings(),
   };
 }
 
@@ -362,8 +446,13 @@ export function createVisitMission(
   rng: () => number = Math.random,
   hostTreatTurn: number = 0,
   guestTreatTurn: number = 0,
-  receivedGiftVisuals: GiftVisualId[] = []
+  receivedGiftVisuals: GiftVisualId[] = [],
+  taskSettings?: TaskSettings
 ): VisitMission {
+  const settings = taskSettings
+    ? normalizeTaskSettings(taskSettings)
+    : createDefaultTaskSettings();
+
   const host = getAnimalById(hostId);
   const effectiveGuestId: AnimalId =
     guestId === hostId
@@ -375,12 +464,23 @@ export function createVisitMission(
   // Pick a Ukrainian letter to memorize:
   // Toddler mode favors crisp starting letters; explorer mode cycles across all 33 Ukrainian letters
   // (including И and Ь, which use "words containing this letter" challenges).
+  const resolvedPool =
+    settings.letter.pool === 'auto'
+      ? difficulty === 'toddler'
+        ? 'basic'
+        : 'all'
+      : settings.letter.pool;
   const letterPool =
-    difficulty === 'toddler'
-      ? UKRAINIAN_ALPHABET.filter((l) => l.tier === 'toddler' && getLetterMatchMode(l.letter) === 'starts_with')
+    resolvedPool === 'basic'
+      ? UKRAINIAN_ALPHABET.filter(
+          (l) => l.tier === 'toddler' && getLetterMatchMode(l.letter) === 'starts_with'
+        )
       : UKRAINIAN_ALPHABET;
 
-  const useTreatLetter = visitsCompleted % 2 === 0;
+  const treatLetterInPool = letterPool.some((l) => l.letter === treat.letter);
+  const useTreatLetter =
+    visitsCompleted % 2 === 0 &&
+    (settings.letter.pool === 'auto' || treatLetterInPool);
   const chosenLetterInfo = useTreatLetter
     ? getLetterInfo(treat.letter)
     : letterPool[Math.floor(rng() * letterPool.length)];
@@ -414,45 +514,124 @@ export function createVisitMission(
           ? chosenLetterInfo.imageUrl
           : chosenVariant.imageUrl;
 
-  const choiceCount = difficulty === 'toddler' ? 3 : 4;
+  const letterChoiceCount =
+    settings.letter.choiceCount === 'auto'
+      ? difficulty === 'toddler'
+        ? 3
+        : 4
+      : settings.letter.choiceCount;
 
   const distractors = shuffleWithRng(
     letterPool.filter((l) => l.letter !== targetLetter).map((l) => l.letter),
     rng
-  ).slice(0, choiceCount - 1);
+  ).slice(0, Math.max(0, letterChoiceCount - 1));
 
   const letterChoices = shuffleWithRng([targetLetter, ...distractors], rng);
 
+  const chooseLetterOn = settings.letter.chooseLetterEnabled;
+  const pickPicturesOn = settings.letter.pickPicturesEnabled;
+  let skipLetterStep = !chooseLetterOn && !pickPicturesOn;
   const letterChallengeType: LetterChallengeType =
-    visitsCompleted % 2 === 1 ? 'pick_pictures' : 'choose_letter';
-  const letterPictureTargetCount: 2 | 3 = rng() < 0.5 ? 2 : 3;
+    chooseLetterOn && pickPicturesOn
+      ? visitsCompleted % 2 === 1
+        ? 'pick_pictures'
+        : 'choose_letter'
+      : pickPicturesOn
+        ? 'pick_pictures'
+        : 'choose_letter';
+  const letterPictureTargetCount: 2 | 3 =
+    settings.letter.pictureTargetCount === 'auto'
+      ? rng() < 0.5
+        ? 2
+        : 3
+      : settings.letter.pictureTargetCount;
   const letterPictureOptions = createLetterPictureChallenge(
     targetLetter,
     letterPictureTargetCount,
     rng
   );
 
-  // Target count: 1..5 for 3-year-olds (with progressive ramp), 2..10 for 4-year-olds
-  const minCount = difficulty === 'toddler' ? 1 : 2;
-  const maxCount =
+  // Target count: 1..5 for 3-year-olds (with progressive ramp), 2..10 for 4-year-olds,
+  // or user-configured min/max bounds from Control Panel.
+  const autoMinCount = difficulty === 'toddler' ? 1 : 2;
+  const autoMaxCount =
     difficulty === 'toddler'
       ? Math.min(5, 3 + Math.floor(visitsCompleted / 2))
       : Math.min(10, 5 + Math.floor(visitsCompleted / 2));
 
+  let minCount: number =
+    settings.packCount.minNumber === 'auto' ? autoMinCount : settings.packCount.minNumber;
+  let maxCount: number =
+    settings.packCount.maxNumber === 'auto' ? autoMaxCount : settings.packCount.maxNumber;
+  if (minCount > maxCount) {
+    if (settings.packCount.minNumber === 'auto') {
+      minCount = maxCount;
+    } else {
+      maxCount = minCount;
+    }
+  }
+
   const targetCount = minCount + Math.floor(rng() * (maxCount - minCount + 1));
-  const trayTotalCount = difficulty === 'toddler' ? Math.max(6, targetCount + 2) : Math.max(10, targetCount + 2);
+  const useDefaultTray =
+    settings.packCount.extraTreats === 2 &&
+    settings.packCount.minNumber === 'auto' &&
+    settings.packCount.maxNumber === 'auto';
+  const trayTotalCount = useDefaultTray
+    ? difficulty === 'toddler'
+      ? Math.max(6, targetCount + 2)
+      : Math.max(10, targetCount + 2)
+    : Math.min(12, Math.max(targetCount + settings.packCount.extraTreats, 2));
+
+  let skipPackCountStep = !settings.packCount.enabled;
 
   // Alternate door challenge between knocking exact count & recognizing remembered numeral
-  const doorChallengeType: DoorChallengeType = visitsCompleted % 2 === 0 ? 'knocks' : 'number_match';
-  const maxDigit = difficulty === 'toddler' ? 5 : 10;
-  const digitCandidates: number[] = [];
-  for (let d = 1; d <= maxDigit; d++) {
-    if (d !== targetCount) digitCandidates.push(d);
+  const knocksOn = settings.door.knocksEnabled;
+  const numberMatchOn = settings.door.numberMatchEnabled;
+  let skipDoorStep = !knocksOn && !numberMatchOn;
+  const doorChallengeType: DoorChallengeType =
+    knocksOn && numberMatchOn
+      ? visitsCompleted % 2 === 0
+        ? 'knocks'
+        : 'number_match'
+      : numberMatchOn
+        ? 'number_match'
+        : 'knocks';
+
+  const doorChoiceCount =
+    settings.door.numberChoiceCount === 'auto'
+      ? difficulty === 'toddler'
+        ? 3
+        : 4
+      : settings.door.numberChoiceCount;
+  const defaultMaxDigit = difficulty === 'toddler' ? 5 : 10;
+  const minDigit = settings.packCount.minNumber === 'auto' ? 1 : minCount;
+  const maxDigit =
+    settings.packCount.maxNumber === 'auto'
+      ? Math.max(defaultMaxDigit, targetCount)
+      : maxCount;
+  const primaryDigits: number[] = [];
+  for (let d = minDigit; d <= maxDigit; d++) {
+    if (d !== targetCount) primaryDigits.push(d);
   }
-  const numberChoices = shuffleWithRng(
-    [targetCount, ...shuffleWithRng(digitCandidates, rng).slice(0, choiceCount - 1)],
-    rng
+  const neededDoorDistractors = Math.max(0, doorChoiceCount - 1);
+  const pickedDoorDistractors = shuffleWithRng(primaryDigits, rng).slice(
+    0,
+    neededDoorDistractors
   );
+  if (pickedDoorDistractors.length < neededDoorDistractors) {
+    const usedDigits = new Set<number>([targetCount, ...pickedDoorDistractors]);
+    const extraDigits: number[] = [];
+    for (let d = 1; d <= 10; d++) {
+      if (!usedDigits.has(d)) extraDigits.push(d);
+    }
+    pickedDoorDistractors.push(
+      ...shuffleWithRng(extraDigits, rng).slice(
+        0,
+        neededDoorDistractors - pickedDoorDistractors.length
+      )
+    );
+  }
+  const numberChoices = shuffleWithRng([targetCount, ...pickedDoorDistractors], rng);
 
   const returnGiftVisual = pickReturnGiftVisual(
     host,
@@ -462,23 +641,400 @@ export function createVisitMission(
   );
   const returnTreat = getTreatById(returnGiftVisual);
 
-  const hostPrep =
-    difficulty === 'explorer'
-      ? createHostPrepChallenge(effectiveGuestId, targetCount, visitsCompleted, rng, guestTreatTurn)
-      : null;
+  const hostPrepAllowed = isHostPrepActiveForDifficulty(settings, difficulty);
+  const syllablesAllowed = isSyllablesActiveForDifficulty(settings, difficulty);
+
+  const allowedHostPrepModes: HostPrepMode[] = [];
+  if (settings.hostPrep.clearExtrasEnabled) allowedHostPrepModes.push('clear_extras');
+  if (settings.hostPrep.setTableEnabled) allowedHostPrepModes.push('set_table');
+  const allowedHostPrepTopics: HostPrepTopic[] = [];
+  if (settings.hostPrep.topics.letter) allowedHostPrepTopics.push('letter');
+  if (settings.hostPrep.topics.number) allowedHostPrepTopics.push('number');
+
+  const hostPrep = hostPrepAllowed
+    ? createHostPrepChallenge(effectiveGuestId, targetCount, visitsCompleted, rng, guestTreatTurn, {
+        allowedModes: allowedHostPrepModes,
+        allowedTopics: allowedHostPrepTopics,
+        totalCards: settings.hostPrep.totalCards,
+      })
+    : null;
 
   const sceneStyle = pickVisitSceneStyle(
     Boolean(getVisitSceneImageUrl(effectiveGuestId, hostId)),
     rng
   );
 
-  // Explorer (4+) Step 4 randomly alternates between hostPrep (Стіл) and syllable assembly (Склади)
-  const syllableChallenge =
-    difficulty === 'explorer'
-      ? createSyllableChallenge(effectiveGuestId, hostId, treat.id, returnGiftVisual, rng)
-      : null;
+  const enabledSyllableKinds = SYLLABLE_TARGET_KINDS.filter(
+    (kind) => settings.syllables.kinds[kind]
+  );
+  const forcedSyllableKind =
+    enabledSyllableKinds.length > 0 && enabledSyllableKinds.length < SYLLABLE_TARGET_KINDS.length
+      ? enabledSyllableKinds[Math.floor(rng() * enabledSyllableKinds.length)]
+      : undefined;
+  const distractorOverride =
+    settings.syllables.distractorCount === 'auto'
+      ? undefined
+      : settings.syllables.distractorCount;
+
+  // Step 4 alternates between hostPrep (Стіл) and syllable assembly (Склади) when both are active
+  const syllableChallenge = syllablesAllowed
+    ? createSyllableChallenge(
+        effectiveGuestId,
+        hostId,
+        treat.id,
+        returnGiftVisual,
+        rng,
+        forcedSyllableKind,
+        distractorOverride
+      )
+    : null;
   const explorerStep4Type: 'host_prep' | 'syllables' | null =
-    difficulty === 'explorer' ? (rng() < 0.5 ? 'syllables' : 'host_prep') : null;
+    hostPrepAllowed && syllablesAllowed
+      ? rng() < 0.5
+        ? 'syllables'
+        : 'host_prep'
+      : syllablesAllowed
+        ? 'syllables'
+        : hostPrepAllowed
+          ? 'host_prep'
+          : null;
+
+  // Optional math challenge step (B1: compare, B2: missing number, B3: fair share).
+  // Generated AFTER existing RNG draws so legacy mission behavior stays deterministic.
+  const eligibleMathTasks: Array<'compare' | 'missing_number' | 'fair_share'> = [];
+  if (isCompareActiveForDifficulty(settings, difficulty)) eligibleMathTasks.push('compare');
+  if (isMissingNumberActiveForDifficulty(settings, difficulty)) eligibleMathTasks.push('missing_number');
+  if (isFairShareActiveForDifficulty(settings, difficulty)) eligibleMathTasks.push('fair_share');
+
+  const mathTaskType: 'compare' | 'missing_number' | 'fair_share' | null =
+    eligibleMathTasks.length > 0
+      ? eligibleMathTasks[Math.floor(rng() * eligibleMathTasks.length)] ?? eligibleMathTasks[0]
+      : null;
+
+  let compareChallenge: CompareChallenge | null = null;
+  let missingNumberChallenge: MissingNumberChallenge | null = null;
+  let fairShareChallenge: FairShareChallenge | null = null;
+
+  if (mathTaskType === 'compare') {
+    const resolvedMode =
+      settings.compare.mode === 'auto'
+        ? difficulty === 'toddler'
+          ? 'tap_plate'
+          : visitsCompleted % 2 === 0
+            ? 'tap_plate'
+            : 'signs'
+        : settings.compare.mode === 'both'
+          ? rng() < 0.5
+            ? 'tap_plate'
+            : 'signs'
+          : settings.compare.mode;
+    compareChallenge = createCompareChallenge(effectiveGuestId, hostId, rng, {
+      minNumber: settings.compare.minNumber === 'auto' ? 1 : settings.compare.minNumber,
+      maxNumber:
+        settings.compare.maxNumber === 'auto'
+          ? difficulty === 'toddler'
+            ? 5
+            : 10
+          : settings.compare.maxNumber,
+      mode: resolvedMode,
+      allowEqual: settings.compare.allowEqual,
+      treatId: EDIBLE_TREAT_IDS.includes(treat.id) ? treat.id : undefined,
+    });
+  } else if (mathTaskType === 'missing_number') {
+    const resolvedStep: 1 | 2 =
+      settings.missingNumber.step === 'auto'
+        ? difficulty === 'explorer' && rng() < 0.35
+          ? 2
+          : 1
+        : settings.missingNumber.step;
+    missingNumberChallenge = createMissingNumberChallenge(rng, {
+      minNumber:
+        settings.missingNumber.minNumber === 'auto' ? 1 : settings.missingNumber.minNumber,
+      maxNumber:
+        settings.missingNumber.maxNumber === 'auto'
+          ? difficulty === 'toddler'
+            ? 5
+            : 10
+          : settings.missingNumber.maxNumber,
+      step: resolvedStep,
+      position: settings.missingNumber.position,
+      choiceCount:
+        settings.missingNumber.choiceCount === 'auto'
+          ? difficulty === 'toddler'
+            ? 3
+            : 4
+          : settings.missingNumber.choiceCount,
+    });
+  } else if (mathTaskType === 'fair_share') {
+    const resolvedPlates: 2 | 3 =
+      settings.fairShare.plateCount === 'auto'
+        ? difficulty === 'explorer' && rng() < 0.35
+          ? 3
+          : 2
+        : settings.fairShare.plateCount;
+    const resolvedMaxTotal =
+      settings.fairShare.maxTotal === 'auto'
+        ? difficulty === 'toddler'
+          ? 6
+          : resolvedPlates === 3
+            ? 9
+            : 10
+        : settings.fairShare.maxTotal;
+    fairShareChallenge = createFairShareChallenge(effectiveGuestId, hostId, rng, {
+      plateCount: resolvedPlates,
+      maxTotal: resolvedMaxTotal,
+      allowRemainder: settings.fairShare.allowRemainder,
+      treatId: EDIBLE_TREAT_IDS.includes(treat.id) ? treat.id : undefined,
+    });
+  }
+
+  // Dynamic randomized stage plan when stagesPerVisit is explicitly configured (1..6)
+  let stagePlan: VisitStageSlot[] | undefined;
+  if (settings.stagesPerVisit !== 'auto') {
+    const requestedCount = settings.stagesPerVisit;
+    const includeDoor = !skipDoorStep;
+    const eligibleNonDoor: VisitStageKind[] = [];
+    if (!skipLetterStep) eligibleNonDoor.push('pack_letter');
+    if (!skipPackCountStep) eligibleNonDoor.push('pack_count');
+    if (isCompareActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('compare');
+    if (isMissingNumberActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('missing_number');
+    if (isFairShareActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('fair_share');
+    if (hostPrepAllowed) eligibleNonDoor.push('host_prep');
+    if (syllablesAllowed) eligibleNonDoor.push('syllables');
+
+    const buildCompareSlot = (id: string): VisitStageSlot => {
+      const resolvedMode =
+        settings.compare.mode === 'auto'
+          ? difficulty === 'toddler'
+            ? 'tap_plate'
+            : rng() < 0.5
+              ? 'tap_plate'
+              : 'signs'
+          : settings.compare.mode === 'both'
+            ? rng() < 0.5
+              ? 'tap_plate'
+              : 'signs'
+            : settings.compare.mode;
+      return {
+        id,
+        kind: 'compare',
+        compareChallenge: createCompareChallenge(effectiveGuestId, hostId, rng, {
+          minNumber: settings.compare.minNumber === 'auto' ? 1 : settings.compare.minNumber,
+          maxNumber:
+            settings.compare.maxNumber === 'auto'
+              ? difficulty === 'toddler'
+                ? 5
+                : 10
+              : settings.compare.maxNumber,
+          mode: resolvedMode,
+          allowEqual: settings.compare.allowEqual,
+          // Pick a fresh edible treat across repeats when more than one compare slot exists
+          treatId: undefined,
+        }),
+      };
+    };
+
+    const buildMissingNumberSlot = (id: string): VisitStageSlot => {
+      const resolvedStep: 1 | 2 =
+        settings.missingNumber.step === 'auto'
+          ? difficulty === 'explorer' && rng() < 0.35
+            ? 2
+            : 1
+          : settings.missingNumber.step;
+      return {
+        id,
+        kind: 'missing_number',
+        missingNumberChallenge: createMissingNumberChallenge(rng, {
+          minNumber:
+            settings.missingNumber.minNumber === 'auto' ? 1 : settings.missingNumber.minNumber,
+          maxNumber:
+            settings.missingNumber.maxNumber === 'auto'
+              ? difficulty === 'toddler'
+                ? 5
+                : 10
+              : settings.missingNumber.maxNumber,
+          step: resolvedStep,
+          position: settings.missingNumber.position,
+          choiceCount:
+            settings.missingNumber.choiceCount === 'auto'
+              ? difficulty === 'toddler'
+                ? 3
+                : 4
+              : settings.missingNumber.choiceCount,
+        }),
+      };
+    };
+
+    const buildFairShareSlot = (id: string): VisitStageSlot => {
+      const resolvedPlates: 2 | 3 =
+        settings.fairShare.plateCount === 'auto'
+          ? difficulty === 'explorer' && rng() < 0.35
+            ? 3
+            : 2
+          : settings.fairShare.plateCount;
+      const resolvedMaxTotal =
+        settings.fairShare.maxTotal === 'auto'
+          ? difficulty === 'toddler'
+            ? 6
+            : resolvedPlates === 3
+              ? 9
+              : 10
+          : settings.fairShare.maxTotal;
+      return {
+        id,
+        kind: 'fair_share',
+        fairShareChallenge: createFairShareChallenge(effectiveGuestId, hostId, rng, {
+          plateCount: resolvedPlates,
+          maxTotal: resolvedMaxTotal,
+          allowRemainder: settings.fairShare.allowRemainder,
+          treatId: undefined,
+        }),
+      };
+    };
+
+    const buildHostPrepSlot = (id: string): VisitStageSlot => ({
+      id,
+      kind: 'host_prep',
+      hostPrep: createHostPrepChallenge(
+        effectiveGuestId,
+        targetCount,
+        visitsCompleted + Math.floor(rng() * 6),
+        rng,
+        guestTreatTurn + Math.floor(rng() * 2),
+        {
+          allowedModes: allowedHostPrepModes,
+          allowedTopics: allowedHostPrepTopics,
+          totalCards: settings.hostPrep.totalCards,
+        }
+      ),
+    });
+
+    const buildSyllableSlot = (id: string): VisitStageSlot => {
+      const pickKind =
+        enabledSyllableKinds.length > 0
+          ? enabledSyllableKinds[Math.floor(rng() * enabledSyllableKinds.length)]
+          : undefined;
+      return {
+        id,
+        kind: 'syllables',
+        syllableChallenge: createSyllableChallenge(
+          effectiveGuestId,
+          hostId,
+          treat.id,
+          returnGiftVisual,
+          rng,
+          pickKind,
+          distractorOverride
+        ),
+      };
+    };
+
+    const buildSlot = (kind: VisitStageKind, id: string): VisitStageSlot => {
+      switch (kind) {
+        case 'compare':
+          return buildCompareSlot(id);
+        case 'missing_number':
+          return buildMissingNumberSlot(id);
+        case 'fair_share':
+          return buildFairShareSlot(id);
+        case 'host_prep':
+          return buildHostPrepSlot(id);
+        case 'syllables':
+          return buildSyllableSlot(id);
+        default:
+          return { id, kind };
+      }
+    };
+
+    const plan: VisitStageSlot[] = [];
+
+    if (includeDoor && eligibleNonDoor.length === 0) {
+      // Never repeat identical door knocks multiple times in a row
+      plan.push({ id: 'slot-0', kind: 'knock_door' });
+    } else {
+      const targetNonDoorCount = includeDoor ? Math.max(0, requestedCount - 1) : requestedCount;
+      const firstPass = shuffleWithRng(eligibleNonDoor, rng);
+
+      for (let slotIdx = 0; slotIdx < targetNonDoorCount; slotIdx++) {
+        const prevSlot = plan[plan.length - 1];
+        const prevKind = prevSlot?.kind ?? null;
+        const prevSig = prevSlot ? getSlotChallengeSignature(prevSlot) : null;
+
+        let chosenKind: VisitStageKind | null = null;
+        if (slotIdx < firstPass.length) {
+          chosenKind = firstPass[slotIdx];
+        } else if (eligibleNonDoor.length >= 2) {
+          const pool = eligibleNonDoor.filter((k) => k !== prevKind);
+          chosenKind = pool[Math.floor(rng() * pool.length)] ?? eligibleNonDoor[0];
+        } else if (eligibleNonDoor.length === 1) {
+          const onlyKind = eligibleNonDoor[0];
+          if (RANDOMIZABLE_STAGE_KINDS.has(onlyKind)) {
+            chosenKind = onlyKind;
+          } else {
+            // Fixed mission task (pack_letter / pack_count) — don't repeat identically back-to-back
+            break;
+          }
+        }
+
+        if (!chosenKind) break;
+
+        let nextSlot = buildSlot(chosenKind, `slot-${plan.length}`);
+        if (prevSlot && prevSlot.kind === chosenKind && RANDOMIZABLE_STAGE_KINDS.has(chosenKind)) {
+          let attempt = 0;
+          while (getSlotChallengeSignature(nextSlot) === prevSig && attempt < 8) {
+            nextSlot = buildSlot(chosenKind, `slot-${plan.length}`);
+            attempt += 1;
+          }
+          // Skip adding if after retries the task is completely identical to the previous slot
+          if (getSlotChallengeSignature(nextSlot) === prevSig) {
+            continue;
+          }
+        }
+
+        plan.push(nextSlot);
+      }
+
+      if (includeDoor) {
+        plan.push({ id: `slot-${plan.length}`, kind: 'knock_door' });
+      }
+    }
+
+    if (plan.length === 0) {
+      plan.push({ id: 'slot-0', kind: 'pack_count' });
+    }
+
+    stagePlan = plan;
+    skipLetterStep = !plan.some((s) => s.kind === 'pack_letter');
+    skipPackCountStep = !plan.some((s) => s.kind === 'pack_count');
+    skipDoorStep = !plan.some((s) => s.kind === 'knock_door');
+
+    // Mirror first matching challenge onto legacy top-level fields for compatibility
+    const firstCompare = plan.find((s) => s.kind === 'compare')?.compareChallenge ?? null;
+    const firstMissing = plan.find((s) => s.kind === 'missing_number')?.missingNumberChallenge ?? null;
+    const firstFair = plan.find((s) => s.kind === 'fair_share')?.fairShareChallenge ?? null;
+    compareChallenge = firstCompare;
+    missingNumberChallenge = firstMissing;
+    fairShareChallenge = firstFair;
+  }
+
+  // Safety guard: never generate a mission with zero active stages
+  if (
+    !stagePlan &&
+    skipLetterStep &&
+    skipPackCountStep &&
+    mathTaskType === null &&
+    explorerStep4Type === null &&
+    skipDoorStep
+  ) {
+    skipPackCountStep = false;
+  }
+
+  const firstPlanHostPrep = stagePlan?.find((s) => s.kind === 'host_prep')?.hostPrep;
+  const firstPlanSyllables = stagePlan?.find((s) => s.kind === 'syllables')?.syllableChallenge;
+  const firstPlanMathKind = stagePlan?.find(
+    (s): s is VisitStageSlot & { kind: 'compare' | 'missing_number' | 'fair_share' } =>
+      s.kind === 'compare' || s.kind === 'missing_number' || s.kind === 'fair_share'
+  )?.kind;
 
   return {
     id: `visit-${Date.now()}-${Math.floor(rng() * 10000)}`,
@@ -495,14 +1051,43 @@ export function createVisitMission(
     targetCount,
     treatId: treat.id,
     trayTotalCount,
-    hostPrep,
-    explorerStep4Type,
-    syllableChallenge,
+    hostPrep: stagePlan ? (firstPlanHostPrep ?? null) : hostPrep,
+    explorerStep4Type: stagePlan
+      ? firstPlanSyllables
+        ? 'syllables'
+        : firstPlanHostPrep
+          ? 'host_prep'
+          : null
+      : explorerStep4Type,
+    syllableChallenge: stagePlan ? (firstPlanSyllables ?? null) : syllableChallenge,
     doorChallengeType,
     doorNumberChoices: numberChoices,
     returnGiftVisual,
     returnGiftTitle: returnTreat.giftTitle,
     sceneStyle,
+    ...(skipLetterStep ? { skipLetterStep: true } : {}),
+    ...(skipPackCountStep ? { skipPackCountStep: true } : {}),
+    ...(skipDoorStep ? { skipDoorStep: true } : {}),
+    ...(stagePlan
+      ? {
+          stagePlan,
+          ...(firstPlanMathKind
+            ? {
+                mathTaskType: firstPlanMathKind,
+                compareChallenge,
+                missingNumberChallenge,
+                fairShareChallenge,
+              }
+            : {}),
+        }
+      : mathTaskType
+        ? {
+            mathTaskType,
+            compareChallenge,
+            missingNumberChallenge,
+            fairShareChallenge,
+          }
+        : {}),
   };
 }
 
@@ -576,19 +1161,41 @@ export function createLetterPictureChallenge(
   }));
 }
 
+export interface HostPrepOptions {
+  allowedModes?: HostPrepMode[];
+  allowedTopics?: HostPrepTopic[];
+  totalCards?: number;
+}
+
 export function createHostPrepChallenge(
   guestId: AnimalId,
   guestMissionCount: number,
   visitsCompleted: number,
   rng: () => number = Math.random,
-  guestTreatTurn: number = 0
+  guestTreatTurn: number = 0,
+  options?: HostPrepOptions
 ): HostPrepChallenge {
   const guest = getAnimalById(guestId);
   const guestTreat = getTreatForAnimalVisit(guest, guestTreatTurn);
 
-  const mode: HostPrepMode = visitsCompleted % 2 === 0 ? 'clear_extras' : 'set_table';
-  const topic: HostPrepTopic =
+  const defaultMode: HostPrepMode = visitsCompleted % 2 === 0 ? 'clear_extras' : 'set_table';
+  const allowedModes =
+    options?.allowedModes && options.allowedModes.length > 0 ? options.allowedModes : null;
+  const mode: HostPrepMode = allowedModes
+    ? allowedModes.includes(defaultMode)
+      ? defaultMode
+      : allowedModes[0]
+    : defaultMode;
+
+  const defaultTopic: HostPrepTopic =
     visitsCompleted % 4 === 1 || visitsCompleted % 4 === 2 ? 'number' : 'letter';
+  const allowedTopics =
+    options?.allowedTopics && options.allowedTopics.length > 0 ? options.allowedTopics : null;
+  const topic: HostPrepTopic = allowedTopics
+    ? allowedTopics.includes(defaultTopic)
+      ? defaultTopic
+      : allowedTopics[0]
+    : defaultTopic;
 
   // Pick a visual treat count (2..9) strictly different from guestMissionCount so host prep is independent
   const maxPrepared = Math.min(9, 5 + Math.floor(visitsCompleted / 2));
@@ -601,9 +1208,13 @@ export function createHostPrepChallenge(
     fallbackCandidates[Math.floor(rng() * fallbackCandidates.length)] ?? (guestMissionCount === 2 ? 3 : 2);
 
   const targetLabel = topic === 'letter' ? guestTreat.letter : String(preparedCount);
-  const neededCount = visitsCompleted % 3 === 0 ? 3 : 2;
-  const totalItems = 6;
-  const distractorCount = totalItems - neededCount;
+  const totalItems =
+    typeof options?.totalCards === 'number' && options.totalCards >= 4 && options.totalCards <= 10
+      ? Math.round(options.totalCards)
+      : 6;
+  const neededCount =
+    totalItems <= 4 ? 2 : visitsCompleted % 3 === 0 ? 3 : 2;
+  const distractorCount = Math.max(1, totalItems - neededCount);
 
   const distractorLabels: string[] =
     topic === 'letter'
@@ -888,22 +1499,16 @@ export function evaluateBasketCount(
 export function evaluateDoorKnock(
   mission: VisitMission,
   knockCount: number
-): { status: 'waiting' | 'opened' | 'overshot'; message: string } {
-  if (knockCount === mission.targetCount) {
+): { status: 'waiting' | 'opened'; message: string } {
+  if (knockCount >= mission.targetCount) {
     return {
       status: 'opened',
       message: 'Тук-тук! Двері відчиняються!',
     };
   }
-  if (knockCount < mission.targetCount) {
-    return {
-      status: 'waiting',
-      message: `Стук ${knockCount} із ${mission.targetCount}`,
-    };
-  }
   return {
-    status: 'overshot',
-    message: 'Ой, забагато стуків! Спробуймо ще разок!',
+    status: 'waiting',
+    message: `Стук ${knockCount} із ${mission.targetCount}`,
   };
 }
 

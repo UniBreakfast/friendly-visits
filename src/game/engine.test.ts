@@ -20,13 +20,28 @@ import {
   inflectByGender,
 } from './data';
 import { prepareSpeechText, spokenLetterLabel, spokenNumberLabel } from '../utils/sound';
+import { TtsCatalog, TtsManifest, normalizeTtsKey, resolveTtsAudioUrl } from '../utils/ttsManifest';
+import { applyWordMarkToComment, extractWordSelection } from '../utils/ttsMarkup';
+import {
+  clearAllPuzzleDrafts,
+  clearPuzzleDraft,
+  clearVisitDraft,
+  loadPuzzleDraft,
+  loadVisitDraft,
+  normalizeAppSession,
+  savePuzzleDraft,
+  saveVisitDraft,
+} from './sessionStorage';
 import {
   PUZZLE_STAR_COST,
   buildJigsawPiecePath,
+  buildJigsawSeamPath,
   centerPositionsInTable,
   countUniqueGroups,
   createInitialScatteredPositions,
+  findTopPieceAtPoint,
   generateJigsawEdges,
+  keepLastSinglePiecesOnTop,
   getAllMemoryItems,
   getMemoryIdByImageUrl,
   getMemoryItemById,
@@ -39,9 +54,11 @@ import {
   makeOtherItemMemoryId,
   makeStoryMemoryId,
   makeVisitMemoryId,
+  normalizePurchasedPuzzles,
   normalizeUnlockedMemoryIds,
   shufflePuzzlePieces,
   snapAndMergeGroup,
+  snapGroupToBoardOrigin,
   tryPurchasePuzzle,
   unlockMemoryIds,
 } from './puzzles';
@@ -96,6 +113,19 @@ import {
   shouldShowStoryButton,
   updateReadStoryIds,
 } from './stories';
+import {
+  EDIBLE_TREAT_IDS,
+  createCompareChallenge,
+  createFairShareChallenge,
+  createFairShareState,
+  createMissingNumberChallenge,
+  evaluateCompareChoice,
+  evaluateFairShare,
+  evaluateMissingNumberChoice,
+  getFairSharePlateCounts,
+  moveNextTableTreatToPlate,
+  returnOnePlateTreatToTable,
+} from './mathTasks';
 import { STORY_ILLUSTRATIONS, getStoryIllustration } from './storyIllustrations';
 import {
   ANIMAL_SYLLABLES,
@@ -108,6 +138,12 @@ import {
 } from './syllables';
 import { detectSmartCropRect, scaleCropRect } from './smartCrop';
 import { isIOSUserAgent, isStandaloneDisplayMode } from '../utils/usePWAInstall';
+import { loadProgress, resetProgress, saveProgress } from './storage';
+import {
+  countActiveTasksForDifficulty,
+  createDefaultTaskSettings,
+  normalizeTaskSettings,
+} from './taskSettings';
 
 test('Ukrainian alphabet contains all 33 standard letters including Ґ, Є, І, Ї', () => {
   assert.equal(UKRAINIAN_ALPHABET.length, 33);
@@ -233,7 +269,7 @@ test('Evaluation helpers validate letters, basket count, and door knocks accurat
 
   assert.equal(evaluateDoorKnock(mission, 0).status, 'waiting');
   assert.equal(evaluateDoorKnock(mission, mission.targetCount).status, 'opened');
-  assert.equal(evaluateDoorKnock(mission, mission.targetCount + 1).status, 'overshot');
+  assert.equal(evaluateDoorKnock(mission, mission.targetCount + 1).status, 'opened');
 });
 
 test('Completing visits grants stars, two-way gifts, and unlocks new animal friends in randomized animalOrder', () => {
@@ -346,6 +382,13 @@ test('All 33 Ukrainian letters and numbers 1-10 have explicit spoken labels with
     prepareSpeechText('Порахуй частування і прибери зайві числа!'),
     'Порахуй частування і прибери\u0301 зайві числа!'
   );
+  assert.equal(prepareSpeechText('Ведмедик Топтижко'), 'Ведмедик Топти\u0301жко');
+  assert.equal(prepareSpeechText('для Топтижка і Топтижку'), 'для Топти\u0301жка і Топти\u0301жку');
+  assert.equal(prepareSpeechText('Привіт! Завітаймо у гості!'), 'Привіт! Завіта\u0301ймо у гості!');
+  assert.equal(prepareSpeechText('Завітаємо разом!'), 'Завіта\u0301ємо разом!');
+  assert.equal(prepareSpeechText('Мохова оселя'), 'Мо\u0301хова оселя');
+  assert.equal(prepareSpeechText('у Моховій оселі та Мохової оселі'), 'у Мо\u0301ховій оселі та Мо\u0301хової оселі');
+  assert.equal(prepareSpeechText('в Мохову оселю'), 'в Мо\u0301хову оселю');
   assert.equal(getTreatById('honey').treatWord, 'Медок');
   assert.equal(getTreatById('pear').accusativeTreatWord, 'грушку');
   assert.equal(getTreatById('pear').accusativeGiftTitle, 'соковиту грушку');
@@ -1570,26 +1613,82 @@ test('Memories gallery tracks 300 unique scenes with Інші category, aspect/s
   assert.equal(dup.reason, 'already_owned');
   assert.equal(dup.nextStars, bought.nextStars);
 
-  // Completion count increments cleanly
+  // Completion count increments cleanly and purchase assigns a persistent cutSeed
+  assert.ok(typeof bought.puzzle!.cutSeed === 'string' && bought.puzzle!.cutSeed.length > 0);
+  const normalizedWithSeed = normalizePurchasedPuzzles(bought.nextPurchasedPuzzles);
+  assert.equal(normalizedWithSeed[0].cutSeed, bought.puzzle!.cutSeed);
+  const legacySaved = [{ ...bought.puzzle!, cutSeed: undefined }];
+  assert.equal(normalizePurchasedPuzzles(legacySaved)[0].cutSeed, undefined);
+
   const completedList = incrementPuzzleCompleted(bought.nextPurchasedPuzzles, bought.puzzle!.id);
   assert.equal(completedList[0].completedCount, 1);
 
-  // Interlocking jigsaw edges match perfectly along every interior seam and stay flat on borders
+  // Interlocking organic jigsaw edges match perfectly along every interior seam and stay flat on borders
   const cols = 4;
   const rows = 3;
   const edges = generateJigsawEdges(cols, rows, 'test-seed');
+  const edgesOther = generateJigsawEdges(cols, rows, 'other-seed');
   assert.equal(edges.length, cols * rows);
+
+  // Verify organic variation exists across interior seams and differs between seeds
+  const rightProfiles = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols - 1; c++) {
+      rightProfiles.push(edges[r * cols + c].profiles!.right);
+    }
+  }
+  assert.ok(new Set(rightProfiles.map((p) => p.centerShift.toFixed(4))).size > 1);
+  assert.ok(new Set(rightProfiles.map((p) => p.widthScale.toFixed(4))).size > 1);
+  assert.ok(new Set(rightProfiles.map((p) => p.wave1.toFixed(4))).size > 1);
+  assert.notEqual(
+    JSON.stringify(edges[0].profiles!.right),
+    JSON.stringify(edgesOther[0].profiles!.right)
+  );
+
+  // Verify exact profile sharing, bounds within 0.21 * minDim, and exact reversed neighbor path points
+  const w = 120;
+  const h = 100;
+  const maxAllowedProtrusion = Math.min(w, h) * 0.21;
+  const extractCoords = (d: string): number[] =>
+    (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const e = edges[r * cols + c];
       if (r === 0) assert.equal(e.top, 0);
-      else assert.equal(e.top, -edges[(r - 1) * cols + c].bottom);
+      else {
+        assert.equal(e.top, -edges[(r - 1) * cols + c].bottom);
+        assert.equal(e.profiles!.top, edges[(r - 1) * cols + c].profiles!.bottom);
+      }
       if (c === 0) assert.equal(e.left, 0);
-      else assert.equal(e.left, -edges[r * cols + (c - 1)].right);
+      else {
+        assert.equal(e.left, -edges[r * cols + (c - 1)].right);
+        assert.equal(e.profiles!.left, edges[r * cols + (c - 1)].profiles!.right);
+      }
       if (r === rows - 1) assert.equal(e.bottom, 0);
       if (c === cols - 1) assert.equal(e.right, 0);
-      const pathStr = buildJigsawPiecePath(c * 100, r * 100, 100, 100, e);
+
+      const ox = c * w;
+      const oy = r * h;
+      const pathStr = buildJigsawPiecePath(ox, oy, w, h, e);
       assert.ok(pathStr.startsWith('M ') && pathStr.endsWith('Z'));
+
+      const coords = extractCoords(pathStr);
+      for (let i = 0; i < coords.length; i += 2) {
+        const px = coords[i];
+        const py = coords[i + 1];
+        assert.ok(px >= ox - maxAllowedProtrusion && px <= ox + w + maxAllowedProtrusion);
+        assert.ok(py >= oy - maxAllowedProtrusion && py <= oy + h + maxAllowedProtrusion);
+      }
+
+      if (c + 1 < cols) {
+        const rightSeam = buildJigsawSeamPath(ox, oy, w, h, 'right', e.right, e.profiles!.right);
+        assert.ok(pathStr.includes(rightSeam.slice(rightSeam.indexOf('C'))));
+      }
+      if (r + 1 < rows) {
+        const bottomSeam = buildJigsawSeamPath(ox, oy, w, h, 'bottom', e.bottom, e.profiles!.bottom);
+        assert.ok(pathStr.includes(bottomSeam.slice(bottomSeam.indexOf('C'))));
+      }
     }
   }
 
@@ -1617,6 +1716,10 @@ test('Memories gallery tracks 300 unique scenes with Інші category, aspect/s
   const noSnap = snapAndMergeGroup(basePos, [0, 1, 2, 3], 3, 2, 2, 100, 100, 30);
   assert.equal(noSnap.snapped, false);
 
+  const blockedSnap = snapAndMergeGroup(basePos, [0, 1, 2, 3], 1, 2, 2, 100, 100, 30, new Set([0]));
+  assert.equal(blockedSnap.snapped, false);
+  assert.equal(countUniqueGroups(blockedSnap.groupIds), 4);
+
   const snap1 = snapAndMergeGroup(basePos, [0, 1, 2, 3], 1, 2, 2, 100, 100, 30);
   assert.equal(snap1.snapped, true);
   assert.equal(snap1.groupIds[0], snap1.groupIds[1]);
@@ -1634,6 +1737,27 @@ test('Memories gallery tracks 300 unique scenes with Інші category, aspect/s
   const snap2 = snapAndMergeGroup(readyFinal, [1, 1, 2, 2], 1, 2, 2, 100, 100, 30);
   assert.equal(snap2.snapped, true);
   assert.equal(countUniqueGroups(snap2.groupIds), 1);
+
+  // Snapping directly onto the hint projection origin works both solo and merging with an already-placed neighbor
+  const ghostPositions = [
+    { x: 50, y: 40 }, // already sitting at ghost slot (50, 40)
+    { x: 162, y: 52 }, // near its ghost slot (150, 40)
+    { x: 400, y: 400 },
+    { x: 160, y: 150 }, // near its ghost slot (150, 140), no orthogonal neighbor yet
+  ];
+  const ghostSolo = snapGroupToBoardOrigin(ghostPositions, [0, 1, 2, 3], 3, 2, 2, 100, 100, 50, 40, 30);
+  assert.equal(ghostSolo.snapped, true);
+  assert.equal(ghostSolo.mergedGroupCount, 0);
+  assert.deepEqual(ghostSolo.positions[3], { x: 150, y: 140 });
+
+  const ghostMerge = snapGroupToBoardOrigin(ghostPositions, [0, 1, 2, 3], 1, 2, 2, 100, 100, 50, 40, 30);
+  assert.equal(ghostMerge.snapped, true);
+  assert.equal(ghostMerge.mergedGroupCount, 1);
+  assert.equal(ghostMerge.groupIds[0], ghostMerge.groupIds[1]);
+  assert.deepEqual(ghostMerge.positions[1], { x: 150, y: 40 });
+
+  const ghostMiss = snapGroupToBoardOrigin(ghostPositions, [0, 1, 2, 3], 2, 2, 2, 100, 100, 50, 40, 30);
+  assert.equal(ghostMiss.snapped, false);
 
   const centered = centerPositionsInTable(snap2.positions, 600, 600, 100, 100);
   assert.equal(centered[0].x, 200);
@@ -1793,31 +1917,40 @@ test('detectSmartCropRect and scaleCropRect trim margins/frames cleanly without 
   assert.equal(fullCrop.wasCropped, false);
   assert.deepEqual({ x: fullCrop.x, y: fullCrop.y, width: fullCrop.width, height: fullCrop.height }, { x: 0, y: 0, width: w, height: h });
 
-  // 2. Cream margin around painted interior -> cleanly trimmed on all 4 sides
+  // 2. Cream margin around painted interior -> trimmed on all 4 sides while leaving generous breathing margins
   const creamMargin = makeBuffer(w, h, [246, 239, 224]);
   paintRect(creamMargin, w, 18, 12, 180, 136, [95, 135, 78], true);
   const marginCrop = detectSmartCropRect(creamMargin, w, h);
   assert.equal(marginCrop.wasCropped, true);
-  assert.ok(marginCrop.x >= 16 && marginCrop.x <= 19, `x=${marginCrop.x}`);
-  assert.ok(marginCrop.y >= 10 && marginCrop.y <= 13, `y=${marginCrop.y}`);
-  assert.ok(marginCrop.x + marginCrop.width >= 179 && marginCrop.x + marginCrop.width <= 182);
-  assert.ok(marginCrop.y + marginCrop.height >= 135 && marginCrop.y + marginCrop.height <= 138);
+  assert.ok(marginCrop.x >= 7 && marginCrop.x <= 12, `x=${marginCrop.x}`);
+  assert.ok(marginCrop.y >= 4 && marginCrop.y <= 9, `y=${marginCrop.y}`);
+  assert.ok(marginCrop.x + marginCrop.width >= 186 && marginCrop.x + marginCrop.width <= 193);
+  assert.ok(marginCrop.y + marginCrop.height >= 140 && marginCrop.y + marginCrop.height <= 146);
 
-  // 3. Thin decorative ink frame surrounded by cream paper -> bridges frame line to the painting
+  // 3. Thin decorative ink frame surrounded by matching cream paper -> bridges frame line with a generous allowance
   const framed = makeBuffer(w, h, [248, 242, 228]);
   // 2px dark ink frame around [10..190, 8..142]
   paintRect(framed, w, 10, 8, 190, 10, [68, 52, 42]);
   paintRect(framed, w, 10, 140, 190, 142, [68, 52, 42]);
   paintRect(framed, w, 10, 8, 12, 142, [68, 52, 42]);
   paintRect(framed, w, 188, 8, 190, 142, [68, 52, 42]);
-  // Inner painting starts after 4px cream gap
+  // Inner painting starts after 4px matching cream gap
   paintRect(framed, w, 18, 16, 182, 134, [112, 92, 64], true);
   const framedCrop = detectSmartCropRect(framed, w, h);
   assert.equal(framedCrop.wasCropped, true);
-  assert.ok(framedCrop.x >= 15 && framedCrop.x <= 19, `framed x=${framedCrop.x}`);
-  assert.ok(framedCrop.y >= 13 && framedCrop.y <= 17, `framed y=${framedCrop.y}`);
+  assert.ok(framedCrop.x >= 7 && framedCrop.x <= 12, `framed x=${framedCrop.x}`);
+  assert.ok(framedCrop.y >= 6 && framedCrop.y <= 11, `framed y=${framedCrop.y}`);
 
-  // 4. Top/bottom-only cream bands with pale cool blue sky right below -> preserves sky and full left/right
+  // 3b. Scroll-like top ink lip enclosing noticeably warmer/darker parchment inside -> stops before the lip, never slices the scroll top
+  const scrollMap = makeBuffer(w, h, [249, 244, 232]);
+  paintRect(scrollMap, w, 16, 12, 184, 14, [110, 88, 66]); // top scroll lip
+  paintRect(scrollMap, w, 16, 14, 184, 28, [224, 208, 178]); // warmer parchment sky inside scroll (dist > 45 from outer cream)
+  paintRect(scrollMap, w, 16, 28, 184, 132, [82, 140, 152], true); // painted map body
+  const scrollCrop = detectSmartCropRect(scrollMap, w, h);
+  assert.equal(scrollCrop.wasCropped, true);
+  assert.ok(scrollCrop.y <= 9, `scroll top over-cropped: y=${scrollCrop.y}`);
+
+  // 4. Top/bottom-only cream bands with pale cool blue sky right below -> preserves sky, full left/right, and generous top/bottom allowance
   const topBottom = makeBuffer(w, h, [246, 239, 224]);
   paintRect(topBottom, w, 0, 22, w, 75, [202, 224, 244]); // pale cool blue sky (b - r = 42 > 12)
   paintRect(topBottom, w, 0, 75, w, 126, [88, 142, 74], true); // meadow to left/right edges
@@ -1825,8 +1958,8 @@ test('detectSmartCropRect and scaleCropRect trim margins/frames cleanly without 
   assert.equal(tbCrop.wasCropped, true);
   assert.equal(tbCrop.x, 0);
   assert.equal(tbCrop.width, w);
-  assert.ok(tbCrop.y >= 20 && tbCrop.y <= 23, `tb y=${tbCrop.y}`);
-  assert.ok(tbCrop.y + tbCrop.height >= 125 && tbCrop.y + tbCrop.height <= 128);
+  assert.ok(tbCrop.y >= 12 && tbCrop.y <= 17, `tb y=${tbCrop.y}`);
+  assert.ok(tbCrop.y + tbCrop.height >= 131 && tbCrop.y + tbCrop.height <= 137);
 
   // 5. scaleCropRect maps coordinates proportionally back to native image dimensions
   const scaled = scaleCropRect({ x: 20, y: 15, width: 160, height: 120, wasCropped: true }, 200, 150, 1200, 900);
@@ -1834,3 +1967,1137 @@ test('detectSmartCropRect and scaleCropRect trim margins/frames cleanly without 
   const untouched = scaleCropRect(fullCrop, w, h, 1200, 896);
   assert.deepEqual(untouched, { x: 0, y: 0, width: 1200, height: 896, wasCropped: false });
 });
+
+test('findTopPieceAtPoint checks top-to-bottom order, tab margins, and passes cutouts through to pieces underneath', () => {
+  const cellW = 100;
+  const cellH = 100;
+  const pieceGeoms = [
+    { origX: 0, origY: 0 },
+    { origX: 100, origY: 0 },
+    { origX: 200, origY: 0 },
+  ];
+  const positions = [
+    { x: 50, y: 50 }, // piece 0 (bottom)
+    { x: 60, y: 50 }, // piece 1 (middle, overlapping piece 0)
+    { x: 220, y: 50 }, // piece 2 (top, far right)
+  ];
+  const groupedPieces = new Map<number, number[]>([
+    [0, [0]],
+    [1, [1]],
+    [2, [2]],
+  ]);
+  const groupOrder = [0, 1, 2];
+
+  // Piece 1 has a cutout along its left edge (localX in [100..120], localY in [35..65]);
+  // piece 0 is solid everywhere including its right tab protruding to localX = 118.
+  const hit = (px: number, py: number) =>
+    findTopPieceAtPoint(
+      px,
+      py,
+      groupOrder,
+      groupedPieces,
+      positions,
+      pieceGeoms,
+      cellW,
+      cellH,
+      (id, localX, localY) => {
+        if (id === 0) return localX >= 0 && localX <= 118 && localY >= 0 && localY <= 100;
+        if (id === 1) {
+          const inCutout = localX >= 100 && localX <= 125 && localY >= 35 && localY <= 65;
+          return localX >= 100 && localX <= 200 && localY >= 0 && localY <= 100 && !inCutout;
+        }
+        return localX >= 200 && localX <= 300 && localY >= 0 && localY <= 100;
+      }
+    );
+
+  // Inside piece 1's cutout -> passes right through to piece 0 underneath!
+  assert.equal(hit(75, 100), 0);
+  // Solid region of piece 1 -> hits topmost piece 1
+  assert.equal(hit(120, 100), 1);
+  // Piece 0's protruding right tab (beyond both its own cellW box and piece 1's right edge) -> hits piece 0
+  assert.equal(hit(162, 100), 0);
+  // Also when piece 0 sits directly above piece 1, its right tab is still grabbable
+  const hitTop0 = findTopPieceAtPoint(
+    162,
+    100,
+    [1, 0, 2],
+    groupedPieces,
+    positions,
+    pieceGeoms,
+    cellW,
+    cellH,
+    (id, localX, localY) => {
+      if (id === 0) return localX >= 0 && localX <= 118 && localY >= 0 && localY <= 100;
+      return localX >= 100 && localX <= 200 && localY >= 0 && localY <= 100;
+    }
+  );
+  assert.equal(hitTop0, 0);
+  // Empty space -> null
+  assert.equal(hit(10, 10), null);
+});
+
+test('keepLastSinglePiecesOnTop keeps the last 1-3 unattached pieces in the top layers above assembled clusters', () => {
+  // 1 assembled cluster (group 0: 3 pieces) + 3 loose singles (3, 4, 5)
+  const threeLeftIds = [0, 0, 0, 3, 4, 5];
+  assert.deepEqual(
+    keepLastSinglePiecesOnTop([3, 4, 5, 0], threeLeftIds, 3),
+    [0, 3, 4, 5]
+  );
+
+  // 2 assembled clusters (groups 0 and 2) + 2 loose singles (4, 5) preserving relative order
+  const twoLeftIds = [0, 0, 2, 2, 4, 5];
+  assert.deepEqual(
+    keepLastSinglePiecesOnTop([5, 0, 4, 2], twoLeftIds, 3),
+    [0, 2, 5, 4]
+  );
+
+  // 1 last loose single buried beneath a big assembled cluster
+  const oneLeftIds = [0, 0, 0, 0, 0, 5];
+  assert.deepEqual(
+    keepLastSinglePiecesOnTop([5, 0], oneLeftIds, 3),
+    [0, 5]
+  );
+
+  // 4 loose singles remain -> normal resting order is preserved untouched
+  const fourLeftIds = [0, 0, 2, 3, 4, 5];
+  assert.deepEqual(
+    keepLastSinglePiecesOnTop([2, 3, 4, 5, 0], fourLeftIds, 3),
+    [2, 3, 4, 5, 0]
+  );
+
+  // All pieces still unattached -> unchanged
+  assert.deepEqual(
+    keepLastSinglePiecesOnTop([0, 1, 2, 3], [0, 1, 2, 3], 3),
+    [0, 1, 2, 3]
+  );
+});
+
+test('sessionStorage validates app session, visit draft, and puzzle drafts safely', () => {
+  const progress = createInitialProgress('toddler', () => 0.42);
+  const sampleMission = createVisitMission(
+    progress.unlockedAnimals[0]!,
+    progress.unlockedAnimals[1]!,
+    'toddler',
+    0,
+    () => 0.3
+  );
+
+  // normalizeAppSession normalizes paused -> playing, rejects unknown puzzle IDs, and fixes duplicate guest/host
+  const normalized = normalizeAppSession(
+    {
+      screen: 'paused',
+      selectedGuestId: progress.unlockedAnimals[0],
+      selectedHostId: progress.unlockedAnimals[0],
+      activeMission: sampleMission,
+      newlyUnlockedAnimalId: 'nonexistent',
+      showGallery: true,
+      activePuzzleId: 'missing-puzzle-id',
+    },
+    progress
+  );
+  assert.ok(normalized);
+  assert.equal(normalized.screen, 'playing');
+  assert.notEqual(normalized.selectedGuestId, normalized.selectedHostId);
+  assert.equal(normalized.activeMission?.id, sampleMission.id);
+  assert.equal(normalized.newlyUnlockedAnimalId, null);
+  assert.equal(normalized.showGallery, true);
+  assert.equal(normalized.activePuzzleId, null);
+
+  // Mock window.localStorage in Node test runtime
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    },
+  };
+
+  try {
+    // Visit draft round-trip and mission mismatch guard
+    const tray = createPackingTrayState(sampleMission.trayTotalCount);
+    tray.traySlots[0] = false;
+    tray.basketSlots[0] = 0;
+    saveVisitDraft({
+      missionId: sampleMission.id,
+      step: 'pack_letter',
+      packingTray: tray,
+      selectedPictureIds: ['opt-1'],
+      letterChallengeDone: true,
+      hostPrepIds: [],
+      hostPrepDone: false,
+      placedSyllableIds: [],
+      syllablesDone: false,
+      knockCount: 0,
+      doorOpened: false,
+      mistakesCount: 1,
+      chosenStoryId: null,
+      celebrated: false,
+    });
+    const loadedDraft = loadVisitDraft(sampleMission);
+    assert.ok(loadedDraft);
+    assert.equal(loadedDraft.step, 'pack_letter');
+    assert.equal(loadedDraft.letterChallengeDone, true);
+    assert.deepEqual(loadedDraft.packingTray, tray);
+    assert.deepEqual(loadedDraft.selectedPictureIds, ['opt-1']);
+    assert.equal(loadVisitDraft({ ...sampleMission, id: 'other-mission' }), null);
+    clearVisitDraft();
+    assert.equal(loadVisitDraft(sampleMission), null);
+
+    // Puzzle draft round-trip, validation, clearing, and cap at 10
+    savePuzzleDraft({
+      puzzleId: 'puz-1',
+      tableW: 800,
+      tableH: 600,
+      cellW: 120,
+      cellH: 100,
+      positions: [
+        { x: 10, y: 20 },
+        { x: 150, y: 40 },
+        { x: 20, y: 180 },
+        { x: 200, y: 200 },
+      ],
+      groupIds: [0, 0, 2, 3],
+      groupOrder: [2, 3, 0, 1],
+      showHint: true,
+      updatedAt: 100,
+    });
+    const loadedPuzzle = loadPuzzleDraft('puz-1', 4);
+    assert.ok(loadedPuzzle);
+    assert.equal(loadedPuzzle.showHint, true);
+    assert.deepEqual(loadedPuzzle.groupIds, [0, 0, 2, 3]);
+    assert.deepEqual(loadedPuzzle.groupOrder, [2, 3, 0]);
+    assert.equal(loadPuzzleDraft('puz-1', 6), null);
+
+    // Merged draft where groupOrder already shrunk (matches real PuzzleGameModal behavior)
+    savePuzzleDraft({
+      puzzleId: 'puz-merged',
+      tableW: 800,
+      tableH: 600,
+      cellW: 120,
+      cellH: 100,
+      positions: [
+        { x: 10, y: 20 },
+        { x: 130, y: 20 },
+        { x: 20, y: 180 },
+        { x: 200, y: 200 },
+      ],
+      groupIds: [0, 0, 2, 2],
+      groupOrder: [2, 0],
+      showHint: false,
+      updatedAt: 200,
+    });
+    const loadedMerged = loadPuzzleDraft('puz-merged', 4);
+    assert.ok(loadedMerged);
+    assert.deepEqual(loadedMerged.groupOrder, [2, 0]);
+    assert.deepEqual(loadedMerged.groupIds, [0, 0, 2, 2]);
+    clearPuzzleDraft('puz-merged');
+
+    clearPuzzleDraft('puz-1');
+    assert.equal(loadPuzzleDraft('puz-1', 4), null);
+
+    for (let i = 0; i < 12; i++) {
+      savePuzzleDraft({
+        puzzleId: `puz-${i}`,
+        tableW: 800,
+        tableH: 600,
+        cellW: 100,
+        cellH: 100,
+        positions: [{ x: i, y: i }],
+        groupIds: [0],
+        groupOrder: [0],
+        showHint: false,
+        updatedAt: i,
+      });
+    }
+    const storedDrafts = JSON.parse(store.get('zviryata_v_gosti_puzzle_drafts_v1') ?? '{}');
+    assert.equal(Object.keys(storedDrafts).length, 10);
+
+    clearAllPuzzleDrafts();
+    assert.equal(loadPuzzleDraft('puz-11', 1), null);
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  }
+});
+
+test('Ostap TTS manifest and catalog stay complete and normalizeTtsKey strips stress marks and commas', () => {
+  assert.equal(
+    normalizeTtsKey('  Мо\u0301хова,   завіта\u0301ймо  до  лісу  '),
+    'Мохова завітаймо до лісу'
+  );
+  assert.equal(normalizeTtsKey('Цуке\u0301рка,   Топти\u0301жко'), 'Цукерка Топтижко');
+
+  const manifestPath = path.join(process.cwd(), 'public/assets/audio/tts/manifest.json');
+  const catalogPath = path.join(process.cwd(), 'public/assets/audio/tts/catalog.json');
+  assert.ok(fs.existsSync(manifestPath), 'Missing public/assets/audio/tts/manifest.json');
+  assert.ok(fs.existsSync(catalogPath), 'Missing public/assets/audio/tts/catalog.json');
+
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as TtsManifest;
+  const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8')) as TtsCatalog;
+  assert.equal(manifest.voice, 'uk-UA-OstapNeural');
+  assert.equal(catalog.voice, 'uk-UA-OstapNeural');
+  assert.equal(Object.keys(manifest.entries).length, 1507);
+  assert.equal(catalog.items.length, 1507);
+  assert.ok(
+    catalog.items.every((item) => !/на літеру (И|М’який знак)/.test(item.displayText)),
+    'Contains-mode letters (И, Ь) must not have "на літеру" hints'
+  );
+
+  // B1 compare prompts and feedback chunks must resolve cleanly without animal/treat names
+  for (const mode of ['tap_plate', 'signs'] as const) {
+    for (const questionKind of ['more', 'less'] as const) {
+      for (const allowEqual of [false, true]) {
+        const ch = createCompareChallenge('bunny', 'bear', () => 0.1, {
+          minNumber: 1,
+          maxNumber: 10,
+          mode,
+          questionKind,
+          allowEqual,
+          treatId: 'apple',
+        });
+        assert.ok(
+          resolveTtsAudioUrl(manifest, ch.spokenPrompt),
+          `Missing B1 TTS prompt: ${ch.spokenPrompt}`
+        );
+        const rightRes = evaluateCompareChoice(
+          ch,
+          ch.correctRelation === 'equal'
+            ? 'equal'
+            : mode === 'signs'
+              ? ch.correctRelation === 'left_more'
+                ? 'left'
+                : 'right'
+              : questionKind === 'more'
+                ? ch.correctRelation === 'left_more'
+                  ? 'left'
+                  : 'right'
+                : ch.correctRelation === 'left_more'
+                  ? 'right'
+                  : 'left'
+        );
+        for (const chunk of rightRes.spokenChunks) {
+          assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing B1 TTS chunk: ${chunk}`);
+        }
+        const wrongRes = evaluateCompareChoice(ch, ch.correctRelation === 'left_more' ? 'right' : 'left');
+        if (!wrongRes.correct) {
+          for (const chunk of wrongRes.spokenChunks) {
+            assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing B1 TTS wrong chunk: ${chunk}`);
+          }
+        }
+      }
+    }
+  }
+  const eqCompare = {
+    leftCount: 4,
+    rightCount: 4,
+    treatId: 'apple' as const,
+    mode: 'signs' as const,
+    questionKind: 'more' as const,
+    allowEqual: true,
+    correctRelation: 'equal' as const,
+    spokenPrompt: 'Порівняй кількість смаколиків! Обери потрібний знак!',
+  };
+  for (const chunk of evaluateCompareChoice(eqCompare, 'equal').spokenChunks) {
+    assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing B1 equal TTS chunk: ${chunk}`);
+  }
+
+  // B2 missing_number prompts and feedback chunks must resolve cleanly
+  for (const step of [1, 2] as const) {
+    for (const position of ['left', 'middle', 'right'] as const) {
+      const ch = createMissingNumberChallenge(() => 0.3, {
+        minNumber: 1,
+        maxNumber: 10,
+        step,
+        position,
+        choiceCount: 3,
+      });
+      assert.ok(
+        resolveTtsAudioUrl(manifest, ch.spokenPrompt),
+        `Missing B2 TTS prompt: ${ch.spokenPrompt}`
+      );
+      for (const chunk of evaluateMissingNumberChoice(ch, ch.answer).spokenChunks) {
+        assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing B2 TTS right chunk: ${chunk}`);
+      }
+      const wrongChoice = ch.choices.find((n) => n !== ch.answer) ?? (ch.answer === 1 ? 2 : 1);
+      for (const chunk of evaluateMissingNumberChoice(ch, wrongChoice).spokenChunks) {
+        assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing B2 TTS wrong chunk: ${chunk}`);
+      }
+    }
+  }
+
+  // B3 fair_share prompts and feedback chunks must resolve cleanly
+  for (const plateCount of [2, 3] as const) {
+    for (const allowRemainder of [false, true]) {
+      const ch = createFairShareChallenge('bunny', 'bear', () => 0.2, {
+        plateCount,
+        maxTotal: 12,
+        allowRemainder,
+      });
+      assert.ok(
+        resolveTtsAudioUrl(manifest, ch.spokenPrompt),
+        `Missing B3 TTS prompt: ${ch.spokenPrompt}`
+      );
+      // Correct share state
+      const solvedState = {
+        itemLocations: Array.from({ length: ch.totalCount }, (_, i) =>
+          i < ch.perPlate * ch.plateCount ? i % ch.plateCount : ('table' as const)
+        ),
+      };
+      for (const chunk of evaluateFairShare(ch, solvedState).spokenChunks) {
+        assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing B3 TTS right chunk: ${chunk}`);
+      }
+      // Incomplete share state (all on table)
+      for (const chunk of evaluateFairShare(ch, createFairShareState(ch.totalCount)).spokenChunks) {
+        assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing B3 TTS incomplete chunk: ${chunk}`);
+      }
+    }
+  }
+
+  const sampleItem = catalog.items[0];
+  assert.ok(sampleItem);
+  assert.equal(
+    resolveTtsAudioUrl(manifest, sampleItem.displayText),
+    `/assets/audio/tts/${sampleItem.file}`
+  );
+  assert.equal(
+    resolveTtsAudioUrl(manifest, `${sampleItem.displayText.replace(' ', ', ')}`),
+    `/assets/audio/tts/${sampleItem.file}`
+  );
+  assert.equal(resolveTtsAudioUrl(null, sampleItem.displayText), null);
+  assert.equal(resolveTtsAudioUrl(manifest, 'неіснуюча тестова фраза 99999'), null);
+});
+
+test('ttsMarkup extracts single Ukrainian words and merges [stress] and {weaken} marks cleanly in comments', () => {
+  const phrase = 'Це лісовий компас!';
+  const kom = extractWordSelection(phrase, 11, 14);
+  assert.deepEqual(kom, { word: 'компас', relStart: 0, relEnd: 3, fragment: 'ком' });
+
+  const pas = extractWordSelection(phrase, 14, 17);
+  assert.deepEqual(pas, { word: 'компас', relStart: 3, relEnd: 6, fragment: 'пас' });
+
+  // Cross-word selection or punctuation-only selection is rejected
+  assert.equal(extractWordSelection(phrase, 8, 13), null);
+  assert.equal(extractWordSelection(phrase, 17, 18), null);
+
+  let note = applyWordMarkToComment('', kom!, 'stress');
+  assert.equal(note, '[ком]пас');
+
+  // Merging weaken onto same word combines cleanly without duplicating the word
+  note = applyWordMarkToComment(note, pas!, 'weaken');
+  assert.equal(note, '[ком]{пас}');
+
+  // Adding a second word keeps both marked words
+  const lis = extractWordSelection(phrase, 3, 6)!;
+  note = applyWordMarkToComment(note, lis, 'stress');
+  assert.equal(note, '[ком]{пас} [ліс]овий');
+
+  // Existing free-text note is preserved after separator
+  const withText = applyWordMarkToComment('дивне звучання', kom!, 'stress');
+  assert.equal(withText, '[ком]пас · дивне звучання');
+  const mergedWithText = applyWordMarkToComment(withText, pas!, 'weaken');
+  assert.equal(mergedWithText, '[ком]{пас} · дивне звучання');
+});
+
+test('taskSettings normalizes invalid bounds, persists across resetProgress, and guards empty configs', () => {
+  const normalized = normalizeTaskSettings({
+    letter: { chooseLetterEnabled: false, pickPicturesEnabled: false, choiceCount: 99, pictureTargetCount: 5, pool: 'bad' },
+    packCount: { enabled: false, minNumber: 8, maxNumber: 3, extraTreats: 9 },
+    hostPrep: {
+      clearExtrasEnabled: false,
+      setTableEnabled: false,
+      availability: 'invalid',
+      topics: { letter: false, number: false },
+      totalCards: 99,
+    },
+    syllables: {
+      enabled: false,
+      availability: 'always',
+      kinds: { house: false, guest: false, host: false, treat: false, return_gift: false },
+      distractorCount: 12,
+    },
+    compare: { enabled: false },
+    missingNumber: { enabled: false },
+    fairShare: { enabled: false },
+    door: { knocksEnabled: false, numberMatchEnabled: false, numberChoiceCount: 1 },
+  });
+
+  // Clamped defaults and safe fallbacks
+  assert.equal(normalized.letter.choiceCount, 'auto');
+  assert.equal(normalized.letter.pictureTargetCount, 'auto');
+  assert.equal(normalized.letter.pool, 'auto');
+  assert.ok(
+    (normalized.packCount.minNumber as number) <= (normalized.packCount.maxNumber as number)
+  );
+  assert.equal(normalized.packCount.extraTreats, 2);
+  assert.equal(normalized.hostPrep.availability, 'explorer_only');
+  assert.equal(normalized.hostPrep.topics.letter, true);
+  assert.equal(normalized.hostPrep.totalCards, 6);
+  assert.equal(normalized.syllables.kinds.house, true);
+  assert.equal(normalized.syllables.distractorCount, 'auto');
+  assert.equal(normalized.door.numberChoiceCount, 'auto');
+  // Never allows zero active tasks overall
+  assert.equal(normalized.packCount.enabled, true);
+  assert.ok(countActiveTasksForDifficulty(normalized, 'toddler') >= 1);
+
+  // Mock window.localStorage to verify persistence across resetProgress
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    },
+  };
+  try {
+    const custom = createDefaultTaskSettings();
+    custom.packCount.minNumber = 4;
+    custom.packCount.maxNumber = 7;
+    custom.letter.choiceCount = 5;
+    saveProgress({
+      ...loadProgress(),
+      taskSettings: custom,
+    });
+    const loaded = loadProgress();
+    assert.equal(loaded.taskSettings.packCount.minNumber, 4);
+    assert.equal(loaded.taskSettings.packCount.maxNumber, 7);
+    assert.equal(loaded.taskSettings.letter.choiceCount, 5);
+
+    const afterReset = resetProgress('explorer');
+    assert.equal(afterReset.taskSettings.packCount.minNumber, 4);
+    assert.equal(afterReset.taskSettings.packCount.maxNumber, 7);
+    assert.equal(afterReset.taskSettings.letter.choiceCount, 5);
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  }
+});
+
+test('createVisitMission honors custom taskSettings including ranges, counts, pools, step 4 availability, and skipped stages', () => {
+  const custom = createDefaultTaskSettings();
+  custom.letter.chooseLetterEnabled = false;
+  custom.letter.pickPicturesEnabled = true;
+  custom.letter.choiceCount = 6;
+  custom.letter.pictureTargetCount = 3;
+  custom.letter.pool = 'all';
+  custom.packCount.minNumber = 6;
+  custom.packCount.maxNumber = 8;
+  custom.packCount.extraTreats = 1;
+  custom.hostPrep.availability = 'always';
+  custom.hostPrep.clearExtrasEnabled = false;
+  custom.hostPrep.setTableEnabled = true;
+  custom.hostPrep.topics = { letter: false, number: true };
+  custom.hostPrep.totalCards = 4;
+  custom.syllables.enabled = false;
+  custom.door.knocksEnabled = false;
+  custom.door.numberMatchEnabled = true;
+  custom.door.numberChoiceCount = 5;
+
+  const mission = createVisitMission(
+    'bunny',
+    'bear',
+    'toddler',
+    0,
+    () => 0.5,
+    0,
+    0,
+    [],
+    custom
+  );
+
+  assert.equal(mission.skipLetterStep, undefined);
+  assert.equal(mission.letterChallengeType, 'pick_pictures');
+  assert.equal(mission.letterChoices.length, 6);
+  assert.equal(mission.letterPictureTargetCount, 3);
+  assert.ok(mission.targetCount >= 6 && mission.targetCount <= 8);
+  assert.equal(mission.trayTotalCount, mission.targetCount + 1);
+  assert.equal(mission.explorerStep4Type, 'host_prep');
+  assert.ok(mission.hostPrep);
+  assert.equal(mission.hostPrep.mode, 'set_table');
+  assert.equal(mission.hostPrep.topic, 'number');
+  assert.equal(mission.hostPrep.items.length, 4);
+  assert.equal(mission.syllableChallenge, null);
+  assert.equal(mission.doorChallengeType, 'number_match');
+  assert.equal(mission.doorNumberChoices.length, 5);
+  assert.ok(mission.doorNumberChoices.includes(mission.targetCount));
+
+  // Verify syllables-only mode skips letter, pack_count, and door cleanly
+  const syllablesOnly = createDefaultTaskSettings();
+  syllablesOnly.letter.chooseLetterEnabled = false;
+  syllablesOnly.letter.pickPicturesEnabled = false;
+  syllablesOnly.packCount.enabled = false;
+  syllablesOnly.hostPrep.clearExtrasEnabled = false;
+  syllablesOnly.hostPrep.setTableEnabled = false;
+  syllablesOnly.syllables.enabled = true;
+  syllablesOnly.syllables.availability = 'always';
+  syllablesOnly.syllables.kinds = {
+    house: false,
+    guest: true,
+    host: false,
+    treat: false,
+    return_gift: false,
+  };
+  syllablesOnly.syllables.distractorCount = 3;
+  syllablesOnly.door.knocksEnabled = false;
+  syllablesOnly.door.numberMatchEnabled = false;
+
+  const sylMission = createVisitMission(
+    'bunny',
+    'bear',
+    'toddler',
+    0,
+    () => 0.4,
+    0,
+    0,
+    [],
+    syllablesOnly
+  );
+  assert.equal(sylMission.skipLetterStep, true);
+  assert.equal(sylMission.skipPackCountStep, true);
+  assert.equal(sylMission.skipDoorStep, true);
+  assert.equal(sylMission.explorerStep4Type, 'syllables');
+  assert.ok(sylMission.syllableChallenge);
+  assert.equal(sylMission.syllableChallenge.kind, 'guest');
+  assert.equal(
+    sylMission.syllableChallenge.tiles.length,
+    sylMission.syllableChallenge.flatSyllables.length + 3
+  );
+});
+
+test('B1 compare challenge handles tap_plate, signs, more/less, and equal relations', () => {
+  const lessChallenge = createCompareChallenge('bunny', 'bear', () => 0.1, {
+    minNumber: 1,
+    maxNumber: 6,
+    mode: 'tap_plate',
+    allowEqual: false,
+    questionKind: 'less',
+    treatId: 'apple',
+  });
+  assert.equal(lessChallenge.mode, 'tap_plate');
+  assert.equal(lessChallenge.questionKind, 'less');
+  assert.notEqual(lessChallenge.leftCount, lessChallenge.rightCount);
+  const lessExpected =
+    lessChallenge.leftCount < lessChallenge.rightCount ? 'left' : 'right';
+  const lessWrong = lessExpected === 'left' ? 'right' : 'left';
+  assert.equal(evaluateCompareChoice(lessChallenge, lessExpected).correct, true);
+  assert.equal(evaluateCompareChoice(lessChallenge, lessWrong).correct, false);
+
+  const moreChallenge = createCompareChallenge('fox', 'owl', () => 0.7, {
+    minNumber: 2,
+    maxNumber: 8,
+    mode: 'tap_plate',
+    allowEqual: false,
+    questionKind: 'more',
+    treatId: 'pear',
+  });
+  const moreExpected =
+    moreChallenge.leftCount > moreChallenge.rightCount ? 'left' : 'right';
+  assert.equal(evaluateCompareChoice(moreChallenge, moreExpected).correct, true);
+  assert.equal(evaluateCompareChoice(moreChallenge, 'equal').correct, false);
+
+  // Force equal branch (rng < 0.25)
+  const equalChallenge = createCompareChallenge('bunny', 'hedgehog', () => 0.05, {
+    minNumber: 2,
+    maxNumber: 5,
+    mode: 'signs',
+    allowEqual: true,
+    treatId: 'berry',
+  });
+  assert.equal(equalChallenge.correctRelation, 'equal');
+  assert.equal(equalChallenge.leftCount, equalChallenge.rightCount);
+  assert.equal(evaluateCompareChoice(equalChallenge, 'equal').correct, true);
+  assert.equal(evaluateCompareChoice(equalChallenge, 'left').correct, false);
+  assert.equal(evaluateCompareChoice(equalChallenge, 'right').correct, false);
+
+  // Non-equal in signs mode
+  const signChallenge = createCompareChallenge('bunny', 'bear', () => 0.6, {
+    minNumber: 1,
+    maxNumber: 10,
+    mode: 'signs',
+    allowEqual: false,
+    treatId: 'honey',
+  });
+  const signExpected =
+    signChallenge.correctRelation === 'left_more' ? 'left' : 'right';
+  assert.equal(evaluateCompareChoice(signChallenge, signExpected).correct, true);
+  assert.equal(
+    evaluateCompareChoice(signChallenge, signExpected === 'left' ? 'right' : 'left').correct,
+    false
+  );
+});
+
+test('B2 missing number challenge supports positions, step 1/2, narrow-range fallback, and evaluation', () => {
+  for (const pos of ['left', 'middle', 'right'] as const) {
+    const ch = createMissingNumberChallenge(() => 0.3, {
+      minNumber: 2,
+      maxNumber: 9,
+      step: 1,
+      position: pos,
+      choiceCount: 4,
+    });
+    assert.equal(ch.position, pos);
+    assert.equal(ch.sequence.length, 3);
+    assert.equal(ch.sequence.filter((v) => v === null).length, 1);
+    const expectedIdx = pos === 'left' ? 0 : pos === 'middle' ? 1 : 2;
+    assert.equal(ch.missingIndex, expectedIdx);
+    assert.equal(ch.sequence[expectedIdx], null);
+    assert.equal(ch.choices.length, 4);
+    assert.equal(new Set(ch.choices).size, 4);
+    assert.ok(ch.choices.includes(ch.answer));
+    assert.equal(evaluateMissingNumberChoice(ch, ch.answer).correct, true);
+    const wrong = ch.choices.find((n) => n !== ch.answer)!;
+    assert.equal(evaluateMissingNumberChoice(ch, wrong).correct, false);
+    if (pos === 'left') {
+      assert.ok(ch.spokenPrompt.includes(`перед числом ${ch.sequence[1]}`));
+    } else if (pos === 'middle') {
+      assert.ok(ch.spokenPrompt.includes(`між числами ${ch.sequence[0]} і ${ch.sequence[2]}`));
+    } else {
+      assert.ok(ch.spokenPrompt.includes(`після числа ${ch.sequence[1]}`));
+    }
+  }
+
+  // Step 2 produces arithmetic progression of step 2
+  const step2 = createMissingNumberChallenge(() => 0.2, {
+    minNumber: 1,
+    maxNumber: 10,
+    step: 2,
+    position: 'middle',
+    choiceCount: 5,
+  });
+  assert.equal(step2.step, 2);
+  assert.equal(step2.sequence[2]! - step2.sequence[0]!, 4);
+  assert.equal(step2.answer, step2.sequence[0]! + 2);
+  assert.equal(step2.choices.length, 5);
+
+  // Narrow range where step=2 cannot fit falls back safely to step=1
+  const narrow = createMissingNumberChallenge(() => 0.5, {
+    minNumber: 3,
+    maxNumber: 5,
+    step: 2,
+    position: 'left',
+    choiceCount: 4,
+  });
+  assert.equal(narrow.step, 1);
+  assert.equal(narrow.sequence[1], 4);
+  assert.equal(narrow.sequence[2], 5);
+  assert.equal(narrow.answer, 3);
+  assert.equal(narrow.choices.length, 4);
+});
+
+test('B3 fair share challenge manages state transitions, exact division, and remainders', () => {
+  // Check accusative forms for animals used on the invitation card
+  assert.equal(getAnimalById('fox').accusativeName, 'Лисичку');
+  assert.equal(getAnimalById('squirrel').accusativeName, 'Білочку');
+  assert.equal(getAnimalById('mouse').accusativeName, 'Мишку');
+  assert.equal(getAnimalById('owl').accusativeName, 'Совеня');
+  assert.equal(getAnimalById('deer').accusativeName, 'Оленятко');
+  assert.equal(getAnimalById('bunny').accusativeName, 'Зайчика');
+  assert.equal(getAnimalById('bear').accusativeName, 'Ведмедика');
+  assert.equal(getAnimalById('hedgehog').accusativeName, 'Їжачка');
+  assert.equal(getAnimalById('badger').accusativeName, 'Борсучка');
+
+  const exact = createFairShareChallenge('bunny', 'bear', () => 0.5, {
+    plateCount: 2,
+    maxTotal: 8,
+    allowRemainder: false,
+    treatId: 'cookie',
+  });
+  assert.equal(exact.plateCount, 2);
+  assert.equal(exact.expectedRemainder, 0);
+  assert.equal(exact.totalCount % 2, 0);
+  assert.equal(exact.helperAnimalIds.length, 2);
+  assert.ok(exact.spokenPrompt.includes('Поділи смаколики порівну на дві тарілки'));
+  assert.ok(!exact.spokenPrompt.includes('на 2 тарілки'));
+  assert.ok(!exact.spokenPrompt.includes(getTreatById('cookie').giftTitle));
+  assert.ok(!EDIBLE_TREAT_IDS.includes('book'));
+  assert.ok(!EDIBLE_TREAT_IDS.includes('bell'));
+  assert.ok(!EDIBLE_TREAT_IDS.includes('sled'));
+
+  // Sweep rng values to confirm random B1/B3 treats are always edible
+  for (let i = 0; i < 20; i++) {
+    const r = i / 20;
+    const sampledFair = createFairShareChallenge('bunny', 'bear', () => r, {
+      plateCount: 2,
+      maxTotal: 6,
+      allowRemainder: false,
+    });
+    assert.ok(EDIBLE_TREAT_IDS.includes(sampledFair.treatId));
+    const sampledCmp = createCompareChallenge('bunny', 'bear', () => r, {
+      minNumber: 1,
+      maxNumber: 5,
+      mode: 'tap_plate',
+      allowEqual: false,
+    });
+    assert.ok(EDIBLE_TREAT_IDS.includes(sampledCmp.treatId));
+  }
+
+  // Explicitly passing an inedible treat (like Owl's book) still picks an edible treat
+  const owlFair = createFairShareChallenge('owl', 'bear', () => 0.25, {
+    plateCount: 2,
+    maxTotal: 6,
+    allowRemainder: false,
+    treatId: 'book',
+  });
+  assert.ok(EDIBLE_TREAT_IDS.includes(owlFair.treatId));
+  const owlCompare = createCompareChallenge('owl', 'bear', () => 0.4, {
+    minNumber: 1,
+    maxNumber: 5,
+    mode: 'tap_plate',
+    allowEqual: false,
+    treatId: 'book',
+  });
+  assert.ok(EDIBLE_TREAT_IDS.includes(owlCompare.treatId));
+
+  let state = createFairShareState(exact.totalCount);
+  assert.equal(evaluateFairShare(exact, state).correct, false);
+
+  for (let i = 0; i < exact.perPlate; i++) {
+    state = moveNextTableTreatToPlate(state, 0, 2).nextState;
+    state = moveNextTableTreatToPlate(state, 1, 2).nextState;
+  }
+  assert.deepEqual(getFairSharePlateCounts(state, 2), {
+    plateCounts: [exact.perPlate, exact.perPlate],
+    tableCount: 0,
+  });
+  assert.equal(evaluateFairShare(exact, state).correct, true);
+
+  // Moving one from plate 1 to plate 0 makes it uneven
+  state = returnOnePlateTreatToTable(state, 1).nextState;
+  state = moveNextTableTreatToPlate(state, 0, 2).nextState;
+  assert.equal(evaluateFairShare(exact, state).correct, false);
+
+  // Remainder case with 3 plates (2 animals + "Лишити на потім")
+  const withRem = createFairShareChallenge('bunny', 'bear', () => 0.1, {
+    plateCount: 3,
+    maxTotal: 10,
+    allowRemainder: true,
+    treatId: 'apple',
+  });
+  assert.equal(withRem.plateCount, 3);
+  assert.deepEqual(withRem.helperAnimalIds, ['bunny', 'bear']);
+  assert.ok(withRem.spokenPrompt.includes('Поділи смаколики порівну на три тарілки для друзів!'));
+  assert.ok(!withRem.spokenPrompt.includes('лишити на потім'));
+
+  let remState = createFairShareState(withRem.totalCount);
+  for (let p = 0; p < 3; p++) {
+    for (let k = 0; k < withRem.perPlate; k++) {
+      remState = moveNextTableTreatToPlate(remState, p, 3).nextState;
+    }
+  }
+  assert.deepEqual(getFairSharePlateCounts(remState, 3), {
+    plateCounts: [withRem.perPlate, withRem.perPlate, withRem.perPlate],
+    tableCount: withRem.expectedRemainder,
+  });
+  assert.equal(evaluateFairShare(withRem, remState).correct, true);
+
+  if (withRem.expectedRemainder > 0) {
+    const extraOnFirst = moveNextTableTreatToPlate(remState, 0, 3).nextState;
+    assert.equal(evaluateFairShare(withRem, extraOnFirst).correct, false);
+  }
+});
+
+test('createVisitMission supports running B1, B2, and B3 solo and normalizes math settings', () => {
+  const disableAll = () => {
+    const s = createDefaultTaskSettings();
+    s.letter.chooseLetterEnabled = false;
+    s.letter.pickPicturesEnabled = false;
+    s.packCount.enabled = false;
+    s.hostPrep.clearExtrasEnabled = false;
+    s.hostPrep.setTableEnabled = false;
+    s.syllables.enabled = false;
+    s.door.knocksEnabled = false;
+    s.door.numberMatchEnabled = false;
+    s.compare.enabled = false;
+    s.missingNumber.enabled = false;
+    s.fairShare.enabled = false;
+    return s;
+  };
+
+  const compareOnly = disableAll();
+  compareOnly.compare.enabled = true;
+  compareOnly.compare.availability = 'always';
+  compareOnly.compare.mode = 'signs';
+  compareOnly.compare.minNumber = 2;
+  compareOnly.compare.maxNumber = 6;
+  const mCompare = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.4, 0, 0, [], compareOnly);
+  assert.equal(mCompare.skipLetterStep, true);
+  assert.equal(mCompare.skipPackCountStep, true);
+  assert.equal(mCompare.skipDoorStep, true);
+  assert.equal(mCompare.mathTaskType, 'compare');
+  assert.ok(mCompare.compareChallenge);
+  assert.equal(mCompare.compareChallenge.mode, 'signs');
+  assert.ok(mCompare.compareChallenge.leftCount >= 2 && mCompare.compareChallenge.leftCount <= 6);
+
+  const missingOnly = disableAll();
+  missingOnly.missingNumber.enabled = true;
+  missingOnly.missingNumber.availability = 'always';
+  missingOnly.missingNumber.step = 2;
+  missingOnly.missingNumber.position = 'right';
+  missingOnly.missingNumber.choiceCount = 4;
+  const mMissing = createVisitMission('bunny', 'bear', 'explorer', 0, () => 0.3, 0, 0, [], missingOnly);
+  assert.equal(mMissing.skipLetterStep, true);
+  assert.equal(mMissing.skipPackCountStep, true);
+  assert.equal(mMissing.skipDoorStep, true);
+  assert.equal(mMissing.mathTaskType, 'missing_number');
+  assert.ok(mMissing.missingNumberChallenge);
+  assert.equal(mMissing.missingNumberChallenge.step, 2);
+  assert.equal(mMissing.missingNumberChallenge.position, 'right');
+  assert.equal(mMissing.missingNumberChallenge.choices.length, 4);
+
+  const fairOnly = disableAll();
+  fairOnly.fairShare.enabled = true;
+  fairOnly.fairShare.availability = 'always';
+  fairOnly.fairShare.plateCount = 3;
+  fairOnly.fairShare.maxTotal = 9;
+  fairOnly.fairShare.allowRemainder = false;
+  const mFair = createVisitMission('bunny', 'bear', 'explorer', 0, () => 0.5, 0, 0, [], fairOnly);
+  assert.equal(mFair.skipLetterStep, true);
+  assert.equal(mFair.skipPackCountStep, true);
+  assert.equal(mFair.skipDoorStep, true);
+  assert.equal(mFair.mathTaskType, 'fair_share');
+  assert.ok(mFair.fairShareChallenge);
+  assert.equal(mFair.fairShareChallenge.plateCount, 3);
+  assert.equal(mFair.fairShareChallenge.expectedRemainder, 0);
+
+  // Verify math task settings clamping in normalizeTaskSettings
+  const clamped = normalizeTaskSettings({
+    compare: { enabled: true, minNumber: 9, maxNumber: 2, mode: 'bogus', allowEqual: 'yes' },
+    missingNumber: { enabled: true, minNumber: 8, maxNumber: 5, step: 5, position: 'top', choiceCount: 99 },
+    fairShare: { enabled: true, plateCount: 7, maxTotal: 7, allowRemainder: true },
+  });
+  assert.ok((clamped.compare.minNumber as number) < (clamped.compare.maxNumber as number));
+  assert.equal(clamped.compare.mode, 'auto');
+  assert.equal(clamped.compare.allowEqual, true);
+  assert.ok((clamped.missingNumber.minNumber as number) + 2 <= (clamped.missingNumber.maxNumber as number));
+  assert.equal(clamped.missingNumber.step, 1);
+  assert.equal(clamped.missingNumber.position, 'random');
+  assert.equal(clamped.missingNumber.choiceCount, 'auto');
+  assert.equal(clamped.fairShare.plateCount, 'auto');
+  assert.equal(clamped.fairShare.maxTotal, 'auto');
+  assert.equal(clamped.fairShare.allowRemainder, true);
+
+  // Out-of-range missingNumber.minNumber falls back to 'auto'
+  const outOfRange = normalizeTaskSettings({
+    missingNumber: { enabled: true, minNumber: 9, maxNumber: 5 },
+  });
+  assert.equal(outOfRange.missingNumber.minNumber, 'auto');
+  assert.equal(outOfRange.missingNumber.maxNumber, 5);
+
+  // Verify draft persistence for new visit steps
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    },
+  };
+  try {
+    const fsState = createFairShareState(mFair.fairShareChallenge.totalCount);
+    saveVisitDraft({
+      missionId: mFair.id,
+      step: 'fair_share',
+      packingTray: createPackingTrayState(mFair.trayTotalCount),
+      selectedPictureIds: [],
+      letterChallengeDone: true,
+      mathTaskDone: false,
+      fairShareState: fsState,
+      hostPrepIds: [],
+      hostPrepDone: true,
+      placedSyllableIds: [],
+      syllablesDone: true,
+      knockCount: 0,
+      doorOpened: true,
+      mistakesCount: 0,
+      chosenStoryId: null,
+      celebrated: false,
+    });
+    const loadedDraft = loadVisitDraft(mFair);
+    assert.ok(loadedDraft);
+    assert.equal(loadedDraft.step, 'fair_share');
+    assert.equal(loadedDraft.mathTaskDone, false);
+    assert.deepEqual(loadedDraft.fairShareState, fsState);
+    clearVisitDraft();
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  }
+});
+
+test('stagesPerVisit creates randomized stagePlan keeping door last and preventing identical back-to-back repeats', () => {
+  const makeRng = (seed = 123456) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+  };
+
+  const disableAll = () => {
+    const s = createDefaultTaskSettings();
+    s.letter.chooseLetterEnabled = false;
+    s.letter.pickPicturesEnabled = false;
+    s.packCount.enabled = false;
+    s.hostPrep.clearExtrasEnabled = false;
+    s.hostPrep.setTableEnabled = false;
+    s.syllables.enabled = false;
+    s.door.knocksEnabled = false;
+    s.door.numberMatchEnabled = false;
+    s.compare.enabled = false;
+    s.missingNumber.enabled = false;
+    s.fairShare.enabled = false;
+    return s;
+  };
+
+  // 1. Multiple tasks with stagesPerVisit: 4 -> exactly 4 stages with knock_door strictly last
+  const fourStages = createDefaultTaskSettings();
+  fourStages.stagesPerVisit = 4;
+  fourStages.compare.availability = 'always';
+  fourStages.missingNumber.availability = 'always';
+  fourStages.fairShare.availability = 'always';
+  const m4 = createVisitMission('bunny', 'bear', 'explorer', 0, makeRng(42), 0, 0, [], fourStages);
+  assert.ok(m4.stagePlan);
+  assert.equal(m4.stagePlan.length, 4);
+  assert.equal(m4.stagePlan[m4.stagePlan.length - 1]!.kind, 'knock_door');
+  assert.equal(m4.stagePlan.filter((s) => s.kind === 'knock_door').length, 1);
+
+  // 2. Fewer non-door task kinds than slots (2 non-door + door, stagesPerVisit: 6) -> never repeats same kind consecutively
+  const twoKinds = disableAll();
+  twoKinds.stagesPerVisit = 6;
+  twoKinds.packCount.enabled = true;
+  twoKinds.compare.enabled = true;
+  twoKinds.compare.availability = 'always';
+  twoKinds.door.knocksEnabled = true;
+  for (let seed = 1; seed <= 10; seed++) {
+    const m = createVisitMission('bunny', 'bear', 'toddler', 0, makeRng(seed * 997), 0, 0, [], twoKinds);
+    assert.ok(m.stagePlan);
+    assert.equal(m.stagePlan.length, 6);
+    assert.equal(m.stagePlan[5]!.kind, 'knock_door');
+    for (let i = 1; i < m.stagePlan.length; i++) {
+      assert.notEqual(
+        m.stagePlan[i]!.kind,
+        m.stagePlan[i - 1]!.kind,
+        `Consecutive duplicate stage kind at index ${i}: ${m.stagePlan[i]!.kind}`
+      );
+    }
+  }
+
+  // 3. Door-only with stagesPerVisit: 3 -> single knock_door stage (no triple knocking)
+  const doorOnly = disableAll();
+  doorOnly.stagesPerVisit = 3;
+  doorOnly.door.knocksEnabled = true;
+  const mDoorOnly = createVisitMission('bunny', 'bear', 'toddler', 0, makeRng(7), 0, 0, [], doorOnly);
+  assert.ok(mDoorOnly.stagePlan);
+  assert.equal(mDoorOnly.stagePlan.length, 1);
+  assert.equal(mDoorOnly.stagePlan[0]!.kind, 'knock_door');
+
+  // 4. Single randomizable task (missingNumber only, door off) with stagesPerVisit: 3 -> 3 distinct consecutive challenges
+  const missingOnly = disableAll();
+  missingOnly.stagesPerVisit = 3;
+  missingOnly.missingNumber.enabled = true;
+  missingOnly.missingNumber.availability = 'always';
+  missingOnly.missingNumber.minNumber = 1;
+  missingOnly.missingNumber.maxNumber = 10;
+  const mMissing3 = createVisitMission('bunny', 'bear', 'explorer', 0, makeRng(313), 0, 0, [], missingOnly);
+  assert.ok(mMissing3.stagePlan);
+  assert.equal(mMissing3.stagePlan.length, 3);
+  assert.ok(mMissing3.stagePlan.every((s) => s.kind === 'missing_number' && s.missingNumberChallenge));
+  for (let i = 1; i < mMissing3.stagePlan.length; i++) {
+    const prev = mMissing3.stagePlan[i - 1]!.missingNumberChallenge!;
+    const curr = mMissing3.stagePlan[i]!.missingNumberChallenge!;
+    assert.notDeepEqual(
+      { seq: curr.sequence, pos: curr.position },
+      { seq: prev.sequence, pos: prev.position }
+    );
+  }
+
+  // 5. Single fixed task (packCount only, door off) with stagesPerVisit: 3 -> capped to 1 stage
+  const countOnly = disableAll();
+  countOnly.stagesPerVisit = 3;
+  countOnly.packCount.enabled = true;
+  const mCountOnly = createVisitMission('bunny', 'bear', 'toddler', 0, makeRng(11), 0, 0, [], countOnly);
+  assert.ok(mCountOnly.stagePlan);
+  assert.equal(mCountOnly.stagePlan.length, 1);
+  assert.equal(mCountOnly.stagePlan[0]!.kind, 'pack_count');
+
+  // 6. normalizeTaskSettings clamps invalid stagesPerVisit to 'auto' and preserves 1..6
+  assert.equal(normalizeTaskSettings({ stagesPerVisit: 99 }).stagesPerVisit, 'auto');
+  assert.equal(normalizeTaskSettings({ stagesPerVisit: 0 }).stagesPerVisit, 'auto');
+  assert.equal(normalizeTaskSettings({ stagesPerVisit: 5 }).stagesPerVisit, 5);
+  assert.equal(normalizeTaskSettings({ stagesPerVisit: 'auto' }).stagesPerVisit, 'auto');
+
+  // 7. Draft persistence restores activeStageIndex and completedStageIds
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    },
+  };
+  try {
+    saveVisitDraft({
+      missionId: m4.id,
+      step: m4.stagePlan[2]!.kind,
+      packingTray: createPackingTrayState(m4.trayTotalCount),
+      selectedPictureIds: [],
+      letterChallengeDone: false,
+      mathTaskDone: false,
+      hostPrepIds: [],
+      hostPrepDone: false,
+      placedSyllableIds: [],
+      syllablesDone: false,
+      knockCount: 0,
+      doorOpened: false,
+      mistakesCount: 0,
+      chosenStoryId: null,
+      celebrated: false,
+      activeStageIndex: 2,
+      completedStageIds: [m4.stagePlan[0]!.id, m4.stagePlan[1]!.id],
+    });
+    const loaded = loadVisitDraft(m4);
+    assert.ok(loaded);
+    assert.equal(loaded.activeStageIndex, 2);
+    assert.deepEqual(loaded.completedStageIds, [m4.stagePlan[0]!.id, m4.stagePlan[1]!.id]);
+    clearVisitDraft();
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  }
+});
+
+
+
+
