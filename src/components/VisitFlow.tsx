@@ -487,7 +487,11 @@ export function VisitFlow({
     lead,
     ...(usesLetterInVisit ? buildRememberLetterSpeech() : []),
     ...(usesNumberInVisit
-      ? [`${usesLetterInVisit ? 'І число' : 'Число'}, ${spokenNumberLabel(mission.targetCount)}.`]
+      ? [
+          usesLetterInVisit
+            ? `І число, ${spokenNumberLabel(mission.targetCount)}.`
+            : `Це число ${spokenNumberLabel(mission.targetCount)}`,
+        ]
       : []),
   ];
 
@@ -2562,8 +2566,23 @@ export function VisitFlow({
                 Ура! Чудове гостювання!
               </h1>
               <p className="text-lg font-bold text-[#5D473A] mt-1">
-                Ти чудово запам’ятав літеру <strong className="text-[#3B281E]">{mission.targetLetter}</strong> і число{' '}
-                <strong className="text-[#3B281E] tabular-nums">{mission.targetCount}</strong>!
+                {usesLetterInVisit && usesNumberInVisit ? (
+                  <>
+                    Ти чудово запам’ятав літеру <strong className="text-[#3B281E]">{mission.targetLetter}</strong> і число{' '}
+                    <strong className="text-[#3B281E] tabular-nums">{mission.targetCount}</strong>!
+                  </>
+                ) : usesLetterInVisit ? (
+                  <>
+                    Ти чудово запам’ятав літеру <strong className="text-[#3B281E]">{mission.targetLetter}</strong>!
+                  </>
+                ) : usesNumberInVisit ? (
+                  <>
+                    Ти чудово запам’ятав число{' '}
+                    <strong className="text-[#3B281E] tabular-nums">{mission.targetCount}</strong>!
+                  </>
+                ) : (
+                  <>Ти чудово впорався з усіма завданнями!</>
+                )}
               </p>
             </div>
 

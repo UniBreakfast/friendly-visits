@@ -932,12 +932,12 @@ test('Hosts have an expanded assortment of return gifts and pickReturnGiftVisual
   assert.ok(TREATS.length >= 43, `Expected >= 43 total treat/gift items, got ${TREATS.length}`);
 
   for (const file of [
-    '/src/assets/images/items/music_box.jpg',
-    '/src/assets/images/items/kite.jpg',
-    '/src/assets/images/items/pinwheel.jpg',
-    '/src/assets/images/items/wreath.jpg',
-    '/src/assets/images/items/umbrella.jpg',
-    '/src/assets/images/items/compass.jpg',
+    '/src/assets/images/items/music_box.webp',
+    '/src/assets/images/items/kite.webp',
+    '/src/assets/images/items/pinwheel.webp',
+    '/src/assets/images/items/wreath.webp',
+    '/src/assets/images/items/umbrella.webp',
+    '/src/assets/images/items/compass.webp',
   ]) {
     const absPath = path.join(process.cwd(), file.replace(/^\//, ''));
     assert.ok(fs.existsSync(absPath), `Missing generated gift image on disk: ${file}`);
@@ -1446,13 +1446,13 @@ test('Every story illustration uses an existing raster watercolor asset on disk 
     assert.ok(spec, `Expected watercolor illustration for ${expectedId}`);
   }
 
-  assert.equal(getStoryIllustration('094_owl_to_mouse_host')?.imageUrl.includes('items/compass.jpg'), true);
-  assert.equal(getStoryIllustration('083_owl_to_fox_guest')?.imageUrl.includes('stories/083_seven_color_rainbow.jpg'), true);
-  assert.equal(getStoryIllustration('001_bunny_to_bear_guest')?.imageUrl.includes('stories/001_carrot_pie_tea.jpg'), true);
-  assert.equal(getStoryIllustration('008_bunny_to_deer_guest')?.imageUrl.includes('stories/008_pocket_flashlight_bush.jpg'), true);
-  assert.equal(getStoryIllustration('028_bear_to_squirrel_host')?.imageUrl.includes('stories/028_toothbrush_morning_smile.jpg'), true);
-  assert.equal(getStoryIllustration('067_squirrel_to_fox_guest')?.imageUrl.includes('stories/067_pinecone_garland_oak.jpg'), true);
-  assert.equal(getStoryIllustration('131_deer_to_fox_guest')?.imageUrl.includes('stories/131_goldfinch_outside_window.jpg'), true);
+  assert.equal(getStoryIllustration('094_owl_to_mouse_host')?.imageUrl.includes('items/compass.webp'), true);
+  assert.equal(getStoryIllustration('083_owl_to_fox_guest')?.imageUrl.includes('stories/083_seven_color_rainbow.webp'), true);
+  assert.equal(getStoryIllustration('001_bunny_to_bear_guest')?.imageUrl.includes('stories/001_carrot_pie_tea.webp'), true);
+  assert.equal(getStoryIllustration('008_bunny_to_deer_guest')?.imageUrl.includes('stories/008_pocket_flashlight_bush.webp'), true);
+  assert.equal(getStoryIllustration('028_bear_to_squirrel_host')?.imageUrl.includes('stories/028_toothbrush_morning_smile.webp'), true);
+  assert.equal(getStoryIllustration('067_squirrel_to_fox_guest')?.imageUrl.includes('stories/067_pinecone_garland_oak.webp'), true);
+  assert.equal(getStoryIllustration('131_deer_to_fox_guest')?.imageUrl.includes('stories/131_goldfinch_outside_window.webp'), true);
   for (const story of ANIMAL_STORIES) {
     assert.ok(getStoryIllustration(story.id), `Every story must be illustrated: missing ${story.id}`);
   }
@@ -1550,12 +1550,12 @@ test('Memories gallery tracks 300 unique scenes with Інші category, aspect/s
     assert.equal(s.aspect, 'landscape');
   }
 
-  // Reused small story image (006 -> items/carrot.jpg) routes to Інші, never Історії
+  // Reused small story image (006 -> items/carrot.webp) routes to Інші, never Історії
   assert.equal(getStoryDisplayMemoryId('006_bunny_to_mouse_guest'), makeOtherItemMemoryId('carrot'));
   assert.equal(getStoryDisplayMemoryId('001_bunny_to_bear_guest'), makeStoryMemoryId('001_bunny_to_bear_guest'));
-  assert.equal(getMemoryIdByImageUrl('/src/assets/images/animals/bunny.jpg'), makeOtherAnimalMemoryId('bunny'));
-  assert.equal(getMemoryIdByImageUrl('/src/assets/images/alphabet/a_1.jpg'), makeOtherAlphabetMemoryId('a_1'));
-  assert.equal(getMemoryIdByImageUrl('/src/assets/images/items/compass.jpg'), makeOtherItemMemoryId('compass'));
+  assert.equal(getMemoryIdByImageUrl('/src/assets/images/animals/bunny.webp'), makeOtherAnimalMemoryId('bunny'));
+  assert.equal(getMemoryIdByImageUrl('/src/assets/images/alphabet/a_1.webp'), makeOtherAlphabetMemoryId('a_1'));
+  assert.equal(getMemoryIdByImageUrl('/src/assets/images/items/compass.webp'), makeOtherItemMemoryId('compass'));
 
   const cottageId = makeCottageMemoryId('bunny');
   const visitId = makeVisitMemoryId('bunny', 'bear');

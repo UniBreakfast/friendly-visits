@@ -397,12 +397,16 @@ export function ControlPanelModal({
     warningTimerRef.current = setTimeout(() => {
       setWarning('');
       warningTimerRef.current = null;
-    }, 3000);
+    }, 5500);
   };
 
   const applyChange = (next: TaskSettings) => {
     if (countActiveTasksForDifficulty(next, difficulty) === 0) {
-      showWarning('Залиш увімкненим хоча б один тип завдань для поточного рівня!');
+      showWarning(
+        difficulty === 'toddler'
+          ? 'Не можна вимкнути останнє завдання для «Малюки 3+». Блоки з позначкою «Лише 4+» для цього рівня не рахуються — увімкни інше завдання або перемкни в ньому «Завжди (і для 3+)».'
+          : 'Не можна вимкнути останнє активне завдання для «Допитливі 4+». Спочатку увімкни інший тип завдань.'
+      );
       return;
     }
     setWarning('');
@@ -714,20 +718,30 @@ export function ControlPanelModal({
             />
           </div>
 
-          {warning && (
-            <div
-              role="alert"
-              data-testid="control-panel-warning"
-              className="px-3.5 py-2.5 rounded-2xl bg-[#FCEAE4] border-2 border-[#D95D39]/50 text-[#8F3116] text-xs sm:text-sm font-extrabold"
-            >
-              {warning}
-            </div>
-          )}
-
           {TASK_GROUP_REGISTRY.map((group) => {
             const Icon = GROUP_ICONS[group.id];
             const active = isGroupActive(group.id);
             const expanded = expandedGroup === group.id;
+            const groupAvailability: TaskAvailability | null =
+              group.id === 'compare'
+                ? settings.compare.availability
+                : group.id === 'missingNumber'
+                  ? settings.missingNumber.availability
+                  : group.id === 'fairShare'
+                    ? settings.fairShare.availability
+                    : group.id === 'syllableCount'
+                      ? settings.syllableCount.availability
+                      : group.id === 'wordAnagram'
+                        ? settings.wordAnagram.availability
+                        : group.id === 'readMatch'
+                          ? settings.readMatch.availability
+                          : group.id === 'hostPrep'
+                            ? settings.hostPrep.availability
+                            : group.id === 'syllables'
+                              ? settings.syllables.availability
+                              : null;
+            const hiddenForToddler =
+              difficulty === 'toddler' && active && groupAvailability === 'explorer_only';
 
             return (
               <div
@@ -761,8 +775,15 @@ export function ControlPanelModal({
                       <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="font-display font-bold text-base sm:text-lg text-[#3B281E] leading-snug truncate">
-                        {group.title}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-display font-bold text-base sm:text-lg text-[#3B281E] leading-snug truncate">
+                          {group.title}
+                        </span>
+                        {hiddenForToddler && (
+                          <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-[#F6E4C1] text-[#8C5A12] text-[10px] font-black leading-none whitespace-nowrap">
+                            Лише 4+
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] sm:text-xs font-bold text-[#6E5849] leading-snug truncate">
                         {getGroupSummary(group.id, settings)}
@@ -832,7 +853,8 @@ export function ControlPanelModal({
                         </div>
 
                         <SegmentedChoice<AutoOption<2 | 3 | 4 | 5 | 6>>
-                          label="Карток літер для вибору (Авто: 3 для 3+, 4 для 4+)"
+                          label="Карток літер для вибору"
+                          hint="Авто: 3 картки для 3+, 4 картки для 4+"
                           value={settings.letter.choiceCount}
                           disabled={!settings.letter.chooseLetterEnabled}
                           testIdPrefix="letter-choice-count"
@@ -850,6 +872,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<AutoOption<2 | 3>>
                           label="Скільки картинок треба знайти (з 6)"
+                          hint="Авто: випадково 2 або 3 картинки"
                           value={settings.letter.pictureTargetCount}
                           disabled={!settings.letter.pickPicturesEnabled}
                           testIdPrefix="picture-target-count"
@@ -867,6 +890,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<LetterPoolMode>
                           label="Набір літер"
+                          hint="Авто: базові для 3+, усі 33 (з И, Ь) для 4+"
                           value={settings.letter.pool}
                           disabled={!active}
                           testIdPrefix="letter-pool"
@@ -980,6 +1004,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<CompareModeSetting>
                           label="Режим завдання"
+                          hint="Авто: тарілки для 3+; чергує тарілки і знаки < = > для 4+"
                           value={settings.compare.mode}
                           disabled={!settings.compare.enabled}
                           testIdPrefix="compare-mode"
@@ -1117,6 +1142,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<'auto' | 1 | 2>
                           label="Крок між числами"
+                          hint="Авто: крок 1 для 3+, інколи 2 для 4+"
                           value={settings.missingNumber.step}
                           disabled={!settings.missingNumber.enabled}
                           testIdPrefix="missing-step"
@@ -1154,6 +1180,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<AutoOption<2 | 3 | 4 | 5 | 6>>
                           label="Кількість варіантів відповіді"
+                          hint="Авто: 3 варіанти для 3+, 4 варіанти для 4+"
                           value={settings.missingNumber.choiceCount}
                           disabled={!settings.missingNumber.enabled}
                           testIdPrefix="missing-choices"
@@ -1275,7 +1302,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<'auto' | 2 | 3>
                           label="Кількість тарілок"
-                          hint="При 3 тарілках третя — «Лишити на потім»"
+                          hint="Авто: 2 тарілки для 3+; інколи 3 для 4+ (третя — «На потім»)"
                           value={settings.fairShare.plateCount}
                           disabled={!settings.fairShare.enabled}
                           testIdPrefix="fair-share-plates"
@@ -1294,6 +1321,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<AutoOption<4 | 6 | 8 | 9 | 10 | 12>>
                           label="Максимум смаколиків"
+                          hint="Авто: 6 для 3+; 10 (2 тар.) або 9 (3 тар.) для 4+"
                           value={settings.fairShare.maxTotal}
                           disabled={!settings.fairShare.enabled}
                           testIdPrefix="fair-share-max"
@@ -1369,6 +1397,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<SyllableCountModeSetting>
                           label="Режим"
+                          hint="Авто: число для 3+; чергує число і плескіт для 4+"
                           value={settings.syllableCount.mode}
                           disabled={!settings.syllableCount.enabled}
                           testIdPrefix="syllable-count-mode"
@@ -1387,6 +1416,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<AutoOption<3 | 4 | 5>>
                           label="Максимум складів"
+                          hint="Авто: до 3 складів для 3+, до 4 для 4+"
                           value={settings.syllableCount.maxSyllables}
                           disabled={!settings.syllableCount.enabled}
                           testIdPrefix="syllable-count-max"
@@ -1489,6 +1519,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
                           label="Макс. довжина слова"
+                          hint="Авто: до 4 літер для 3+, до 5 для 4+"
                           value={settings.wordAnagram.maxWordLength}
                           disabled={!settings.wordAnagram.enabled}
                           testIdPrefix="word-anagram-max-len"
@@ -1580,6 +1611,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<AutoOption<4 | 5 | 6 | 8 | 10>>
                           label="Макс. довжина слова"
+                          hint="Авто: до 5 літер для 3+, до 6 для 4+"
                           value={settings.readMatch.maxWordLength}
                           disabled={!settings.readMatch.enabled}
                           testIdPrefix="read-match-max-len"
@@ -1601,6 +1633,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
                           label="Кількість картинок"
+                          hint="Авто: 3 картинки для 3+, 4 картинки для 4+"
                           value={settings.readMatch.choiceCount}
                           disabled={!settings.readMatch.enabled}
                           testIdPrefix="read-match-choices"
@@ -1825,6 +1858,7 @@ export function ControlPanelModal({
 
                         <SegmentedChoice<AutoOption<0 | 1 | 2 | 3>>
                           label="Зайвих складів-пасток"
+                          hint="Авто: 2 для коротких слів, 1 для середніх, 0 для довгих"
                           value={settings.syllables.distractorCount}
                           disabled={!settings.syllables.enabled}
                           testIdPrefix="syllables-distractors"
@@ -1878,7 +1912,8 @@ export function ControlPanelModal({
                         </div>
 
                         <SegmentedChoice<AutoOption<2 | 3 | 4 | 5 | 6>>
-                          label="Карток чисел для вибору (Авто: 3 для 3+, 4 для 4+)"
+                          label="Карток чисел для вибору"
+                          hint="Авто: 3 картки для 3+, 4 картки для 4+"
                           value={settings.door.numberChoiceCount}
                           disabled={!settings.door.numberMatchEnabled}
                           testIdPrefix="door-choice-count"
@@ -1901,6 +1936,24 @@ export function ControlPanelModal({
             );
           })}
         </div>
+
+        {warning && (
+          <div
+            role="alert"
+            data-testid="control-panel-warning"
+            className="mx-5 mb-2 sm:mx-6 px-3.5 py-2.5 rounded-2xl bg-[#FCEAE4] border-2 border-[#D95D39]/55 text-[#8F3116] text-xs sm:text-sm font-extrabold leading-snug shrink-0 flex items-start justify-between gap-2"
+          >
+            <span>{warning}</span>
+            <button
+              type="button"
+              aria-label="Закрити підказку"
+              onClick={() => setWarning('')}
+              className="shrink-0 p-0.5 rounded-lg hover:bg-[#D95D39]/15 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* Footer actions */}
         <div className="flex items-center gap-2.5 px-5 py-4 sm:px-6 border-t border-[#3B281E]/12 bg-[#FFF9EE] shrink-0">

@@ -543,7 +543,7 @@ export function createVisitMission(
 
   const targetLetterImageUrl =
     useTreatLetter && treat.id === 'honey' && targetLetter === 'М'
-      ? '/src/assets/images/items/honey.jpg'
+      ? '/src/assets/images/items/honey.webp'
       : matchingTreatVariant
         ? matchingTreatVariant.imageUrl
         : useTreatLetter

@@ -225,14 +225,12 @@ export function VillageMap({
 
                 <button
                   type="button"
+                  disabled={isGuest}
                   onClick={() => {
                     onSelectHost(animal.id);
-                    const nextGuest = isGuest
-                      ? (progress.unlockedAnimals.find((id) => id !== animal.id) ?? progress.unlockedAnimals[0])
-                      : selectedGuestId;
-                    onStartVisit(nextGuest, animal.id);
+                    onStartVisit(selectedGuestId, animal.id);
                   }}
-                  className="py-2.5 px-3 rounded-xl font-extrabold text-sm bg-[#2D6A4F] hover:bg-[#23563F] text-white border-b-2 border-[#1B4332] transition-colors cursor-pointer whitespace-nowrap"
+                  className="py-2.5 px-3 rounded-xl font-extrabold text-sm bg-[#2D6A4F] hover:bg-[#23563F] text-white border-b-2 border-[#1B4332] transition-colors cursor-pointer disabled:bg-[#D8D0C2] disabled:text-[#7A6B5D] disabled:border-[#BEB4A4] disabled:hover:bg-[#D8D0C2] disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   Завітати!
                 </button>

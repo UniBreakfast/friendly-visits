@@ -490,7 +490,7 @@ export function createWordAnagramChallenge(
 
   const picked = pool[Math.floor(rng() * pool.length)] ?? {
     word: 'Сир',
-    imageUrl: '/src/assets/images/alphabet/y_1.jpg',
+    imageUrl: '/src/assets/images/alphabet/y_1.webp',
   };
 
   const letters = [...upperUk(picked.word)];

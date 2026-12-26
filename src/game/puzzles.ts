@@ -207,7 +207,7 @@ function buildMemoryCatalog(): void {
   // 5. Other — Items / Treats (27 unique files in /items/, square, 512×512)
   const seenItemUrls = new Set<string>();
   for (const treat of TREATS) {
-    const candidateUrl = `/src/assets/images/items/${treat.id}.jpg`;
+    const candidateUrl = `/src/assets/images/items/${treat.id}.webp`;
     if (seenItemUrls.has(candidateUrl)) continue;
     // Only register items that have a dedicated file (check via known list below or story/alphabet usage)
     seenItemUrls.add(candidateUrl);

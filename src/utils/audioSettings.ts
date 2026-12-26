@@ -1,7 +1,7 @@
 export type SpeechRate = 0.6 | 0.7 | 0.8 | 0.9 | 1.0 | 1.1 | 1.2;
 
 export const SPEECH_RATE_OPTIONS: ReadonlyArray<SpeechRate> = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2];
-export const DEFAULT_SPEECH_RATE: SpeechRate = 0.8;
+export const DEFAULT_SPEECH_RATE: SpeechRate = 1.0;
 
 export interface AudioSettings {
   musicEnabled: boolean;
