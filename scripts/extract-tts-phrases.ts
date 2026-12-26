@@ -282,6 +282,26 @@ for (let perPlate = 1; perPlate <= 5; perPlate++) {
   }
 }
 
+// 9. A3, A6, A7: Literacy tasks (syllable count, word anagram, read & match)
+addAll(
+  [
+    'Плесни в долоні стільки разів, скільки складів у слові!',
+    'Скільки складів у цьому слові? Обери число!',
+    'Промов слово повільно!',
+    'У цьому слові 1 склад!',
+    'У цьому слові 2 склади!',
+    'У цьому слові 3 склади!',
+    'У цьому слові 4 склади!',
+    'У цьому слові 5 складів!',
+    'Склади слово з літер!',
+    'Прочитай слово і знайди потрібну картинку!',
+  ],
+  'literacy'
+);
+for (const animal of ANIMALS) {
+  add(animal.shortName, 'animal');
+}
+
 const outPath = path.resolve('scripts/tts-phrases.json');
 const entries = Array.from(collected.values()).sort((a, b) =>
   a.category.localeCompare(b.category) || a.key.localeCompare(b.key, 'uk')

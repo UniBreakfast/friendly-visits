@@ -38,6 +38,9 @@ export function VillageMap({
     getAnimalTreatTurnCount(progress.giftShelf, host.id)
   );
   const orderedAnimals = progress.animalOrder.map(getAnimalById);
+  const firstLockedIdx = orderedAnimals.findIndex(
+    (animal) => !progress.unlockedAnimals.includes(animal.id)
+  );
   const nextLocked = getNextLockedAnimal(progress.visitsCompleted, progress.animalOrder);
 
   return (
@@ -156,6 +159,7 @@ export function VillageMap({
           );
 
           if (!isUnlocked) {
+            if (positionIdx !== firstLockedIdx) return null;
             const unlockAt = getUnlockThresholdForPosition(positionIdx);
             const remainingVisits = Math.max(1, unlockAt - progress.visitsCompleted);
             return (

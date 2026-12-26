@@ -8,6 +8,7 @@ import {
   normalizeUiScale,
 } from './engine';
 
+import { normalizePendingIntroduction } from './introductions';
 import { normalizePurchasedPuzzles, normalizeUnlockedMemoryIds } from './puzzles';
 import { ANIMAL_STORIES } from './stories';
 import { normalizeTaskSettings } from './taskSettings';
@@ -83,6 +84,18 @@ export function loadProgress(): PlayerProgress {
         ? createRandomAnimalOrder()
         : normalizeAnimalOrder(parsed.animalOrder);
     const unlockedAnimals = getUnlockedAnimalsForVisits(visitsCompleted, animalOrder);
+    const seenIntroductionKeys = Array.isArray(parsed.seenIntroductionKeys)
+      ? Array.from(
+          new Set(
+            parsed.seenIntroductionKeys.filter((k): k is string => typeof k === 'string' && k.length > 0)
+          )
+        )
+      : [];
+    const hasSeenOpeningIntro =
+      typeof parsed.hasSeenOpeningIntro === 'boolean'
+        ? parsed.hasSeenOpeningIntro
+        : visitsCompleted > 0 || giftShelf.length > 0 || readStoryIds.length > 0;
+    const pendingIntroduction = normalizePendingIntroduction(parsed.pendingIntroduction);
 
     return {
       difficulty,
@@ -96,6 +109,9 @@ export function loadProgress(): PlayerProgress {
       purchasedPuzzles,
       uiScale,
       taskSettings,
+      seenIntroductionKeys,
+      hasSeenOpeningIntro,
+      pendingIntroduction,
     };
   } catch {
     return createInitialProgress();

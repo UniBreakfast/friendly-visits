@@ -18,8 +18,8 @@ import { useBackHandler } from '../utils/backNavigation';
 import { soundEngine } from '../utils/sound';
 import { useLongPressZoom } from './ImageZoomModal';
 
-const CATEGORY_ORDER: readonly MemoryCategory[] = ['cottage', 'visit', 'story', 'other'];
-const INITIAL_SELECTED_CATEGORIES: readonly MemoryCategory[] = ['cottage', 'visit', 'story'];
+const CATEGORY_ORDER: readonly MemoryCategory[] = ['cottage', 'visit', 'story', 'meeting', 'other'];
+const INITIAL_SELECTED_CATEGORIES: readonly MemoryCategory[] = ['cottage', 'visit', 'story', 'meeting'];
 
 interface MemoriesGalleryProps {
   progress: PlayerProgress;
@@ -32,6 +32,7 @@ const CATEGORY_LABELS: Record<MemoryCategory, string> = {
   cottage: 'Хатинка',
   visit: 'Візит',
   story: 'Історія',
+  meeting: 'Знайомство',
   other: 'Інші',
 };
 
@@ -122,6 +123,7 @@ export function MemoriesGallery({
       cottage: 0,
       visit: 0,
       story: 0,
+      meeting: 0,
       other: 0,
     };
     for (const item of unlockedMemories) {
@@ -135,6 +137,7 @@ export function MemoriesGallery({
       cottage: 0,
       visit: 0,
       story: 0,
+      meeting: 0,
       other: 0,
     };
     for (const puzzle of progress.purchasedPuzzles) {
@@ -185,6 +188,7 @@ export function MemoriesGallery({
     cottage: 'Хатинки',
     visit: 'Візити',
     story: 'Історії',
+    meeting: 'Знайомства',
     other: 'Інші',
   };
 

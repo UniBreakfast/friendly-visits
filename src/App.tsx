@@ -6,6 +6,7 @@ import { ControlPanelModal } from './components/ControlPanelModal';
 import { GameHud } from './components/GameHud';
 import { GiftAlbumModal } from './components/GiftAlbumModal';
 import { ImageZoomProvider } from './components/ImageZoomModal';
+import { IntroductionModal } from './components/IntroductionModal';
 import { MemoriesGallery } from './components/MemoriesGallery';
 import { MemoryTrackerProvider } from './components/MemoryTrackerContext';
 import { MusicLabModal } from './components/MusicLabModal';
@@ -31,9 +32,15 @@ import {
   unlockAllAnimalsAndStories,
 } from './game/engine';
 import {
+  IntroductionEvent,
+  createInitialIntroductionEvent,
+  createUnlockIntroductionEvent,
+} from './game/introductions';
+import {
   PurchasedPuzzle,
   getMemoryItemById,
   incrementPuzzleCompleted,
+  makeMeetingMemoryId,
   tryPurchasePuzzle,
   unlockMemoryIds,
 } from './game/puzzles';
@@ -111,6 +118,14 @@ export default function App() {
   const [activePuzzle, setActivePuzzle] = React.useState<PurchasedPuzzle | null>(
     initialBoot.activePuzzle
   );
+  const [activeIntroduction, setActiveIntroduction] = React.useState<IntroductionEvent | null>(
+    null
+  );
+  const [activeIntroVariant, setActiveIntroVariant] = React.useState<'visit_exit' | 'meadow_return'>(
+    'visit_exit'
+  );
+  const afterIntroActionRef = React.useRef<(() => void) | null>(null);
+  const pendingIntroduction = progress.pendingIntroduction ?? null;
 
   const allAudioMuted =
     !audioSettings.musicEnabled && !audioSettings.sfxEnabled && !audioSettings.speechEnabled;
@@ -232,6 +247,98 @@ export default function App() {
     setShowAudioSettings(true);
   }, []);
 
+  const markIntroductionSeen = React.useCallback((event: IntroductionEvent) => {
+    setProgress((prev) => {
+      const prevSeen = prev.seenIntroductionKeys ?? [];
+      const nextSeen = prevSeen.includes(event.pairKey)
+        ? prevSeen
+        : [...prevSeen, event.pairKey];
+      const nextMemories = event.imageUrl
+        ? unlockMemoryIds(prev.unlockedMemoryIds, [makeMeetingMemoryId(event.pairKey)])
+        : prev.unlockedMemoryIds;
+      const nextHasSeenOpening =
+        event.kind === 'opening' ? true : (prev.hasSeenOpeningIntro ?? false);
+      const nextPending =
+        prev.pendingIntroduction && prev.pendingIntroduction.id === event.id
+          ? null
+          : (prev.pendingIntroduction ?? null);
+      if (
+        nextSeen === prevSeen &&
+        nextMemories === prev.unlockedMemoryIds &&
+        nextHasSeenOpening === (prev.hasSeenOpeningIntro ?? false) &&
+        nextPending === (prev.pendingIntroduction ?? null)
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        seenIntroductionKeys: nextSeen,
+        hasSeenOpeningIntro: nextHasSeenOpening,
+        unlockedMemoryIds: nextMemories,
+        pendingIntroduction: nextPending,
+      };
+    });
+  }, []);
+
+  const openIntroduction = React.useCallback(
+    (
+      event: IntroductionEvent,
+      variant: 'visit_exit' | 'meadow_return' = 'visit_exit',
+      onAfterContinue?: () => void
+    ) => {
+      afterIntroActionRef.current = onAfterContinue ?? null;
+      setActiveIntroVariant(variant);
+      markIntroductionSeen(event);
+      setActiveIntroduction(event);
+    },
+    [markIntroductionSeen]
+  );
+
+  const handleContinueIntroduction = React.useCallback(() => {
+    const after = afterIntroActionRef.current;
+    afterIntroActionRef.current = null;
+    setActiveIntroduction(null);
+    if (after) after();
+  }, []);
+
+  const handleOpenPendingIntroduction = React.useCallback(() => {
+    if (!pendingIntroduction) return;
+    openIntroduction(pendingIntroduction, 'visit_exit');
+  }, [pendingIntroduction, openIntroduction]);
+
+  // Fallback: if the user left the celebrate screen unexpectedly (closed/reloaded app or went to title),
+  // show the pending friend introduction immediately upon returning to the meadow.
+  React.useEffect(() => {
+    if (
+      screen === 'playing' &&
+      !activeMission &&
+      !showGallery &&
+      !activePuzzle &&
+      !activeIntroduction &&
+      !showGiftAlbum &&
+      !showAlphabet &&
+      !showMusicLab &&
+      !showAudioSettings &&
+      !showControlPanel &&
+      pendingIntroduction
+    ) {
+      openIntroduction(pendingIntroduction, 'meadow_return');
+    }
+  }, [
+    screen,
+    activeMission,
+    showGallery,
+    activePuzzle,
+    activeIntroduction,
+    showGiftAlbum,
+    showAlphabet,
+    showMusicLab,
+    showAudioSettings,
+    showControlPanel,
+    pendingIntroduction,
+    openIntroduction,
+  ]);
+
   const handleStartGame = React.useCallback(() => {
     soundEngine.playPageFlip();
     musicPreviewEngine.playCue('guitar_morning', 'Вихід на галявину', {
@@ -239,7 +346,10 @@ export default function App() {
       priority: 1,
     });
     setScreen('playing');
-  }, []);
+    if (progress.visitsCompleted === 0 && !progress.hasSeenOpeningIntro) {
+      openIntroduction(createInitialIntroductionEvent(progress.animalOrder));
+    }
+  }, [progress.visitsCompleted, progress.hasSeenOpeningIntro, progress.animalOrder, openIntroduction]);
 
   const handleReturnToTitle = React.useCallback(() => {
     soundEngine.clearSpeechQueue();
@@ -249,13 +359,15 @@ export default function App() {
       priority: 1,
     });
     clearVisitDraft();
+    afterIntroActionRef.current = null;
+    setActiveIntroduction(null);
     setActiveMission(null);
     setShowGallery(false);
     setActivePuzzle(null);
     setScreen('title');
   }, []);
 
-  const handleReturnFromVisit = React.useCallback(() => {
+  const finishReturnFromVisit = React.useCallback(() => {
     soundEngine.clearSpeechQueue();
     musicPreviewEngine.stop(0.18);
     soundEngine.playPop();
@@ -271,6 +383,14 @@ export default function App() {
     clearVisitDraft();
     setActiveMission(null);
   }, []);
+
+  const handleReturnFromVisit = React.useCallback(() => {
+    if (pendingIntroduction) {
+      openIntroduction(pendingIntroduction, 'visit_exit', finishReturnFromVisit);
+      return;
+    }
+    finishReturnFromVisit();
+  }, [pendingIntroduction, openIntroduction, finishReturnFromVisit]);
 
   const handleCloseGallery = React.useCallback(() => {
     soundEngine.playPop();
@@ -300,6 +420,9 @@ export default function App() {
   // Keyboard shortcuts: Enter/Space on title starts game, Escape/P pauses/resumes
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (activeIntroduction) {
+        return;
+      }
       if (
         screen === 'title' &&
         !showAlphabet &&
@@ -351,6 +474,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     screen,
+    activeIntroduction,
     activePuzzle,
     showAlphabet,
     showMusicLab,
@@ -433,21 +557,33 @@ export default function App() {
   };
 
   const handleCompleteMission = (mission: VisitMission) => {
-    setProgress((prev) => {
-      const { nextProgress, newlyUnlockedAnimalId: unlocked } = applyVisitCompletion(prev, mission);
-      setNewlyUnlockedAnimalId(unlocked);
-      return nextProgress;
-    });
+    const { nextProgress, newlyUnlockedAnimalId: unlocked } = applyVisitCompletion(progress, mission);
+    const unlockIntro = unlocked
+      ? createUnlockIntroductionEvent(progress, mission, unlocked)
+      : null;
+    setProgress(
+      unlockIntro
+        ? { ...nextProgress, pendingIntroduction: unlockIntro }
+        : nextProgress
+    );
+    setNewlyUnlockedAnimalId(unlocked);
   };
 
   const handleNextVisit = () => {
-    soundEngine.clearSpeechQueue();
-    musicPreviewEngine.stop(0.18);
-    clearVisitDraft();
-    const nextGuest = selectedHostId;
-    const nextHost = pickRandomNextHost(progress.unlockedAnimals, nextGuest);
-    setSelectedVisitPair({ guestId: nextGuest, hostId: nextHost });
-    handleStartVisit(nextGuest, nextHost);
+    const startNext = () => {
+      soundEngine.clearSpeechQueue();
+      musicPreviewEngine.stop(0.18);
+      clearVisitDraft();
+      const nextGuest = selectedHostId;
+      const nextHost = pickRandomNextHost(progress.unlockedAnimals, nextGuest);
+      setSelectedVisitPair({ guestId: nextGuest, hostId: nextHost });
+      handleStartVisit(nextGuest, nextHost);
+    };
+    if (pendingIntroduction) {
+      openIntroduction(pendingIntroduction, 'visit_exit', startNext);
+      return;
+    }
+    startNext();
   };
 
   const handleToggleStoryRead = React.useCallback((storyId: string, isRead: boolean) => {
@@ -502,6 +638,7 @@ export default function App() {
     const fresh = resetProgress(progress.difficulty);
     clearVisitDraft();
     clearAllPuzzleDrafts();
+    afterIntroActionRef.current = null;
     setProgress(fresh);
     setActiveMission(null);
     setActivePuzzle(null);
@@ -509,6 +646,7 @@ export default function App() {
     setNewlyUnlockedAnimalId(null);
     setSelectedVisitPair(pickRandomInitialVisitPair(fresh.unlockedAnimals));
     setScreen('playing');
+    openIntroduction(createInitialIntroductionEvent(fresh.animalOrder), 'meadow_return');
   };
 
   const activePuzzleMemory = activePuzzle ? getMemoryItemById(activePuzzle.memoryId) : null;
@@ -561,21 +699,28 @@ export default function App() {
             muted={allAudioMuted}
             canGoHome={activeMission !== null || showGallery}
             onGoHome={() => {
-              soundEngine.clearSpeechQueue();
-              musicPreviewEngine.stop(0.18);
-              soundEngine.playPop();
-              musicPreviewEngine.playRandomCue(
-                'return_home',
-                ['ukulele_walk', 'guitar_morning', 'kalimba_meadow'],
-                'Повернення на галявину',
-                {
-                  volume: 0.52,
-                  priority: 1,
-                }
-              );
-              clearVisitDraft();
-              setActiveMission(null);
-              setShowGallery(false);
+              const finishGoHome = () => {
+                soundEngine.clearSpeechQueue();
+                musicPreviewEngine.stop(0.18);
+                soundEngine.playPop();
+                musicPreviewEngine.playRandomCue(
+                  'return_home',
+                  ['ukulele_walk', 'guitar_morning', 'kalimba_meadow'],
+                  'Повернення на галявину',
+                  {
+                    volume: 0.52,
+                    priority: 1,
+                  }
+                );
+                clearVisitDraft();
+                setActiveMission(null);
+                setShowGallery(false);
+              };
+              if (activeMission && pendingIntroduction) {
+                openIntroduction(pendingIntroduction, 'visit_exit', finishGoHome);
+                return;
+              }
+              finishGoHome();
             }}
             onOpenGifts={() => {
               soundEngine.playPageFlip();
@@ -608,6 +753,13 @@ export default function App() {
               mission={activeMission}
               newlyUnlockedAnimalId={newlyUnlockedAnimalId}
               readStoryIds={progress.readStoryIds}
+              pendingIntroKind={
+                pendingIntroduction?.kind === 'nature_meeting' ||
+                pendingIntroduction?.kind === 'recommendation'
+                  ? pendingIntroduction.kind
+                  : null
+              }
+              onOpenIntroduction={handleOpenPendingIntroduction}
               onToggleStoryRead={handleToggleStoryRead}
               onCompleteMission={handleCompleteMission}
               onReturnToVillage={handleReturnFromVisit}
@@ -700,6 +852,14 @@ export default function App() {
           puzzle={activePuzzle}
           onComplete={handleCompletePuzzle}
           onClose={() => setActivePuzzle(null)}
+        />
+      )}
+
+      {activeIntroduction && (
+        <IntroductionModal
+          event={activeIntroduction}
+          variant={activeIntroVariant}
+          onContinue={handleContinueIntroduction}
         />
       )}
 

@@ -49,6 +49,7 @@ import {
   getStoryDisplayMemoryId,
   incrementPuzzleCompleted,
   makeCottageMemoryId,
+  makeMeetingMemoryId,
   makeOtherAlphabetMemoryId,
   makeOtherAnimalMemoryId,
   makeOtherItemMemoryId,
@@ -62,6 +63,18 @@ import {
   tryPurchasePuzzle,
   unlockMemoryIds,
 } from './puzzles';
+import {
+  ALL_INTRODUCTION_PAIR_KEYS,
+  MEETING_ILLUSTRATION_URLS,
+  buildIntroductionDialogue,
+  buildRecommendationDialogue,
+  buildRecommendationMonologues,
+  createInitialIntroductionEvent,
+  createUnlockIntroductionEvent,
+  getNextUnillustratedMeetingBatch,
+  makeIntroductionPairKey,
+  normalizePendingIntroduction,
+} from './introductions';
 import {
   UI_SCALE_CHOICES,
   aggregateGiftShelf,
@@ -1528,20 +1541,24 @@ test('Secret scale sequence unlocks all animals and all 144 stories only when ex
   assert.equal(unlocked.unlockedMemoryIds.length, getAllMemoryItems().length);
 });
 
-test('Memories gallery tracks 300 unique scenes with Інші category, aspect/size grids, and free-form neighbor snapping', () => {
+test('Memories gallery tracks unique scenes including illustrated meetings, aspect/size grids, and free-form neighbor snapping', () => {
+  const meetingCount = Object.keys(MEETING_ILLUSTRATION_URLS).length;
+  const expectedTotal = 9 + 72 + 113 + meetingCount + (9 + 27 + 70);
   const allMemories = getAllMemoryItems();
-  assert.equal(allMemories.length, 9 + 72 + 113 + (9 + 27 + 70));
-  assert.equal(new Set(allMemories.map((m) => m.id)).size, 300);
+  assert.equal(allMemories.length, expectedTotal);
+  assert.equal(new Set(allMemories.map((m) => m.id)).size, expectedTotal);
 
   const byCat = {
     cottage: allMemories.filter((m) => m.category === 'cottage'),
     visit: allMemories.filter((m) => m.category === 'visit'),
     story: allMemories.filter((m) => m.category === 'story'),
+    meeting: allMemories.filter((m) => m.category === 'meeting'),
     other: allMemories.filter((m) => m.category === 'other'),
   };
   assert.equal(byCat.cottage.length, 9);
   assert.equal(byCat.visit.length, 72);
   assert.equal(byCat.story.length, 113);
+  assert.equal(byCat.meeting.length, meetingCount);
   assert.equal(byCat.other.length, 106);
 
   // Every story tab item must be a true /stories/ landscape illustration
@@ -2258,8 +2275,8 @@ test('Ostap TTS manifest and catalog stay complete and normalizeTtsKey strips st
   const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8')) as TtsCatalog;
   assert.equal(manifest.voice, 'uk-UA-OstapNeural');
   assert.equal(catalog.voice, 'uk-UA-OstapNeural');
-  assert.equal(Object.keys(manifest.entries).length, 1507);
-  assert.equal(catalog.items.length, 1507);
+  assert.equal(Object.keys(manifest.entries).length, 1519);
+  assert.equal(catalog.items.length, 1519);
   assert.ok(
     catalog.items.every((item) => !/на літеру (И|М’який знак)/.test(item.displayText)),
     'Contains-mode letters (И, Ь) must not have "на літеру" hints'
@@ -3394,6 +3411,147 @@ test('createVisitMission supports running A3, A6, and A7 solo and normalizes lit
   assert.equal(normalized.readMatch.choiceCount, 'auto');
   assert.equal(normalized.readMatch.allowHintAudio, true);
   assert.equal(normalized.readMatch.showSyllableSplit, false);
+});
+
+test('introductions cover 36 canonical pairs, have valid WebP assets, inflect genders, and respect seen/legacy state', () => {
+  assert.equal(ALL_INTRODUCTION_PAIR_KEYS.length, 36);
+  assert.equal(new Set(ALL_INTRODUCTION_PAIR_KEYS).size, 36);
+  for (const key of ALL_INTRODUCTION_PAIR_KEYS) {
+    const [a, b] = key.split('_');
+    assert.ok(a < b, `Pair key not canonically sorted: ${key}`);
+    assert.equal(makeIntroductionPairKey(a as AnimalId, b as AnimalId), key);
+    assert.equal(makeIntroductionPairKey(b as AnimalId, a as AnimalId), key);
+  }
+
+  for (const [key, url] of Object.entries(MEETING_ILLUSTRATION_URLS)) {
+    assert.ok(ALL_INTRODUCTION_PAIR_KEYS.includes(key), `Unknown meeting pair key: ${key}`);
+    assert.ok(url.endsWith('.webp'), `Meeting illustration must be WebP: ${url}`);
+    const diskPath = path.resolve(process.cwd(), url.replace(/^\//, ''));
+    assert.ok(fs.existsSync(diskPath), `Missing meeting illustration on disk: ${diskPath}`);
+    assert.ok(getMemoryItemById(makeMeetingMemoryId(key)), `Missing gallery memory for ${key}`);
+  }
+
+  const nextBatch = getNextUnillustratedMeetingBatch(6);
+  assert.ok(nextBatch.length <= 6);
+  for (const k of nextBatch) {
+    assert.equal(MEETING_ILLUSTRATION_URLS[k], undefined);
+  }
+
+  // Gender inflection across m, f, n & natural multi-turn structure without colon artifacts
+  const dialogF = buildIntroductionDialogue('fox', 'owl');
+  assert.ok(dialogF.lines.length >= 6);
+  assert.ok(dialogF.lines[0].text.includes('зустрілася'));
+  assert.ok(dialogF.lines[2].text.includes('раде'));
+  const recN = buildRecommendationDialogue('deer', 'bunny', 'fox');
+  assert.equal(recN.lines.length, 1);
+  assert.equal(recN.lines[0].speaker, 'a');
+  assert.ok(recN.lines[0].text.includes('Чекай, Зайчику'));
+  assert.ok(recN.lines[0].text.includes('хотіло познайомити'));
+  assert.ok(recN.lines[0].text.includes('однією своєю давньою подругою'));
+  assert.ok(recN.lines[0].text.includes('із «Ягідної галявини»'));
+  assert.ok(recN.meadowText.includes('Вітайте мою давню подругу'));
+  assert.ok(recN.meadowText.includes('із «Ягідної галявини»'));
+
+  const recM = buildRecommendationMonologues('fox', 'mouse', 'deer');
+  assert.ok(recM.departureText.includes('Чекай, Мишко'));
+  assert.ok(recM.departureText.includes('хотіла познайомити'));
+  assert.ok(recM.departureText.includes('одним своїм давнім другом'));
+  assert.ok(recM.departureText.includes('зі «Світлої поляни»'));
+  assert.ok(recM.meadowText.includes('Вітайте мого давнього друга'));
+  assert.ok(recM.meadowText.includes('зі «Світлої поляни»'));
+
+  const recMale = buildRecommendationMonologues('bear', 'owl', 'hedgehog');
+  assert.ok(recMale.departureText.includes('хотів познайомити'));
+  assert.ok(recMale.departureText.includes('одним своїм давнім другом'));
+  assert.ok(recMale.departureText.includes('із «Яблучного пенька»'));
+
+  for (const key of ALL_INTRODUCTION_PAIR_KEYS) {
+    const [a, b] = key.split('_') as [AnimalId, AnimalId];
+    const d = buildIntroductionDialogue(a, b);
+    for (const line of d.lines) {
+      assert.ok(!line.text.includes('почастую тебе:'), `Awkward colon phrase in ${key}: ${line.text}`);
+    }
+  }
+
+  // Opening event always uses first two animals in animalOrder
+  const opening = createInitialIntroductionEvent(['bear', 'bunny', 'fox']);
+  assert.equal(opening.kind, 'opening');
+  assert.equal(opening.pairKey, 'bear_bunny');
+  assert.equal(opening.imageUrl, MEETING_ILLUSTRATION_URLS.bear_bunny);
+
+  // Unlock event uses 67% nature_meeting / 33% recommendation split and falls back to recommendation when all pairs seen
+  const baseProgress = createInitialProgress('toddler');
+  baseProgress.unlockedAnimals = ['bunny', 'bear', 'fox'];
+  baseProgress.seenIntroductionKeys = [];
+  const mission = createVisitMission('bunny', 'bear', 'toddler', 1, () => 0.5);
+
+  const natureEvent = createUnlockIntroductionEvent(baseProgress, mission, 'fox', () => 0.66);
+  assert.equal(natureEvent.kind, 'nature_meeting');
+  assert.ok(natureEvent.imageUrl);
+  assert.ok(MEETING_ILLUSTRATION_URLS[natureEvent.pairKey]);
+
+  const recEvent = createUnlockIntroductionEvent(baseProgress, mission, 'fox', () => 0.68);
+  assert.equal(recEvent.kind, 'recommendation');
+  assert.equal(recEvent.imageUrl, null);
+  assert.equal(recEvent.lines.length, 1);
+  assert.ok(recEvent.recommendationMeadowText);
+
+  const seenAllProgress = {
+    ...baseProgress,
+    seenIntroductionKeys: ['bear_fox', 'bunny_fox'],
+  };
+  const fallbackRec = createUnlockIntroductionEvent(seenAllProgress, mission, 'fox', () => 0.1);
+  assert.equal(fallbackRec.kind, 'recommendation');
+  assert.equal(fallbackRec.imageUrl, null);
+
+  // Pending introduction validation & persistence
+  assert.equal(normalizePendingIntroduction(null), null);
+  assert.equal(normalizePendingIntroduction(opening), null); // opening is never persisted as pending unlock
+  assert.equal(normalizePendingIntroduction({ kind: 'recommendation', animalAId: 'dragon' }), null);
+  assert.deepEqual(normalizePendingIntroduction(recEvent), recEvent);
+  const normalizedNature = normalizePendingIntroduction({
+    ...natureEvent,
+    imageUrl: '/stale-hash.webp',
+  });
+  assert.ok(normalizedNature);
+  assert.equal(normalizedNature.imageUrl, MEETING_ILLUSTRATION_URLS[natureEvent.pairKey]);
+
+  // Legacy saves with visitsCompleted > 0 default hasSeenOpeningIntro to true
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    },
+  };
+  try {
+    const legacy = { ...createInitialProgress('toddler'), visitsCompleted: 2 };
+    delete (legacy as { hasSeenOpeningIntro?: boolean }).hasSeenOpeningIntro;
+    saveProgress(legacy);
+    assert.equal(loadProgress().hasSeenOpeningIntro, true);
+    assert.equal(loadProgress().pendingIntroduction, null);
+
+    const withPending = { ...legacy, pendingIntroduction: recEvent };
+    saveProgress(withPending);
+    assert.deepEqual(loadProgress().pendingIntroduction, recEvent);
+
+    const fresh = { ...createInitialProgress('toddler'), visitsCompleted: 0 };
+    delete (fresh as { hasSeenOpeningIntro?: boolean }).hasSeenOpeningIntro;
+    saveProgress(fresh);
+    assert.equal(loadProgress().hasSeenOpeningIntro, false);
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  }
 });
 
 

@@ -9,11 +9,12 @@ import {
 } from './data';
 import { ANIMAL_STORIES } from './stories';
 import { STORY_ILLUSTRATIONS } from './storyIllustrations';
+import { MEETING_ILLUSTRATION_URLS, splitIntroductionPairKey } from './introductions';
 
 export const PUZZLE_STAR_COST = 3;
 export const SMALL_PUZZLE_STAR_COST = 2;
 
-export type MemoryCategory = 'cottage' | 'visit' | 'story' | 'other';
+export type MemoryCategory = 'cottage' | 'visit' | 'story' | 'meeting' | 'other';
 export type MemorySizeTier = 'small' | 'large';
 
 export interface MemoryItem {
@@ -88,6 +89,10 @@ export function makeVisitMemoryId(guestId: AnimalId, hostId: AnimalId): string {
 
 export function makeStoryMemoryId(storyId: string): string {
   return `story:${storyId}`;
+}
+
+export function makeMeetingMemoryId(pairKey: string): string {
+  return `meeting:${pairKey}`;
 }
 
 export function makeOtherAnimalMemoryId(animalId: AnimalId): string {
@@ -241,6 +246,22 @@ function buildMemoryCatalog(): void {
         sizeTier: 'small',
       });
     }
+  }
+
+  // 7. Meetings — Illustrated outdoor first-meeting scenes (landscape)
+  for (const [pairKey, imageUrl] of Object.entries(MEETING_ILLUSTRATION_URLS)) {
+    const [aId, bId] = splitIntroductionPairKey(pairKey);
+    const a = getAnimalById(aId);
+    const b = getAnimalById(bId);
+    register({
+      id: makeMeetingMemoryId(pairKey),
+      category: 'meeting',
+      title: `${a.shortName} і ${b.shortName}`,
+      subtitle: 'Перша зустріч на природі',
+      imageUrl,
+      aspect: 'landscape',
+      sizeTier: 'large',
+    });
   }
 
   cachedMemories = items;

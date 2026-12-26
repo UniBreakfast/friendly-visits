@@ -1,5 +1,17 @@
 [
   {
+    "key": "Білочка",
+    "displayText": "Білочка",
+    "file": "2acdb5e4e1b6.mp3",
+    "category": "animal"
+  },
+  {
+    "key": "Мишка",
+    "displayText": "Мишка",
+    "file": "37a52bd46e60.mp3",
+    "category": "animal"
+  },
+  {
     "key": "Забери 1 з кошика",
     "displayText": "Забери 1 з кошика",
     "file": "ad165a49e5e9.mp3",
@@ -3712,6 +3724,66 @@
     "displayText": "Шукаймо слова на літеру Я!",
     "file": "9a5de88c850a.mp3",
     "category": "letter"
+  },
+  {
+    "key": "Плесни в долоні стільки разів скільки складів у слові!",
+    "displayText": "Плесни в долоні стільки разів, скільки складів у слові!",
+    "file": "9337be68951c.mp3",
+    "category": "literacy"
+  },
+  {
+    "key": "Промов слово повільно!",
+    "displayText": "Промов слово повільно!",
+    "file": "34def46a28c7.mp3",
+    "category": "literacy"
+  },
+  {
+    "key": "Прочитай слово і знайди потрібну картинку!",
+    "displayText": "Прочитай слово і знайди потрібну картинку!",
+    "file": "cb5e3ca29206.mp3",
+    "category": "literacy"
+  },
+  {
+    "key": "Скільки складів у цьому слові? Обери число!",
+    "displayText": "Скільки складів у цьому слові? Обери число!",
+    "file": "26c6e79def30.mp3",
+    "category": "literacy"
+  },
+  {
+    "key": "Склади слово з літер!",
+    "displayText": "Склади слово з літер!",
+    "file": "a630f6c1462a.mp3",
+    "category": "literacy"
+  },
+  {
+    "key": "У цьому слові 1 склад!",
+    "displayText": "У цьому слові 1 склад!",
+    "file": "a7bf9f247103.mp3",
+    "category": "literacy"
+  },
+  {
+    "key": "У цьому слові 2 склади!",
+    "displayText": "У цьому слові 2 склади!",
+    "file": "4726c00b36d8.mp3",
+    "category": "literacy"
+  },
+  {
+    "key": "У цьому слові 3 склади!",
+    "displayText": "У цьому слові 3 склади!",
+    "file": "36b670960e98.mp3",
+    "category": "literacy"
+  },
+  {
+    "key": "У цьому слові 4 склади!",
+    "displayText": "У цьому слові 4 склади!",
+    "file": "f0b442f0f43e.mp3",
+    "category": "literacy"
+  },
+  {
+    "key": "У цьому слові 5 складів!",
+    "displayText": "У цьому слові 5 складів!",
+    "file": "f5f357f8ef45.mp3",
+    "category": "literacy"
   },
   {
     "key": "Спробуй інше число!",

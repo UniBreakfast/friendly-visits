@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, BookOpen, Check, Eye, Gift, Home, Volume2 } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Eye, Gift, Home, Sparkles, Volume2 } from 'lucide-react';
 import { AnimalId, getAnimalById, getLetterInfo, getTreatById, inflectByGender } from '../game/data';
 import {
   LetterPictureOption,
@@ -62,6 +62,8 @@ interface VisitFlowProps {
   mission: VisitMission;
   newlyUnlockedAnimalId: AnimalId | null;
   readStoryIds: readonly string[];
+  pendingIntroKind?: 'nature_meeting' | 'recommendation' | null;
+  onOpenIntroduction?: () => void;
   onToggleStoryRead: (storyId: string, isRead: boolean) => void;
   onCompleteMission: (mission: VisitMission) => void;
   onReturnToVillage: () => void;
@@ -184,6 +186,8 @@ export function VisitFlow({
   mission,
   newlyUnlockedAnimalId,
   readStoryIds,
+  pendingIntroKind = null,
+  onOpenIntroduction,
   onToggleStoryRead,
   onCompleteMission,
   onReturnToVillage,
@@ -192,7 +196,6 @@ export function VisitFlow({
   const guest = getAnimalById(mission.guestId);
   const host = getAnimalById(mission.hostId);
   const treat = getTreatById(mission.treatId);
-  const unlockedFriend = newlyUnlockedAnimalId ? getAnimalById(newlyUnlockedAnimalId) : null;
   const isWide = useMinWidth(640);
   const isDesktop = useMinWidth(900);
   const trayMaxPerRow = isDesktop ? 5 : 4;
@@ -2619,19 +2622,6 @@ export function VisitFlow({
               </div>
             </div>
 
-            {/* New Animal Friend Unlock Banner */}
-            {unlockedFriend && (
-              <div className="w-full max-w-2xl rounded-2xl bg-[#EEF6E6] border-2 border-[#2D6A4F] p-4 flex items-center justify-center gap-4 animate-hop-in">
-                <AnimalPortrait animal={unlockedFriend} className="w-18 h-18 shrink-0" />
-                <div className="text-left">
-                  <div className="text-sm font-extrabold text-[#2D6A4F]">Новий друг на галявині!</div>
-                  <div className="font-display text-xl font-bold text-[#3B281E]">
-                    {unlockedFriend.name} чекає у гості!
-                  </div>
-                </div>
-              </div>
-            )}
-
             <div className="flex flex-wrap items-center justify-center gap-4 pt-1">
               <button
                 type="button"
@@ -2678,14 +2668,29 @@ export function VisitFlow({
                 )
               )}
 
-              <button
-                type="button"
-                onClick={onNextVisit}
-                className="flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-xl border-b-4 border-[#1B4332] shadow-md cursor-pointer whitespace-nowrap"
-              >
-                <Gift className="w-6 h-6" />
-                <span>Ще в гості!</span>
-              </button>
+              {pendingIntroKind === 'nature_meeting' && onOpenIntroduction ? (
+                <button
+                  type="button"
+                  data-testid="open-introduction-button"
+                  onClick={() => {
+                    soundEngine.playPop();
+                    onOpenIntroduction();
+                  }}
+                  className="flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-xl border-b-4 border-[#1B4332] shadow-md cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-6 h-6" />
+                  <span>Нове знайомство</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onNextVisit}
+                  className="flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-xl border-b-4 border-[#1B4332] shadow-md cursor-pointer whitespace-nowrap"
+                >
+                  <Gift className="w-6 h-6" />
+                  <span>Ще в гості!</span>
+                </button>
+              )}
             </div>
           </section>
         );

@@ -50,6 +50,7 @@ import {
   isWordAnagramActiveForDifficulty,
   normalizeTaskSettings,
 } from './taskSettings';
+import type { IntroductionEvent } from './introductions';
 
 export type DifficultyLevel = 'toddler' | 'explorer';
 export type DoorChallengeType = 'knocks' | 'number_match';
@@ -126,6 +127,9 @@ export interface PlayerProgress {
   purchasedPuzzles: PurchasedPuzzle[];
   uiScale: UiScaleOption;
   taskSettings: TaskSettings;
+  seenIntroductionKeys?: string[];
+  hasSeenOpeningIntro?: boolean;
+  pendingIntroduction?: IntroductionEvent | null;
 }
 
 export interface VisitMission {
@@ -287,6 +291,9 @@ export function createInitialProgress(
     purchasedPuzzles: [],
     uiScale: 'auto',
     taskSettings: createDefaultTaskSettings(),
+    seenIntroductionKeys: [],
+    hasSeenOpeningIntro: false,
+    pendingIntroduction: null,
   };
 }
 
