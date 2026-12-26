@@ -5,8 +5,10 @@ import {
   TREATS,
   UKRAINIAN_ALPHABET,
   getAnimalById,
+  getLetterInfo,
   getTreatById,
 } from './data';
+import { spokenLetterLabel } from '../utils/sound';
 
 /* ============================================================================
  * Shared Ukrainian syllable dictionaries for A3 («Порахуй склади») and
@@ -713,3 +715,510 @@ export function getLiteracyVisualLabel(challenge: SyllableCountChallenge): strin
   }
   return challenge.word;
 }
+
+/* ============================================================================
+ * Shared letter pool helpers for A1, A2, A9
+ * ============================================================================ */
+
+const BASIC_LETTERS_LIST: readonly string[] = UKRAINIAN_ALPHABET.filter(
+  (entry) => entry.tier === 'toddler' && entry.letter !== 'И' && entry.letter !== 'Ь'
+).map((entry) => entry.letter);
+
+const ALL_LETTERS_LIST: readonly string[] = UKRAINIAN_ALPHABET.map((entry) => entry.letter);
+
+const BASIC_LETTERS_SET = new Set<string>(BASIC_LETTERS_LIST);
+
+function getLetterPool(pool: 'basic' | 'all', excludeNoStartWords = false): string[] {
+  const base = pool === 'basic' ? BASIC_LETTERS_LIST : ALL_LETTERS_LIST;
+  if (!excludeNoStartWords) return [...base];
+  return base.filter((letter) => letter !== 'И' && letter !== 'Ь');
+}
+
+function lowerUk(text: string): string {
+  return text.toLocaleLowerCase('uk');
+}
+
+/* ============================================================================
+ * A1. «Яка літера сховалася?» (пропущена літера у слові)
+ * ============================================================================ */
+
+export type MissingLetterPosition = 'random' | 'start' | 'middle' | 'end';
+
+export interface MissingLetterChallenge {
+  word: string;
+  letters: string[];
+  missingIndex: number;
+  missingLetter: string;
+  imageUrl: string;
+  choices: string[];
+  position: Exclude<MissingLetterPosition, 'random'>;
+  spokenPrompt: string;
+}
+
+export interface MissingLetterChallengeOptions {
+  position: MissingLetterPosition;
+  choiceCount: number;
+  maxWordLength: number;
+  pool: 'basic' | 'all';
+}
+
+export function createMissingLetterChallenge(
+  rng: () => number = Math.random,
+  options: MissingLetterChallengeOptions
+): MissingLetterChallenge {
+  const safeMaxLen = clampInt(options.maxWordLength, 4, 10);
+  const safeChoices = clampInt(options.choiceCount, 3, 6);
+
+  const singleWords = getAllSingleAlphabetWords().filter((entry) => {
+    if (!PURE_UK_LETTERS_RE.test(entry.word)) return false;
+    const len = [...entry.word].length;
+    if (options.position === 'middle') return len >= 3 && len <= safeMaxLen;
+    return len >= 2 && len <= safeMaxLen;
+  });
+
+  const poolLetters = getLetterPool(options.pool);
+
+  interface MissingCandidate {
+    entry: AlphabetWordEntry;
+    index: number;
+    pos: 'start' | 'middle' | 'end';
+    missingLetter: string;
+  }
+
+  const candidates: MissingCandidate[] = [];
+  for (const entry of singleWords) {
+    const chars = [...upperUk(entry.word)];
+    const len = chars.length;
+    const indices: number[] = [];
+
+    if (options.position === 'start') {
+      indices.push(0);
+    } else if (options.position === 'end') {
+      indices.push(len - 1);
+    } else if (options.position === 'middle') {
+      for (let i = 1; i < len - 1; i++) indices.push(i);
+    } else {
+      for (let i = 0; i < len; i++) indices.push(i);
+    }
+
+    for (const idx of indices) {
+      const ch = chars[idx];
+      if (options.pool === 'basic' && !BASIC_LETTERS_SET.has(ch)) continue;
+      const pos: 'start' | 'middle' | 'end' =
+        idx === 0 ? 'start' : idx === len - 1 ? 'end' : 'middle';
+      candidates.push({ entry, index: idx, pos, missingLetter: ch });
+    }
+  }
+
+  // Fallback if restrictive filters yielded no candidates
+  const fallbackEntry = singleWords[0] ??
+    getAllSingleAlphabetWords().find((e) => PURE_UK_LETTERS_RE.test(e.word) && [...e.word].length >= 3) ?? {
+      word: 'Медок',
+      imageUrl: '/src/assets/images/alphabet/m_3.webp',
+    };
+
+  const picked: MissingCandidate =
+    candidates.length > 0
+      ? candidates[Math.floor(rng() * candidates.length)] ?? candidates[0]
+      : {
+          entry: fallbackEntry,
+          index: options.position === 'end' ? [...fallbackEntry.word].length - 1 : options.position === 'middle' ? 1 : 0,
+          pos: options.position === 'random' ? 'start' : options.position,
+          missingLetter: upperUk([...fallbackEntry.word][options.position === 'end' ? [...fallbackEntry.word].length - 1 : options.position === 'middle' ? 1 : 0]),
+        };
+
+  const letters = [...upperUk(picked.entry.word)];
+  const distractors = shuffleWithRng(
+    poolLetters.filter((l) => l !== picked.missingLetter),
+    rng
+  ).slice(0, safeChoices - 1);
+  const choices = shuffleWithRng([picked.missingLetter, ...distractors], rng);
+
+  return {
+    word: picked.entry.word,
+    letters,
+    missingIndex: picked.index,
+    missingLetter: picked.missingLetter,
+    imageUrl: picked.entry.imageUrl,
+    choices,
+    position: picked.pos,
+    spokenPrompt: 'Яка літера сховалася у слові?',
+  };
+}
+
+export function evaluateMissingLetterChoice(
+  challenge: MissingLetterChallenge,
+  chosenLetter: string
+): LiteracyEvaluationResult {
+  const normalized = upperUk(chosenLetter);
+  if (normalized === challenge.missingLetter) {
+    return {
+      correct: true,
+      message: `Молодець! Це літера «${challenge.missingLetter}» — слово «${challenge.word}»!`,
+      spokenChunks: ['Молодець!', challenge.word],
+    };
+  }
+  return {
+    correct: false,
+    message: `Це літера «${normalized}». Подумай, якої літери бракує у слові!`,
+    spokenChunks: ['Спробуй ще раз!'],
+  };
+}
+
+/* ============================================================================
+ * A2. «Велика і мала сестрички» (пари регістру + різні шрифти та італік)
+ * ============================================================================ */
+
+export type LetterSpecimenFontId =
+  | 'rounded'
+  | 'sans'
+  | 'serif'
+  | 'textbook'
+  | 'slab'
+  | 'script';
+
+export const LETTER_SPECIMEN_FONTS: ReadonlyArray<LetterSpecimenFontId> = [
+  'rounded',
+  'sans',
+  'serif',
+  'textbook',
+  'slab',
+  'script',
+];
+
+const ITALIC_CAPABLE_FONTS = new Set<LetterSpecimenFontId>(['serif', 'textbook', 'sans']);
+
+export interface LetterSpecimenStyle {
+  fontId: LetterSpecimenFontId;
+  isItalic: boolean;
+}
+
+export function pickLetterSpecimenStyle(
+  rng: () => number,
+  variedFonts: boolean,
+  allowItalic: boolean
+): LetterSpecimenStyle {
+  const fontId: LetterSpecimenFontId = variedFonts
+    ? (LETTER_SPECIMEN_FONTS[Math.floor(rng() * LETTER_SPECIMEN_FONTS.length)] ?? 'rounded')
+    : 'rounded';
+  const canItalic = allowItalic && ITALIC_CAPABLE_FONTS.has(fontId);
+  const isItalic = canItalic && rng() < 0.35;
+  return { fontId, isItalic };
+}
+
+export function getSpecimenFontClass(style: LetterSpecimenStyle): string {
+  const fontClass = `font-letter-${style.fontId}`;
+  return style.isItalic ? `${fontClass} italic` : fontClass;
+}
+
+export type LetterCaseDirection = 'upper_to_lower' | 'lower_to_upper';
+export type LetterCaseMode = 'single' | 'pairs';
+
+export interface LetterCaseOption {
+  id: string;
+  letter: string; // canonical uppercase
+  display: string; // rendered glyph (upper or lower depending on direction)
+  style: LetterSpecimenStyle;
+  isTarget: boolean;
+}
+
+export interface LetterCasePairItem {
+  id: string;
+  letter: string; // canonical uppercase
+  promptDisplay: string;
+  promptStyle: LetterSpecimenStyle;
+  targetDisplay: string;
+  targetStyle: LetterSpecimenStyle;
+}
+
+export interface LetterCaseChallenge {
+  mode: LetterCaseMode;
+  direction: LetterCaseDirection;
+  // Used in 'single' mode:
+  targetLetter: string; // canonical uppercase
+  promptDisplay: string;
+  promptStyle: LetterSpecimenStyle;
+  options: LetterCaseOption[];
+  // Used in 'pairs' mode:
+  pairs: LetterCasePairItem[];
+  pairTargetsOrder: string[]; // shuffled pair IDs for the right column
+  variedFonts: boolean;
+  allowItalic: boolean;
+  spokenPrompt: string;
+}
+
+export interface LetterCaseChallengeOptions {
+  direction: LetterCaseDirection;
+  mode: LetterCaseMode;
+  choiceCount: number;
+  pool: 'basic' | 'all';
+  variedFonts: boolean;
+  allowItalic: boolean;
+}
+
+function ensureDistinctVisualSpecimen(
+  first: LetterSpecimenStyle,
+  rng: () => number,
+  variedFonts: boolean,
+  allowItalic: boolean
+): LetterSpecimenStyle {
+  const candidate = pickLetterSpecimenStyle(rng, variedFonts, allowItalic);
+  if (!variedFonts) return candidate;
+  if (candidate.fontId !== first.fontId || candidate.isItalic !== first.isItalic) {
+    return candidate;
+  }
+  const altFonts = LETTER_SPECIMEN_FONTS.filter((f) => f !== first.fontId);
+  const nextFont = altFonts[Math.floor(rng() * altFonts.length)] ?? 'serif';
+  const isItalic = allowItalic && ITALIC_CAPABLE_FONTS.has(nextFont) && rng() < 0.35;
+  return { fontId: nextFont, isItalic };
+}
+
+export function createLetterCaseChallenge(
+  rng: () => number = Math.random,
+  options: LetterCaseChallengeOptions
+): LetterCaseChallenge {
+  const pool = getLetterPool(options.pool);
+  const safeChoices = clampInt(options.choiceCount, 3, 6);
+  const toPrompt = (ch: string) => (options.direction === 'upper_to_lower' ? upperUk(ch) : lowerUk(ch));
+  const toTarget = (ch: string) => (options.direction === 'upper_to_lower' ? lowerUk(ch) : upperUk(ch));
+
+  if (options.mode === 'pairs') {
+    const pairCount = clampInt(safeChoices, 3, 4);
+    const chosenLetters = shuffleWithRng(pool, rng).slice(0, pairCount);
+    const pairs: LetterCasePairItem[] = chosenLetters.map((letter, idx) => {
+      const promptStyle = pickLetterSpecimenStyle(rng, options.variedFonts, options.allowItalic);
+      const targetStyle = ensureDistinctVisualSpecimen(
+        promptStyle,
+        rng,
+        options.variedFonts,
+        options.allowItalic
+      );
+      return {
+        id: `pair-${idx}`,
+        letter,
+        promptDisplay: toPrompt(letter),
+        promptStyle,
+        targetDisplay: toTarget(letter),
+        targetStyle,
+      };
+    });
+    const pairTargetsOrder = shuffleWithRng(
+      pairs.map((p) => p.id),
+      rng
+    );
+    return {
+      mode: 'pairs',
+      direction: options.direction,
+      targetLetter: pairs[0]?.letter ?? 'А',
+      promptDisplay: pairs[0]?.promptDisplay ?? 'А',
+      promptStyle: pairs[0]?.promptStyle ?? { fontId: 'rounded', isItalic: false },
+      options: [],
+      pairs,
+      pairTargetsOrder,
+      variedFonts: options.variedFonts,
+      allowItalic: options.allowItalic,
+      spokenPrompt:
+        options.direction === 'upper_to_lower'
+          ? 'З’єднай кожну велику літеру з її малою сестричкою!'
+          : 'З’єднай кожну малу літеру з її великою сестричкою!',
+    };
+  }
+
+  const pickedLetters = shuffleWithRng(pool, rng).slice(0, safeChoices);
+  const targetLetter = pickedLetters[0] ?? 'А';
+  const promptStyle = pickLetterSpecimenStyle(rng, options.variedFonts, options.allowItalic);
+
+  const rawOptions: LetterCaseOption[] = pickedLetters.map((letter, idx) => ({
+    id: idx === 0 ? 'lc-target' : `lc-dist-${idx}`,
+    letter,
+    display: toTarget(letter),
+    style:
+      idx === 0
+        ? ensureDistinctVisualSpecimen(promptStyle, rng, options.variedFonts, options.allowItalic)
+        : pickLetterSpecimenStyle(rng, options.variedFonts, options.allowItalic),
+    isTarget: idx === 0,
+  }));
+
+  return {
+    mode: 'single',
+    direction: options.direction,
+    targetLetter,
+    promptDisplay: toPrompt(targetLetter),
+    promptStyle,
+    options: shuffleWithRng(rawOptions, rng),
+    pairs: [],
+    pairTargetsOrder: [],
+    variedFonts: options.variedFonts,
+    allowItalic: options.allowItalic,
+    spokenPrompt:
+      options.direction === 'upper_to_lower'
+        ? 'Знайди малу сестричку для цієї великої літери!'
+        : 'Знайди велику сестричку для цієї малої літери!',
+  };
+}
+
+export function evaluateLetterCaseSingle(
+  challenge: LetterCaseChallenge,
+  optionId: string
+): LiteracyEvaluationResult {
+  const chosen = challenge.options.find((o) => o.id === optionId);
+  if (!chosen) {
+    return { correct: false, message: 'Обери одну з літер!', spokenChunks: [] };
+  }
+  if (chosen.isTarget) {
+    return {
+      correct: true,
+      message: `Чудово! Пара «${challenge.targetLetter} ${lowerUk(challenge.targetLetter)}» знайдена!`,
+      spokenChunks: ['Чудово!', spokenLetterLabel(challenge.targetLetter)],
+    };
+  }
+  return {
+    correct: false,
+    message: `Це інша літера — «${chosen.display}». Спробуй ще раз!`,
+    spokenChunks: ['Спробуй ще раз!'],
+  };
+}
+
+export function evaluateLetterCasePairMatch(
+  leftPairId: string,
+  rightPairId: string,
+  matchedPairIds: readonly string[],
+  totalPairs: number
+): { accepted: boolean; completed: boolean; nextMatchedIds: string[]; message: string } {
+  if (matchedPairIds.includes(leftPairId)) {
+    return { accepted: false, completed: matchedPairIds.length >= totalPairs, nextMatchedIds: [...matchedPairIds], message: '' };
+  }
+  if (leftPairId === rightPairId) {
+    const nextMatchedIds = [...matchedPairIds, leftPairId];
+    const completed = nextMatchedIds.length >= totalPairs;
+    return {
+      accepted: true,
+      completed,
+      nextMatchedIds,
+      message: completed ? 'Ура! Усі сестрички знайшли одна одну!' : 'Правильна пара!',
+    };
+  }
+  return {
+    accepted: false,
+    completed: false,
+    nextMatchedIds: [...matchedPairIds],
+    message: 'Ці літери не пара. Придивися уважніше!',
+  };
+}
+
+/* ============================================================================
+ * A9. «Почуй літеру на слух» (аудіо-літера / аудіо-слово)
+ * ============================================================================ */
+
+export type HearLetterMode = 'letter' | 'word';
+
+export interface HearLetterOption {
+  id: string;
+  label: string;
+  letter: string;
+  imageUrl?: string;
+  isTarget: boolean;
+}
+
+export interface HearLetterChallenge {
+  mode: HearLetterMode;
+  targetLetter: string;
+  spokenAudioLabel: string; // What plays on the speaker button (letter label OR word)
+  targetWord?: string;
+  options: HearLetterOption[];
+  spokenPrompt: string;
+}
+
+export interface HearLetterChallengeOptions {
+  mode: HearLetterMode;
+  choiceCount: number;
+  pool: 'basic' | 'all';
+}
+
+export function createHearLetterChallenge(
+  rng: () => number = Math.random,
+  options: HearLetterChallengeOptions
+): HearLetterChallenge {
+  const safeChoices = clampInt(options.choiceCount, 3, 6);
+
+  if (options.mode === 'word') {
+    const letterPool = getLetterPool(options.pool, true);
+    const chosenLetters = shuffleWithRng(letterPool, rng).slice(0, safeChoices);
+    const targetLetter = chosenLetters[0] ?? 'М';
+    const pickedOptions: HearLetterOption[] = chosenLetters.map((letter, idx) => {
+      const info = getLetterInfo(letter);
+      const variants = [
+        { word: info.word, imageUrl: info.imageUrl },
+        info.secondWord,
+        info.thirdWord,
+      ];
+      const chosenVar = variants[Math.floor(rng() * variants.length)] ?? variants[0];
+      return {
+        id: idx === 0 ? 'hl-target' : `hl-dist-${idx}`,
+        label: chosenVar.word,
+        letter,
+        imageUrl: chosenVar.imageUrl,
+        isTarget: idx === 0,
+      };
+    });
+    const targetOpt = pickedOptions[0];
+    return {
+      mode: 'word',
+      targetLetter,
+      spokenAudioLabel: targetOpt.label,
+      targetWord: targetOpt.label,
+      options: shuffleWithRng(pickedOptions, rng),
+      spokenPrompt: 'Послухай слово і знайди потрібну картинку!',
+    };
+  }
+
+  const letterPool = getLetterPool(options.pool, false);
+  const chosenLetters = shuffleWithRng(letterPool, rng).slice(0, safeChoices);
+  const targetLetter = chosenLetters[0] ?? 'А';
+  const rawOptions: HearLetterOption[] = chosenLetters.map((letter, idx) => ({
+    id: idx === 0 ? 'hl-target' : `hl-dist-${idx}`,
+    label: letter,
+    letter,
+    isTarget: idx === 0,
+  }));
+
+  return {
+    mode: 'letter',
+    targetLetter,
+    spokenAudioLabel: spokenLetterLabel(targetLetter),
+    options: shuffleWithRng(rawOptions, rng),
+    spokenPrompt: 'Послухай і знайди потрібну літеру!',
+  };
+}
+
+export function evaluateHearLetterChoice(
+  challenge: HearLetterChallenge,
+  optionId: string
+): LiteracyEvaluationResult {
+  const chosen = challenge.options.find((o) => o.id === optionId);
+  if (!chosen) {
+    return { correct: false, message: 'Обери один із варіантів!', spokenChunks: [] };
+  }
+  if (chosen.isTarget) {
+    return {
+      correct: true,
+      message:
+        challenge.mode === 'word'
+          ? `Правильно! Це «${challenge.targetWord}»!`
+          : `Правильно! Це літера «${challenge.targetLetter}»!`,
+      spokenChunks:
+        challenge.mode === 'word'
+          ? ['Правильно!', challenge.targetWord ?? challenge.spokenAudioLabel]
+          : ['Правильно!', challenge.spokenAudioLabel],
+    };
+  }
+  return {
+    correct: false,
+    message:
+      challenge.mode === 'word'
+        ? `Це «${chosen.label}». Натисни динамік і послухай ще раз!`
+        : `Це літера «${chosen.letter}». Натисни динамік і послухай ще раз!`,
+    spokenChunks: ['Спробуй ще раз!'],
+  };
+}
+

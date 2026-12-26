@@ -160,15 +160,24 @@ import {
 import {
   ALPHABET_WORD_SYLLABLES,
   ANIMAL_SHORT_SYLLABLES,
+  LETTER_SPECIMEN_FONTS,
   TREAT_WORD_SYLLABLES,
   countUkrainianVowels,
+  createHearLetterChallenge,
+  createLetterCaseChallenge,
+  createMissingLetterChallenge,
   createReadMatchChallenge,
   createSyllableCountChallenge,
   createWordAnagramChallenge,
+  evaluateHearLetterChoice,
+  evaluateLetterCasePairMatch,
+  evaluateLetterCaseSingle,
+  evaluateMissingLetterChoice,
   evaluateReadMatchChoice,
   evaluateSyllableCountAnswer,
   evaluateWordAnagramTap,
   getAllSingleAlphabetWords,
+  getSpecimenFontClass,
 } from './literacyTasks';
 
 test('Ukrainian alphabet contains all 33 standard letters including Ґ, Є, І, Ї', () => {
@@ -2460,6 +2469,9 @@ test('taskSettings normalizes invalid bounds, persists across resetProgress, and
     syllableCount: { enabled: false },
     wordAnagram: { enabled: false },
     readMatch: { enabled: false },
+    missingLetter: { enabled: false },
+    letterCase: { enabled: false },
+    hearLetter: { enabled: false },
     door: { knocksEnabled: false, numberMatchEnabled: false, numberChoiceCount: 1 },
   });
 
@@ -2862,6 +2874,9 @@ test('createVisitMission supports running B1, B2, and B3 solo and normalizes mat
     s.syllableCount.enabled = false;
     s.wordAnagram.enabled = false;
     s.readMatch.enabled = false;
+    s.missingLetter.enabled = false;
+    s.letterCase.enabled = false;
+    s.hearLetter.enabled = false;
     return s;
   };
 
@@ -3009,6 +3024,9 @@ test('stagesPerVisit creates randomized stagePlan keeping door last and preventi
     s.syllableCount.enabled = false;
     s.wordAnagram.enabled = false;
     s.readMatch.enabled = false;
+    s.missingLetter.enabled = false;
+    s.letterCase.enabled = false;
+    s.hearLetter.enabled = false;
     return s;
   };
 
@@ -3331,6 +3349,9 @@ test('createVisitMission supports running A3, A6, and A7 solo and normalizes lit
     s.syllableCount.enabled = false;
     s.wordAnagram.enabled = false;
     s.readMatch.enabled = false;
+    s.missingLetter.enabled = false;
+    s.letterCase.enabled = false;
+    s.hearLetter.enabled = false;
     return s;
   };
 
@@ -3411,6 +3432,269 @@ test('createVisitMission supports running A3, A6, and A7 solo and normalizes lit
   assert.equal(normalized.readMatch.choiceCount, 'auto');
   assert.equal(normalized.readMatch.allowHintAudio, true);
   assert.equal(normalized.readMatch.showSyllableSplit, false);
+});
+
+test('A1 createMissingLetterChallenge and evaluateMissingLetterChoice respect position, length, pool, and choiceCount', () => {
+  const makeRng = (seed = 123) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+  };
+
+  for (const position of ['start', 'middle', 'end', 'random'] as const) {
+    const ch = createMissingLetterChallenge(makeRng(position.length * 77 + 1), {
+      position,
+      choiceCount: 5,
+      maxWordLength: 6,
+      pool: 'basic',
+    });
+    assert.ok(ch.letters.length <= 6);
+    assert.equal(ch.choices.length, 5);
+    assert.equal(new Set(ch.choices).size, 5);
+    assert.ok(ch.choices.includes(ch.missingLetter));
+    assert.equal(ch.letters[ch.missingIndex], ch.missingLetter);
+    if (position === 'start') {
+      assert.equal(ch.missingIndex, 0);
+      assert.equal(ch.position, 'start');
+    } else if (position === 'end') {
+      assert.equal(ch.missingIndex, ch.letters.length - 1);
+      assert.equal(ch.position, 'end');
+    } else if (position === 'middle') {
+      assert.ok(ch.missingIndex > 0 && ch.missingIndex < ch.letters.length - 1);
+      assert.equal(ch.position, 'middle');
+    }
+    assert.equal(evaluateMissingLetterChoice(ch, ch.missingLetter).correct, true);
+    assert.equal(
+      evaluateMissingLetterChoice(ch, ch.missingLetter.toLocaleLowerCase('uk')).correct,
+      true
+    );
+    const wrong = ch.choices.find((l) => l !== ch.missingLetter)!;
+    assert.equal(evaluateMissingLetterChoice(ch, wrong).correct, false);
+  }
+});
+
+test('A2 createLetterCaseChallenge supports single/pairs, directions, varied fonts, and italic only on italic-capable fonts', () => {
+  const makeRng = (seed = 777) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+  };
+
+  const italicCapable = new Set(['serif', 'textbook', 'sans']);
+  const seenFonts = new Set<string>();
+  let sawItalic = false;
+
+  const rng = makeRng(4242);
+  for (let i = 0; i < 40; i++) {
+    const direction = i % 2 === 0 ? 'upper_to_lower' : 'lower_to_upper';
+    const ch = createLetterCaseChallenge(rng, {
+      direction,
+      mode: 'single',
+      choiceCount: 4,
+      pool: 'all',
+      variedFonts: true,
+      allowItalic: true,
+    });
+    assert.equal(ch.options.length, 4);
+    assert.equal(ch.options.filter((o) => o.isTarget).length, 1);
+    const target = ch.options.find((o) => o.isTarget)!;
+    assert.notDeepEqual(target.style, ch.promptStyle);
+    seenFonts.add(ch.promptStyle.fontId);
+    seenFonts.add(target.style.fontId);
+    for (const style of [ch.promptStyle, ...ch.options.map((o) => o.style)]) {
+      assert.ok(LETTER_SPECIMEN_FONTS.includes(style.fontId));
+      if (style.isItalic) {
+        sawItalic = true;
+        assert.ok(italicCapable.has(style.fontId), `Unexpected italic on ${style.fontId}`);
+        assert.ok(getSpecimenFontClass(style).includes('italic'));
+      }
+    }
+    if (direction === 'upper_to_lower') {
+      assert.equal(ch.promptDisplay, ch.targetLetter.toLocaleUpperCase('uk'));
+      assert.equal(target.display, ch.targetLetter.toLocaleLowerCase('uk'));
+    } else {
+      assert.equal(ch.promptDisplay, ch.targetLetter.toLocaleLowerCase('uk'));
+      assert.equal(target.display, ch.targetLetter.toLocaleUpperCase('uk'));
+    }
+    assert.equal(evaluateLetterCaseSingle(ch, target.id).correct, true);
+    const wrong = ch.options.find((o) => !o.isTarget)!;
+    assert.equal(evaluateLetterCaseSingle(ch, wrong.id).correct, false);
+  }
+  assert.ok(seenFonts.size >= 4, `Expected varied fonts across trials, saw ${[...seenFonts].join(',')}`);
+  assert.equal(sawItalic, true, 'Expected at least one italic specimen across 40 trials');
+
+  // Pairs mode with variedFonts=false and allowItalic=false stays strictly rounded upright
+  const pairCh = createLetterCaseChallenge(makeRng(909), {
+    direction: 'upper_to_lower',
+    mode: 'pairs',
+    choiceCount: 6, // clamped to 4 in pairs mode
+    pool: 'basic',
+    variedFonts: false,
+    allowItalic: false,
+  });
+  assert.equal(pairCh.mode, 'pairs');
+  assert.equal(pairCh.pairs.length, 4);
+  assert.equal(pairCh.pairTargetsOrder.length, 4);
+  for (const p of pairCh.pairs) {
+    assert.equal(p.promptStyle.fontId, 'rounded');
+    assert.equal(p.promptStyle.isItalic, false);
+    assert.equal(p.targetStyle.fontId, 'rounded');
+    assert.equal(p.targetStyle.isItalic, false);
+  }
+  const wrongMatch = evaluateLetterCasePairMatch(pairCh.pairs[0]!.id, pairCh.pairs[1]!.id, [], 4);
+  assert.equal(wrongMatch.accepted, false);
+  let matched: string[] = [];
+  for (let i = 0; i < pairCh.pairs.length; i++) {
+    const id = pairCh.pairs[i]!.id;
+    const res = evaluateLetterCasePairMatch(id, id, matched, 4);
+    assert.equal(res.accepted, true);
+    matched = res.nextMatchedIds;
+    assert.equal(res.completed, i === pairCh.pairs.length - 1);
+  }
+});
+
+test('A9 createHearLetterChallenge and evaluateHearLetterChoice handle letter and word modes', () => {
+  const makeRng = (seed = 515) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+  };
+
+  const letterCh = createHearLetterChallenge(makeRng(1), {
+    mode: 'letter',
+    choiceCount: 5,
+    pool: 'all',
+  });
+  assert.equal(letterCh.mode, 'letter');
+  assert.equal(letterCh.options.length, 5);
+  assert.equal(letterCh.spokenAudioLabel, spokenLetterLabel(letterCh.targetLetter));
+  const lTarget = letterCh.options.find((o) => o.isTarget)!;
+  const lWrong = letterCh.options.find((o) => !o.isTarget)!;
+  assert.equal(evaluateHearLetterChoice(letterCh, lTarget.id).correct, true);
+  assert.equal(evaluateHearLetterChoice(letterCh, lWrong.id).correct, false);
+
+  for (let i = 0; i < 20; i++) {
+    const wordCh = createHearLetterChallenge(makeRng(100 + i), {
+      mode: 'word',
+      choiceCount: 4,
+      pool: 'all',
+    });
+    assert.equal(wordCh.mode, 'word');
+    assert.equal(wordCh.options.length, 4);
+    assert.ok(wordCh.targetLetter !== 'И' && wordCh.targetLetter !== 'Ь');
+    assert.ok(wordCh.options.every((o) => o.imageUrl && o.letter !== 'И' && o.letter !== 'Ь'));
+    const wTarget = wordCh.options.find((o) => o.isTarget)!;
+    assert.equal(wordCh.spokenAudioLabel, wTarget.label);
+    assert.equal(evaluateHearLetterChoice(wordCh, wTarget.id).correct, true);
+  }
+});
+
+test('createVisitMission supports running A1, A2, and A9 solo and normalizes their settings', () => {
+  const disableAll = () => {
+    const s = createDefaultTaskSettings();
+    s.letter.chooseLetterEnabled = false;
+    s.letter.pickPicturesEnabled = false;
+    s.packCount.enabled = false;
+    s.hostPrep.clearExtrasEnabled = false;
+    s.hostPrep.setTableEnabled = false;
+    s.syllables.enabled = false;
+    s.door.knocksEnabled = false;
+    s.door.numberMatchEnabled = false;
+    s.compare.enabled = false;
+    s.missingNumber.enabled = false;
+    s.fairShare.enabled = false;
+    s.syllableCount.enabled = false;
+    s.wordAnagram.enabled = false;
+    s.readMatch.enabled = false;
+    s.missingLetter.enabled = false;
+    s.letterCase.enabled = false;
+    s.hearLetter.enabled = false;
+    return s;
+  };
+
+  const a1Only = disableAll();
+  a1Only.missingLetter.enabled = true;
+  a1Only.missingLetter.availability = 'always';
+  a1Only.missingLetter.position = 'end';
+  a1Only.missingLetter.choiceCount = 4;
+  a1Only.missingLetter.maxWordLength = 5;
+  const mA1 = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.4, 0, 0, [], a1Only);
+  assert.equal(mA1.literacyTaskType, 'missing_letter');
+  assert.ok(mA1.missingLetterChallenge);
+  assert.equal(mA1.missingLetterChallenge.position, 'end');
+  assert.equal(mA1.missingLetterChallenge.choices.length, 4);
+
+  const a2Only = disableAll();
+  a2Only.letterCase.enabled = true;
+  a2Only.letterCase.availability = 'always';
+  a2Only.letterCase.mode = 'pairs';
+  a2Only.letterCase.direction = 'lower_to_upper';
+  a2Only.letterCase.variedFonts = true;
+  a2Only.letterCase.allowItalic = true;
+  const mA2 = createVisitMission('bunny', 'bear', 'explorer', 0, () => 0.3, 0, 0, [], a2Only);
+  assert.equal(mA2.literacyTaskType, 'letter_case');
+  assert.ok(mA2.letterCaseChallenge);
+  assert.equal(mA2.letterCaseChallenge.mode, 'pairs');
+  assert.equal(mA2.letterCaseChallenge.direction, 'lower_to_upper');
+  assert.equal(mA2.letterCaseChallenge.variedFonts, true);
+  assert.equal(mA2.letterCaseChallenge.allowItalic, true);
+
+  const a9Only = disableAll();
+  a9Only.hearLetter.enabled = true;
+  a9Only.hearLetter.availability = 'always';
+  a9Only.hearLetter.mode = 'word';
+  a9Only.hearLetter.choiceCount = 5;
+  const mA9 = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.5, 0, 0, [], a9Only);
+  assert.equal(mA9.literacyTaskType, 'hear_letter');
+  assert.ok(mA9.hearLetterChallenge);
+  assert.equal(mA9.hearLetterChallenge.mode, 'word');
+  assert.equal(mA9.hearLetterChallenge.options.length, 5);
+
+  const normalized = normalizeTaskSettings({
+    missingLetter: {
+      enabled: true,
+      availability: 'nope',
+      position: 'diagonal',
+      choiceCount: 99,
+      maxWordLength: 2,
+      pool: 'bad',
+    },
+    letterCase: {
+      enabled: true,
+      direction: 'sideways',
+      mode: 'triple',
+      choiceCount: 1,
+      pool: 'weird',
+      variedFonts: 'yes',
+      allowItalic: false,
+    },
+    hearLetter: {
+      enabled: true,
+      mode: 'shout',
+      choiceCount: 12,
+      pool: 'invalid',
+    },
+  });
+  assert.equal(normalized.missingLetter.availability, 'explorer_only');
+  assert.equal(normalized.missingLetter.position, 'random');
+  assert.equal(normalized.missingLetter.choiceCount, 'auto');
+  assert.equal(normalized.missingLetter.maxWordLength, 'auto');
+  assert.equal(normalized.missingLetter.pool, 'auto');
+  assert.equal(normalized.letterCase.direction, 'auto');
+  assert.equal(normalized.letterCase.mode, 'auto');
+  assert.equal(normalized.letterCase.choiceCount, 'auto');
+  assert.equal(normalized.letterCase.pool, 'auto');
+  assert.equal(normalized.letterCase.variedFonts, true);
+  assert.equal(normalized.letterCase.allowItalic, false);
+  assert.equal(normalized.hearLetter.mode, 'auto');
+  assert.equal(normalized.hearLetter.choiceCount, 'auto');
+  assert.equal(normalized.hearLetter.pool, 'auto');
 });
 
 test('introductions cover 36 canonical pairs, have valid WebP assets, inflect genders, and respect seen/legacy state', () => {

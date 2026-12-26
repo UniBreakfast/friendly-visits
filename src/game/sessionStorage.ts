@@ -21,6 +21,9 @@ const VALID_VISIT_STEPS = new Set<string>([
   'compare',
   'missing_number',
   'fair_share',
+  'missing_letter',
+  'letter_case',
+  'hear_letter',
   'syllable_count',
   'word_anagram',
   'read_match',
@@ -39,6 +42,9 @@ export type PersistedVisitStep =
   | 'compare'
   | 'missing_number'
   | 'fair_share'
+  | 'missing_letter'
+  | 'letter_case'
+  | 'hear_letter'
   | 'syllable_count'
   | 'word_anagram'
   | 'read_match'

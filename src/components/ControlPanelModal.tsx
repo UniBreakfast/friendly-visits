@@ -2,10 +2,12 @@ import React from 'react';
 import {
   BookOpen,
   BookOpenCheck,
+  CaseSensitive,
   ChevronDown,
   ChevronUp,
   DoorOpen,
   Divide,
+  Ear,
   Hand,
   ListOrdered,
   Minus,
@@ -16,6 +18,7 @@ import {
   ShoppingBasket,
   SlidersHorizontal,
   SpellCheck2,
+  TextCursorInput,
   Utensils,
   X,
 } from 'lucide-react';
@@ -32,7 +35,11 @@ import {
   TASK_GROUP_REGISTRY,
   type AutoOption,
   type CompareModeSetting,
+  type HearLetterModeSetting,
+  type LetterCaseDirectionSetting,
+  type LetterCaseModeSetting,
   type LetterPoolMode,
+  type MissingLetterPositionSetting,
   type MissingPositionSetting,
   type StagesPerVisitOption,
   type SyllableCountModeSetting,
@@ -58,6 +65,9 @@ const GROUP_ICONS: Record<TaskGroupId, React.ComponentType<{ className?: string 
   compare: Scale,
   missingNumber: ListOrdered,
   fairShare: Divide,
+  missingLetter: TextCursorInput,
+  letterCase: CaseSensitive,
+  hearLetter: Ear,
   syllableCount: Hand,
   wordAnagram: SpellCheck2,
   readMatch: BookOpenCheck,
@@ -305,6 +315,40 @@ function getGroupSummary(groupId: TaskGroupId, settings: TaskSettings): string {
           : `${settings.fairShare.plateCount} тар.`;
       return `${avail} · ${platesLabel}${settings.fairShare.allowRemainder ? ' · з залишком' : ''}`;
     }
+    case 'missingLetter': {
+      if (!settings.missingLetter.enabled) return 'Вимкнено';
+      const avail = settings.missingLetter.availability === 'always' ? 'завжди' : 'з 4+';
+      const posLabel =
+        settings.missingLetter.position === 'start'
+          ? 'початок'
+          : settings.missingLetter.position === 'middle'
+            ? 'середина'
+            : settings.missingLetter.position === 'end'
+              ? 'кінець'
+              : 'різні позиції';
+      return `${avail} · ${posLabel}`;
+    }
+    case 'letterCase': {
+      if (!settings.letterCase.enabled) return 'Вимкнено';
+      const avail = settings.letterCase.availability === 'always' ? 'завжди' : 'з 4+';
+      const fontLabel = settings.letterCase.variedFonts
+        ? settings.letterCase.allowItalic
+          ? 'різні шрифти + курсив'
+          : 'різні шрифти'
+        : 'один шрифт';
+      return `${avail} · ${fontLabel}`;
+    }
+    case 'hearLetter': {
+      if (!settings.hearLetter.enabled) return 'Вимкнено';
+      const avail = settings.hearLetter.availability === 'always' ? 'завжди' : 'з 4+';
+      const modeLabel =
+        settings.hearLetter.mode === 'letter'
+          ? 'літери'
+          : settings.hearLetter.mode === 'word'
+            ? 'слова'
+            : 'авто';
+      return `${avail} · ${modeLabel}`;
+    }
     case 'syllableCount': {
       if (!settings.syllableCount.enabled) return 'Вимкнено';
       const avail = settings.syllableCount.availability === 'always' ? 'завжди' : 'з 4+';
@@ -449,6 +493,12 @@ export function ControlPanelModal({
         return settings.missingNumber.enabled;
       case 'fairShare':
         return settings.fairShare.enabled;
+      case 'missingLetter':
+        return settings.missingLetter.enabled;
+      case 'letterCase':
+        return settings.letterCase.enabled;
+      case 'hearLetter':
+        return settings.hearLetter.enabled;
       case 'syllableCount':
         return settings.syllableCount.enabled;
       case 'wordAnagram':
@@ -509,6 +559,33 @@ export function ControlPanelModal({
           ...settings,
           fairShare: {
             ...settings.fairShare,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'missingLetter':
+        applyChange({
+          ...settings,
+          missingLetter: {
+            ...settings.missingLetter,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'letterCase':
+        applyChange({
+          ...settings,
+          letterCase: {
+            ...settings.letterCase,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'hearLetter':
+        applyChange({
+          ...settings,
+          hearLetter: {
+            ...settings.hearLetter,
             enabled: !active,
           },
         });
@@ -729,17 +806,23 @@ export function ControlPanelModal({
                   ? settings.missingNumber.availability
                   : group.id === 'fairShare'
                     ? settings.fairShare.availability
-                    : group.id === 'syllableCount'
-                      ? settings.syllableCount.availability
-                      : group.id === 'wordAnagram'
-                        ? settings.wordAnagram.availability
-                        : group.id === 'readMatch'
-                          ? settings.readMatch.availability
-                          : group.id === 'hostPrep'
-                            ? settings.hostPrep.availability
-                            : group.id === 'syllables'
-                              ? settings.syllables.availability
-                              : null;
+                    : group.id === 'missingLetter'
+                      ? settings.missingLetter.availability
+                      : group.id === 'letterCase'
+                        ? settings.letterCase.availability
+                        : group.id === 'hearLetter'
+                          ? settings.hearLetter.availability
+                          : group.id === 'syllableCount'
+                            ? settings.syllableCount.availability
+                            : group.id === 'wordAnagram'
+                              ? settings.wordAnagram.availability
+                              : group.id === 'readMatch'
+                                ? settings.readMatch.availability
+                                : group.id === 'hostPrep'
+                                  ? settings.hostPrep.availability
+                                  : group.id === 'syllables'
+                                    ? settings.syllables.availability
+                                    : null;
             const hiddenForToddler =
               difficulty === 'toddler' && active && groupAvailability === 'explorer_only';
 
@@ -1680,6 +1763,322 @@ export function ControlPanelModal({
                                 ...settings.readMatch,
                                 showSyllableSplit: !settings.readMatch.showSyllableSplit,
                               },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'missingLetter' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-missing-letter"
+                          label="Увімкнути «Яка літера сховалася»"
+                          hint="Слово з однією пропущеною літерою та картинкою"
+                          enabled={settings.missingLetter.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              missingLetter: {
+                                ...settings.missingLetter,
+                                enabled: !settings.missingLetter.enabled,
+                              },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<TaskAvailability>
+                          label="Доступність"
+                          value={settings.missingLetter.availability}
+                          disabled={!settings.missingLetter.enabled}
+                          testIdPrefix="missing-letter-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Тільки Дослідник' },
+                            { value: 'always', label: 'Завжди' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              missingLetter: { ...settings.missingLetter, availability },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<MissingLetterPositionSetting>
+                          label="Де пропущена літера"
+                          value={settings.missingLetter.position}
+                          disabled={!settings.missingLetter.enabled}
+                          testIdPrefix="missing-letter-pos"
+                          options={[
+                            { value: 'random', label: 'Будь-яка' },
+                            { value: 'start', label: 'Початок' },
+                            { value: 'middle', label: 'Середина' },
+                            { value: 'end', label: 'Кінець' },
+                          ]}
+                          onSelect={(position) =>
+                            applyChange({
+                              ...settings,
+                              missingLetter: { ...settings.missingLetter, position },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
+                          label="Кількість варіантів"
+                          value={settings.missingLetter.choiceCount}
+                          disabled={!settings.missingLetter.enabled}
+                          testIdPrefix="missing-letter-choices"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 3, label: '3' },
+                            { value: 4, label: '4' },
+                            { value: 5, label: '5' },
+                            { value: 6, label: '6' },
+                          ]}
+                          onSelect={(choiceCount) =>
+                            applyChange({
+                              ...settings,
+                              missingLetter: { ...settings.missingLetter, choiceCount },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<LetterPoolMode>
+                          label="Набір літер"
+                          value={settings.missingLetter.pool}
+                          disabled={!settings.missingLetter.enabled}
+                          testIdPrefix="missing-letter-pool"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'basic', label: 'Базові' },
+                            { value: 'all', label: 'Усі 33' },
+                          ]}
+                          onSelect={(pool) =>
+                            applyChange({
+                              ...settings,
+                              missingLetter: { ...settings.missingLetter, pool },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'letterCase' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-letter-case"
+                          label="Увімкнути «Велика і мала сестрички»"
+                          hint="Пари великої та малої літери в різних накресленнях"
+                          enabled={settings.letterCase.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              letterCase: {
+                                ...settings.letterCase,
+                                enabled: !settings.letterCase.enabled,
+                              },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<TaskAvailability>
+                          label="Доступність"
+                          value={settings.letterCase.availability}
+                          disabled={!settings.letterCase.enabled}
+                          testIdPrefix="letter-case-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Тільки Дослідник' },
+                            { value: 'always', label: 'Завжди' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              letterCase: { ...settings.letterCase, availability },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<LetterCaseDirectionSetting>
+                          label="Напрям"
+                          value={settings.letterCase.direction}
+                          disabled={!settings.letterCase.enabled}
+                          testIdPrefix="letter-case-direction"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'upper_to_lower', label: 'А → а' },
+                            { value: 'lower_to_upper', label: 'а → А' },
+                            { value: 'both', label: 'Обидва' },
+                          ]}
+                          onSelect={(direction) =>
+                            applyChange({
+                              ...settings,
+                              letterCase: { ...settings.letterCase, direction },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<LetterCaseModeSetting>
+                          label="Режим"
+                          value={settings.letterCase.mode}
+                          disabled={!settings.letterCase.enabled}
+                          testIdPrefix="letter-case-mode"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'single', label: 'Одна картка' },
+                            { value: 'pairs', label: 'Кілька пар' },
+                          ]}
+                          onSelect={(mode) =>
+                            applyChange({
+                              ...settings,
+                              letterCase: { ...settings.letterCase, mode },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
+                          label="Кількість варіантів"
+                          value={settings.letterCase.choiceCount}
+                          disabled={!settings.letterCase.enabled}
+                          testIdPrefix="letter-case-choices"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 3, label: '3' },
+                            { value: 4, label: '4' },
+                            { value: 5, label: '5' },
+                            { value: 6, label: '6' },
+                          ]}
+                          onSelect={(choiceCount) =>
+                            applyChange({
+                              ...settings,
+                              letterCase: { ...settings.letterCase, choiceCount },
+                            })
+                          }
+                        />
+                        <ToggleRow
+                          testId="toggle-letter-case-fonts"
+                          label="Різні шрифти"
+                          hint="Показувати літери різними шрифтами для тренування"
+                          enabled={settings.letterCase.variedFonts}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              letterCase: {
+                                ...settings.letterCase,
+                                variedFonts: !settings.letterCase.variedFonts,
+                              },
+                            })
+                          }
+                        />
+                        <ToggleRow
+                          testId="toggle-letter-case-italic"
+                          label="Іноді курсив"
+                          hint="Додавати курсивні форми літер (напр., г, д, т, п)"
+                          enabled={settings.letterCase.allowItalic}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              letterCase: {
+                                ...settings.letterCase,
+                                allowItalic: !settings.letterCase.allowItalic,
+                              },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<LetterPoolMode>
+                          label="Набір літер"
+                          value={settings.letterCase.pool}
+                          disabled={!settings.letterCase.enabled}
+                          testIdPrefix="letter-case-pool"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'basic', label: 'Базові' },
+                            { value: 'all', label: 'Усі 33' },
+                          ]}
+                          onSelect={(pool) =>
+                            applyChange({
+                              ...settings,
+                              letterCase: { ...settings.letterCase, pool },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'hearLetter' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-hear-letter"
+                          label="Увімкнути «Почуй літеру»"
+                          hint="Завдання на слух: озвучується літера або слово"
+                          enabled={settings.hearLetter.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              hearLetter: {
+                                ...settings.hearLetter,
+                                enabled: !settings.hearLetter.enabled,
+                              },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<TaskAvailability>
+                          label="Доступність"
+                          value={settings.hearLetter.availability}
+                          disabled={!settings.hearLetter.enabled}
+                          testIdPrefix="hear-letter-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Тільки Дослідник' },
+                            { value: 'always', label: 'Завжди' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              hearLetter: { ...settings.hearLetter, availability },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<HearLetterModeSetting>
+                          label="Режим"
+                          value={settings.hearLetter.mode}
+                          disabled={!settings.hearLetter.enabled}
+                          testIdPrefix="hear-letter-mode"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'letter', label: 'Літери' },
+                            { value: 'word', label: 'Слова (картинки)' },
+                          ]}
+                          onSelect={(mode) =>
+                            applyChange({
+                              ...settings,
+                              hearLetter: { ...settings.hearLetter, mode },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
+                          label="Кількість варіантів"
+                          value={settings.hearLetter.choiceCount}
+                          disabled={!settings.hearLetter.enabled}
+                          testIdPrefix="hear-letter-choices"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 3, label: '3' },
+                            { value: 4, label: '4' },
+                            { value: 5, label: '5' },
+                            { value: 6, label: '6' },
+                          ]}
+                          onSelect={(choiceCount) =>
+                            applyChange({
+                              ...settings,
+                              hearLetter: { ...settings.hearLetter, choiceCount },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<LetterPoolMode>
+                          label="Набір літер"
+                          value={settings.hearLetter.pool}
+                          disabled={!settings.hearLetter.enabled}
+                          testIdPrefix="hear-letter-pool"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'basic', label: 'Базові' },
+                            { value: 'all', label: 'Усі 33' },
+                          ]}
+                          onSelect={(pool) =>
+                            applyChange({
+                              ...settings,
+                              hearLetter: { ...settings.hearLetter, pool },
                             })
                           }
                         />

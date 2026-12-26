@@ -34,6 +34,10 @@ import {
   returnOnePlateTreatToTable,
 } from '../game/mathTasks';
 import {
+  evaluateHearLetterChoice,
+  evaluateLetterCasePairMatch,
+  evaluateLetterCaseSingle,
+  evaluateMissingLetterChoice,
   evaluateReadMatchChoice,
   evaluateSyllableCountAnswer,
   evaluateWordAnagramTap,
@@ -53,6 +57,9 @@ import { AlphabetIllustration, AnimalPortrait, CottageWelcomeScene, TreatSvg } f
 import { StoryNarratorModal, StoryReaderModal } from './StoryReaderModal';
 import { CompareStage, FairShareStage, MissingNumberStage } from './MathTaskStages';
 import {
+  HearLetterStage,
+  LetterCaseStage,
+  MissingLetterStage,
   ReadMatchStage,
   SyllableCountStage,
   WordAnagramStage,
@@ -77,6 +84,9 @@ type VisitStep =
   | 'compare'
   | 'missing_number'
   | 'fair_share'
+  | 'missing_letter'
+  | 'letter_case'
+  | 'hear_letter'
   | 'syllable_count'
   | 'word_anagram'
   | 'read_match'
@@ -251,6 +261,8 @@ export function VisitFlow({
   const [placedAnagramIds, setPlacedAnagramIds] = React.useState<string[]>(
     () => initialDraft?.placedAnagramIds ?? []
   );
+  const [selectedLeftCaseId, setSelectedLeftCaseId] = React.useState<string | null>(null);
+  const [matchedCaseIds, setMatchedCaseIds] = React.useState<string[]>([]);
   const [fairShareState, setFairShareState] = React.useState<FairShareState>(() => {
     if (
       initialDraft?.fairShareState &&
@@ -393,6 +405,12 @@ export function VisitFlow({
   const activeMissingNumberChallenge =
     activeSlot?.missingNumberChallenge ?? mission.missingNumberChallenge;
   const activeFairShareChallenge = activeSlot?.fairShareChallenge ?? mission.fairShareChallenge;
+  const activeMissingLetterChallenge =
+    activeSlot?.missingLetterChallenge ?? mission.missingLetterChallenge;
+  const activeLetterCaseChallenge =
+    activeSlot?.letterCaseChallenge ?? mission.letterCaseChallenge;
+  const activeHearLetterChallenge =
+    activeSlot?.hearLetterChallenge ?? mission.hearLetterChallenge;
   const activeSyllableCountChallenge =
     activeSlot?.syllableCountChallenge ?? mission.syllableCountChallenge;
   const activeWordAnagramChallenge =
@@ -409,6 +427,12 @@ export function VisitFlow({
     mission.mathTaskType === 'missing_number' && Boolean(mission.missingNumberChallenge);
   const hasFairShareStep =
     mission.mathTaskType === 'fair_share' && Boolean(mission.fairShareChallenge);
+  const hasMissingLetterStep =
+    mission.literacyTaskType === 'missing_letter' && Boolean(mission.missingLetterChallenge);
+  const hasLetterCaseStep =
+    mission.literacyTaskType === 'letter_case' && Boolean(mission.letterCaseChallenge);
+  const hasHearLetterStep =
+    mission.literacyTaskType === 'hear_letter' && Boolean(mission.hearLetterChallenge);
   const hasSyllableCountStep =
     mission.literacyTaskType === 'syllable_count' && Boolean(mission.syllableCountChallenge);
   const hasWordAnagramStep =
@@ -446,13 +470,19 @@ export function VisitFlow({
         : hasFairShareStep
           ? (['fair_share'] as VisitStep[])
           : []),
-    ...(hasSyllableCountStep
-      ? (['syllable_count'] as VisitStep[])
-      : hasWordAnagramStep
-        ? (['word_anagram'] as VisitStep[])
-        : hasReadMatchStep
-          ? (['read_match'] as VisitStep[])
-          : []),
+    ...(hasMissingLetterStep
+      ? (['missing_letter'] as VisitStep[])
+      : hasLetterCaseStep
+        ? (['letter_case'] as VisitStep[])
+        : hasHearLetterStep
+          ? (['hear_letter'] as VisitStep[])
+          : hasSyllableCountStep
+            ? (['syllable_count'] as VisitStep[])
+            : hasWordAnagramStep
+              ? (['word_anagram'] as VisitStep[])
+              : hasReadMatchStep
+                ? (['read_match'] as VisitStep[])
+                : []),
     ...(hasSyllablesStep
       ? (['syllables'] as VisitStep[])
       : hasHostPrepStep
@@ -678,6 +708,14 @@ export function VisitFlow({
     } else if (slot.kind === 'fair_share') {
       setMathTaskDone(false);
       setFairShareState(createFairShareState(slot.fairShareChallenge?.totalCount ?? 0));
+    } else if (slot.kind === 'missing_letter') {
+      setLiteracyTaskDone(false);
+    } else if (slot.kind === 'letter_case') {
+      setLiteracyTaskDone(false);
+      setMatchedCaseIds([]);
+      setSelectedLeftCaseId(slot.letterCaseChallenge?.pairs[0]?.id ?? null);
+    } else if (slot.kind === 'hear_letter') {
+      setLiteracyTaskDone(false);
     } else if (slot.kind === 'syllable_count') {
       setLiteracyTaskDone(false);
       setSyllableCountClaps(0);
@@ -706,6 +744,9 @@ export function VisitFlow({
     const compareCh = slot?.compareChallenge ?? mission.compareChallenge;
     const missingCh = slot?.missingNumberChallenge ?? mission.missingNumberChallenge;
     const fairCh = slot?.fairShareChallenge ?? mission.fairShareChallenge;
+    const missLetCh = slot?.missingLetterChallenge ?? mission.missingLetterChallenge;
+    const letCaseCh = slot?.letterCaseChallenge ?? mission.letterCaseChallenge;
+    const hearLetCh = slot?.hearLetterChallenge ?? mission.hearLetterChallenge;
     const sylCountCh = slot?.syllableCountChallenge ?? mission.syllableCountChallenge;
     const anagramCh = slot?.wordAnagramChallenge ?? mission.wordAnagramChallenge;
     const readMatchCh = slot?.readMatchChallenge ?? mission.readMatchChallenge;
@@ -760,6 +801,25 @@ export function VisitFlow({
     if (target === 'fair_share' && fairCh) {
       setStep('fair_share');
       soundEngine.speakUk([fairCh.spokenPrompt], speechDelayMs);
+      return;
+    }
+    if (target === 'missing_letter' && missLetCh) {
+      setStep('missing_letter');
+      soundEngine.speakUk([missLetCh.spokenPrompt, missLetCh.word], speechDelayMs);
+      return;
+    }
+    if (target === 'letter_case' && letCaseCh) {
+      setStep('letter_case');
+      if (letCaseCh.mode === 'pairs') {
+        setMatchedCaseIds([]);
+        setSelectedLeftCaseId(letCaseCh.pairs[0]?.id ?? null);
+      }
+      soundEngine.speakUk([letCaseCh.spokenPrompt], speechDelayMs);
+      return;
+    }
+    if (target === 'hear_letter' && hearLetCh) {
+      setStep('hear_letter');
+      soundEngine.speakUk([hearLetCh.spokenPrompt, hearLetCh.spokenAudioLabel], speechDelayMs);
       return;
     }
     if (target === 'syllable_count' && sylCountCh) {
@@ -1391,12 +1451,160 @@ export function VisitFlow({
     }
   };
 
+  const handleMissingLetterChoose = (letter: string) => {
+    if (!activeMissingLetterChallenge || literacyTaskDone) return;
+    const res = evaluateMissingLetterChoice(activeMissingLetterChallenge, letter);
+    if (res.correct) {
+      setLiteracyTaskDone(true);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Літеру знайдено!',
+          cueVolume: 0.62,
+          minDelayMs: 950,
+        },
+        () => {
+          advanceFromCurrentStage('missing_letter');
+        }
+      );
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(`misslet-${letter}`);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
+  const handleLetterCaseChooseSingle = (optionId: string) => {
+    if (!activeLetterCaseChallenge || literacyTaskDone) return;
+    const res = evaluateLetterCaseSingle(activeLetterCaseChallenge, optionId);
+    if (res.correct) {
+      setLiteracyTaskDone(true);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Пару знайдено!',
+          cueVolume: 0.62,
+          minDelayMs: 950,
+        },
+        () => {
+          advanceFromCurrentStage('letter_case');
+        }
+      );
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(optionId);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
+  const handleLetterCaseSelectLeft = (pairId: string) => {
+    if (literacyTaskDone || matchedCaseIds.includes(pairId)) return;
+    soundEngine.playPop();
+    setSelectedLeftCaseId(pairId);
+    setFeedback('');
+  };
+
+  const handleLetterCaseTapRight = (rightPairId: string) => {
+    if (!activeLetterCaseChallenge || literacyTaskDone || !selectedLeftCaseId) return;
+    const res = evaluateLetterCasePairMatch(
+      selectedLeftCaseId,
+      rightPairId,
+      matchedCaseIds,
+      activeLetterCaseChallenge.pairs.length
+    );
+    if (res.accepted) {
+      setMatchedCaseIds(res.nextMatchedIds);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      if (res.completed) {
+        setLiteracyTaskDone(true);
+        setSelectedLeftCaseId(null);
+        playSuccessAndTransition(
+          {
+            speechChunks: ['Ура!', 'Усі пари знайдено!'],
+            cueSlot: 'visit_step4',
+            cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+            cueLabel: 'Усі сестрички разом!',
+            cueVolume: 0.62,
+            minDelayMs: 950,
+          },
+          () => {
+            advanceFromCurrentStage('letter_case');
+          }
+        );
+      } else {
+        soundEngine.playCountNote(res.nextMatchedIds.length);
+        const nextUnmatched = activeLetterCaseChallenge.pairs.find(
+          (p) => !res.nextMatchedIds.includes(p.id)
+        );
+        setSelectedLeftCaseId(nextUnmatched?.id ?? null);
+      }
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(`pair-right-${rightPairId}`);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
+  const handleHearLetterChoose = (optionId: string) => {
+    if (!activeHearLetterChallenge || literacyTaskDone) return;
+    const res = evaluateHearLetterChoice(activeHearLetterChallenge, optionId);
+    if (res.correct) {
+      setLiteracyTaskDone(true);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Чудово почуто!',
+          cueVolume: 0.62,
+          minDelayMs: 950,
+        },
+        () => {
+          advanceFromCurrentStage('hear_letter');
+        }
+      );
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(optionId);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
   const STAGE_LABELS: Record<VisitStageKind, string> = {
     pack_letter: 'Літера',
     pack_count: 'Лічба',
     compare: 'Порівняй',
     missing_number: 'Сусіди',
     fair_share: 'Поділи',
+    missing_letter: 'Пропуск',
+    letter_case: 'Пара',
+    hear_letter: 'На слух',
     syllable_count: 'Склади №',
     word_anagram: 'Анаграма',
     read_match: 'Читання',
@@ -1429,13 +1637,19 @@ export function VisitFlow({
             : hasFairShareStep
               ? [{ key: 'fair_share', label: 'Поділи', isActive: step === 'fair_share' }]
               : []),
-        ...(hasSyllableCountStep
-          ? [{ key: 'syllable_count', label: 'Склади №', isActive: step === 'syllable_count' }]
-          : hasWordAnagramStep
-            ? [{ key: 'word_anagram', label: 'Анаграма', isActive: step === 'word_anagram' }]
-            : hasReadMatchStep
-              ? [{ key: 'read_match', label: 'Читання', isActive: step === 'read_match' }]
-              : []),
+        ...(hasMissingLetterStep
+          ? [{ key: 'missing_letter', label: 'Пропуск', isActive: step === 'missing_letter' }]
+          : hasLetterCaseStep
+            ? [{ key: 'letter_case', label: 'Пара', isActive: step === 'letter_case' }]
+            : hasHearLetterStep
+              ? [{ key: 'hear_letter', label: 'На слух', isActive: step === 'hear_letter' }]
+              : hasSyllableCountStep
+                ? [{ key: 'syllable_count', label: 'Склади №', isActive: step === 'syllable_count' }]
+                : hasWordAnagramStep
+                  ? [{ key: 'word_anagram', label: 'Анаграма', isActive: step === 'word_anagram' }]
+                  : hasReadMatchStep
+                    ? [{ key: 'read_match', label: 'Читання', isActive: step === 'read_match' }]
+                    : []),
         ...(hasSyllablesStep
           ? [{ key: 'syllables', label: 'Склади', isActive: step === 'syllables' }]
           : hasHostPrepStep
@@ -1923,6 +2137,63 @@ export function VisitFlow({
           onNext={() => {
             if (!skipPendingTransition()) {
               advanceFromCurrentStage('fair_share');
+            }
+          }}
+        />
+      )}
+
+      {/* A1: MISSING LETTER */}
+      {step === 'missing_letter' && activeMissingLetterChallenge && (
+        <MissingLetterStage
+          challenge={activeMissingLetterChallenge}
+          done={literacyTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onChooseLetter={handleMissingLetterChoose}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('missing_letter');
+            }
+          }}
+        />
+      )}
+
+      {/* A2: LETTER CASE PAIRS (VARIED FONTS & ITALIC) */}
+      {step === 'letter_case' && activeLetterCaseChallenge && (
+        <LetterCaseStage
+          challenge={activeLetterCaseChallenge}
+          selectedLeftPairId={
+            selectedLeftCaseId ?? activeLetterCaseChallenge.pairs[0]?.id ?? null
+          }
+          matchedPairIds={matchedCaseIds}
+          done={literacyTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onChooseSingle={handleLetterCaseChooseSingle}
+          onSelectLeftPair={handleLetterCaseSelectLeft}
+          onTapRightPair={handleLetterCaseTapRight}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('letter_case');
+            }
+          }}
+        />
+      )}
+
+      {/* A9: HEAR LETTER */}
+      {step === 'hear_letter' && activeHearLetterChallenge && (
+        <HearLetterStage
+          challenge={activeHearLetterChallenge}
+          done={literacyTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onChooseOption={handleHearLetterChoose}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('hear_letter');
             }
           }}
         />

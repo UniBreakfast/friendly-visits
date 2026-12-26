@@ -105,6 +105,41 @@ export interface ReadMatchTaskSettings {
   showSyllableSplit: boolean;
 }
 
+export type MissingLetterPositionSetting = 'random' | 'start' | 'middle' | 'end';
+
+export interface MissingLetterTaskSettings {
+  enabled: boolean;
+  availability: TaskAvailability;
+  position: MissingLetterPositionSetting;
+  choiceCount: AutoOption<3 | 4 | 5 | 6>;
+  maxWordLength: AutoOption<4 | 5 | 6 | 8 | 10>;
+  pool: LetterPoolMode;
+}
+
+export type LetterCaseDirectionSetting = 'auto' | 'upper_to_lower' | 'lower_to_upper' | 'both';
+export type LetterCaseModeSetting = 'auto' | 'single' | 'pairs';
+
+export interface LetterCaseTaskSettings {
+  enabled: boolean;
+  availability: TaskAvailability;
+  direction: LetterCaseDirectionSetting;
+  mode: LetterCaseModeSetting;
+  choiceCount: AutoOption<3 | 4 | 5 | 6>;
+  pool: LetterPoolMode;
+  variedFonts: boolean;
+  allowItalic: boolean;
+}
+
+export type HearLetterModeSetting = 'auto' | 'letter' | 'word';
+
+export interface HearLetterTaskSettings {
+  enabled: boolean;
+  availability: TaskAvailability;
+  mode: HearLetterModeSetting;
+  choiceCount: AutoOption<3 | 4 | 5 | 6>;
+  pool: LetterPoolMode;
+}
+
 /**
  * Extensible configuration for all visit task types.
  * Future task types can be added as new top-level sections here and registered
@@ -119,6 +154,9 @@ export interface TaskSettings {
   compare: CompareTaskSettings;
   missingNumber: MissingNumberTaskSettings;
   fairShare: FairShareTaskSettings;
+  missingLetter: MissingLetterTaskSettings;
+  letterCase: LetterCaseTaskSettings;
+  hearLetter: HearLetterTaskSettings;
   syllableCount: SyllableCountTaskSettings;
   wordAnagram: WordAnagramTaskSettings;
   readMatch: ReadMatchTaskSettings;
@@ -166,6 +204,24 @@ export const TASK_GROUP_REGISTRY: ReadonlyArray<TaskGroupDefinition> = [
     title: 'Поділи порівну',
     subtitle: 'Розкладання смаколиків між друзями',
     stageLabel: 'Поділи',
+  },
+  {
+    id: 'missingLetter',
+    title: 'Яка літера сховалася',
+    subtitle: 'Пошук пропущеної літери у слові',
+    stageLabel: 'Пропуск',
+  },
+  {
+    id: 'letterCase',
+    title: 'Велика і мала сестрички',
+    subtitle: 'Пари регістру в різних шрифтах',
+    stageLabel: 'Пара',
+  },
+  {
+    id: 'hearLetter',
+    title: 'Почуй літеру',
+    subtitle: 'Розпізнавання літери чи слова на слух',
+    stageLabel: 'На слух',
   },
   {
     id: 'syllableCount',
@@ -286,6 +342,31 @@ export function createDefaultTaskSettings(): TaskSettings {
       maxTotal: 'auto',
       allowRemainder: false,
     },
+    missingLetter: {
+      enabled: true,
+      availability: 'explorer_only',
+      position: 'random',
+      choiceCount: 'auto',
+      maxWordLength: 'auto',
+      pool: 'auto',
+    },
+    letterCase: {
+      enabled: true,
+      availability: 'always',
+      direction: 'auto',
+      mode: 'auto',
+      choiceCount: 'auto',
+      pool: 'auto',
+      variedFonts: true,
+      allowItalic: true,
+    },
+    hearLetter: {
+      enabled: true,
+      availability: 'always',
+      mode: 'auto',
+      choiceCount: 'auto',
+      pool: 'auto',
+    },
     syllableCount: {
       enabled: true,
       availability: 'explorer_only',
@@ -400,6 +481,9 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
   const rawCompare = obj.compare ?? {};
   const rawMissingNumber = obj.missingNumber ?? {};
   const rawFairShare = obj.fairShare ?? {};
+  const rawMissingLetter = obj.missingLetter ?? {};
+  const rawLetterCase = obj.letterCase ?? {};
+  const rawHearLetter = obj.hearLetter ?? {};
   const rawSyllableCount = obj.syllableCount ?? {};
   const rawScThemes =
     rawSyllableCount.themes && typeof rawSyllableCount.themes === 'object'
@@ -564,6 +648,83 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
     allowRemainder: asBool(rawFairShare.allowRemainder, defaults.fairShare.allowRemainder),
   };
 
+  const allowedWordMax: ReadonlyArray<4 | 5 | 6 | 8 | 10> = [4, 5, 6, 8, 10];
+  const rawMlPos = rawMissingLetter.position;
+  const mlPos: MissingLetterPositionSetting =
+    rawMlPos === 'random' || rawMlPos === 'start' || rawMlPos === 'middle' || rawMlPos === 'end'
+      ? rawMlPos
+      : defaults.missingLetter.position;
+  const rawMlMax = rawMissingLetter.maxWordLength;
+  const mlMaxLen: MissingLetterTaskSettings['maxWordLength'] =
+    rawMlMax === 'auto'
+      ? 'auto'
+      : typeof rawMlMax === 'number' && allowedWordMax.includes(rawMlMax as 4 | 5 | 6 | 8 | 10)
+        ? (rawMlMax as 4 | 5 | 6 | 8 | 10)
+        : defaults.missingLetter.maxWordLength;
+  const missingLetter: MissingLetterTaskSettings = {
+    enabled: asBool(rawMissingLetter.enabled, defaults.missingLetter.enabled),
+    availability: asAvailability(
+      rawMissingLetter.availability,
+      defaults.missingLetter.availability
+    ),
+    position: mlPos,
+    choiceCount: asAutoInt<3 | 4 | 5 | 6>(
+      rawMissingLetter.choiceCount,
+      3,
+      6,
+      defaults.missingLetter.choiceCount
+    ),
+    maxWordLength: mlMaxLen,
+    pool: asPoolMode(rawMissingLetter.pool, defaults.missingLetter.pool),
+  };
+
+  const rawLcDir = rawLetterCase.direction;
+  const lcDir: LetterCaseDirectionSetting =
+    rawLcDir === 'auto' ||
+    rawLcDir === 'upper_to_lower' ||
+    rawLcDir === 'lower_to_upper' ||
+    rawLcDir === 'both'
+      ? rawLcDir
+      : defaults.letterCase.direction;
+  const rawLcMode = rawLetterCase.mode;
+  const lcMode: LetterCaseModeSetting =
+    rawLcMode === 'auto' || rawLcMode === 'single' || rawLcMode === 'pairs'
+      ? rawLcMode
+      : defaults.letterCase.mode;
+  const letterCase: LetterCaseTaskSettings = {
+    enabled: asBool(rawLetterCase.enabled, defaults.letterCase.enabled),
+    availability: asAvailability(rawLetterCase.availability, defaults.letterCase.availability),
+    direction: lcDir,
+    mode: lcMode,
+    choiceCount: asAutoInt<3 | 4 | 5 | 6>(
+      rawLetterCase.choiceCount,
+      3,
+      6,
+      defaults.letterCase.choiceCount
+    ),
+    pool: asPoolMode(rawLetterCase.pool, defaults.letterCase.pool),
+    variedFonts: asBool(rawLetterCase.variedFonts, defaults.letterCase.variedFonts),
+    allowItalic: asBool(rawLetterCase.allowItalic, defaults.letterCase.allowItalic),
+  };
+
+  const rawHlMode = rawHearLetter.mode;
+  const hlMode: HearLetterModeSetting =
+    rawHlMode === 'auto' || rawHlMode === 'letter' || rawHlMode === 'word'
+      ? rawHlMode
+      : defaults.hearLetter.mode;
+  const hearLetter: HearLetterTaskSettings = {
+    enabled: asBool(rawHearLetter.enabled, defaults.hearLetter.enabled),
+    availability: asAvailability(rawHearLetter.availability, defaults.hearLetter.availability),
+    mode: hlMode,
+    choiceCount: asAutoInt<3 | 4 | 5 | 6>(
+      rawHearLetter.choiceCount,
+      3,
+      6,
+      defaults.hearLetter.choiceCount
+    ),
+    pool: asPoolMode(rawHearLetter.pool, defaults.hearLetter.pool),
+  };
+
   const rawScMode = rawSyllableCount.mode;
   const scMode: SyllableCountModeSetting =
     rawScMode === 'auto' || rawScMode === 'choose_number' || rawScMode === 'clap'
@@ -695,6 +856,9 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
     compare,
     missingNumber,
     fairShare,
+    missingLetter,
+    letterCase,
+    hearLetter,
     syllableCount,
     wordAnagram,
     readMatch,
@@ -782,6 +946,30 @@ export function isReadMatchActiveForDifficulty(
   return available && settings.readMatch.enabled;
 }
 
+export function isMissingLetterActiveForDifficulty(
+  settings: TaskSettings,
+  difficulty: DifficultyLevel
+): boolean {
+  const available = settings.missingLetter.availability === 'always' || difficulty === 'explorer';
+  return available && settings.missingLetter.enabled;
+}
+
+export function isLetterCaseActiveForDifficulty(
+  settings: TaskSettings,
+  difficulty: DifficultyLevel
+): boolean {
+  const available = settings.letterCase.availability === 'always' || difficulty === 'explorer';
+  return available && settings.letterCase.enabled;
+}
+
+export function isHearLetterActiveForDifficulty(
+  settings: TaskSettings,
+  difficulty: DifficultyLevel
+): boolean {
+  const available = settings.hearLetter.availability === 'always' || difficulty === 'explorer';
+  return available && settings.hearLetter.enabled;
+}
+
 export function countActiveTasksForDifficulty(
   settings: TaskSettings,
   difficulty: DifficultyLevel
@@ -793,6 +981,9 @@ export function countActiveTasksForDifficulty(
   if (isCompareActiveForDifficulty(settings, difficulty)) count += 1;
   if (isMissingNumberActiveForDifficulty(settings, difficulty)) count += 1;
   if (isFairShareActiveForDifficulty(settings, difficulty)) count += 1;
+  if (isMissingLetterActiveForDifficulty(settings, difficulty)) count += 1;
+  if (isLetterCaseActiveForDifficulty(settings, difficulty)) count += 1;
+  if (isHearLetterActiveForDifficulty(settings, difficulty)) count += 1;
   if (isSyllableCountActiveForDifficulty(settings, difficulty)) count += 1;
   if (isWordAnagramActiveForDifficulty(settings, difficulty)) count += 1;
   if (isReadMatchActiveForDifficulty(settings, difficulty)) count += 1;
@@ -817,6 +1008,9 @@ export function countAlwaysAvailableTasks(settings: TaskSettings): number {
   if (settings.compare.availability === 'always' && settings.compare.enabled) count += 1;
   if (settings.missingNumber.availability === 'always' && settings.missingNumber.enabled) count += 1;
   if (settings.fairShare.availability === 'always' && settings.fairShare.enabled) count += 1;
+  if (settings.missingLetter.availability === 'always' && settings.missingLetter.enabled) count += 1;
+  if (settings.letterCase.availability === 'always' && settings.letterCase.enabled) count += 1;
+  if (settings.hearLetter.availability === 'always' && settings.hearLetter.enabled) count += 1;
   if (
     settings.syllableCount.availability === 'always' &&
     settings.syllableCount.enabled &&
