@@ -568,7 +568,7 @@ export function buildIntroductionDialogue(
     },
     {
       speaker: 'b',
-      text: `Привіт! Еге ж, зовсім поруч — ${profileB.houseLocationReply}. Мене звати ${animalB.name}. Як ${gladWord(animalB.gender)} знайомству! А ти хто і куди прямуєш?`,
+      text: `Привіт! Еге ж, зовсім поруч — ${profileB.houseLocationReply}. Мене звати ${animalB.name}. Я дуже ${gladWord(animalB.gender)} знайомству! А ти хто і куди прямуєш?`,
     },
     {
       speaker: 'a',
