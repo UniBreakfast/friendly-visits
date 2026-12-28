@@ -2290,6 +2290,9 @@ test('Ostap TTS manifest and catalog stay complete and normalizeTtsKey strips st
     'Мохова завітаймо до лісу'
   );
   assert.equal(normalizeTtsKey('Цуке\u0301рка,   Топти\u0301жко'), 'Цукерка Топтижко');
+  assert.equal(normalizeTtsKey('Це число 1!'), normalizeTtsKey('Це число 1.'));
+  assert.equal(normalizeTtsKey('Супер!'), normalizeTtsKey('Супер'));
+  assert.notEqual(normalizeTtsKey('Хто там?'), normalizeTtsKey('Хто там!'));
 
   const manifestPath = path.join(process.cwd(), 'public/assets/audio/tts/manifest.json');
   const catalogPath = path.join(process.cwd(), 'public/assets/audio/tts/catalog.json');
@@ -2306,7 +2309,14 @@ test('Ostap TTS manifest and catalog stay complete and normalizeTtsKey strips st
   assert.equal(Object.keys(manifest.entries).length, expectedPhrases.length);
   assert.equal(catalog.items.length, expectedPhrases.length);
   for (const p of expectedPhrases) {
-    assert.ok(manifest.entries[p.key], `Missing TTS audio for phrase key: ${p.key}`);
+    const entry = manifest.entries[p.key];
+    assert.ok(entry, `Missing TTS audio for phrase key: ${p.key}`);
+    const files = typeof entry === 'string' ? [entry] : entry.map((part) => part.file);
+    assert.ok(files.length > 0, `Empty TTS parts for phrase key: ${p.key}`);
+    for (const rel of files) {
+      const abs = path.join(process.cwd(), 'public/assets/audio/tts', rel.split('?')[0]);
+      assert.ok(fs.existsSync(abs), `Missing TTS file on disk for "${p.key}": ${rel}`);
+    }
   }
   assert.ok(
     catalog.items.every((item) => !/на літеру (И|М’який знак)/.test(item.displayText)),
@@ -3880,6 +3890,8 @@ test('prepareSpeechText fixes "між числами 1 і 3" declension and stre
   );
   assert.equal(prepareSpeechText('Запашний сирок'), 'Запашний сиро\u0301к');
   assert.equal(prepareSpeechText('запашний сирок!'), 'запашний сиро\u0301к!');
+  assert.equal(prepareSpeechText('Це дракончик!'), 'Це драко\u0301нчик!');
+  assert.equal(prepareSpeechText('Для дракончика'), 'Для драко\u0301нчика');
 });
 
 test('evaluateDoorKnock supports strict mode waiting, too_few, opened, and too_many', () => {

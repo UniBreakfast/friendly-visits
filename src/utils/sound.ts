@@ -7,7 +7,7 @@ import {
 } from './audioSettings';
 import { musicPreviewEngine } from './musicPreviewSynth';
 import { getSharedSfxBuses } from './sharedAudioContext';
-import { TtsManifest, resolveTtsAudioUrl } from './ttsManifest';
+import { TtsAudioPart, TtsManifest, resolveTtsAudioParts } from './ttsManifest';
 
 export const UK_LETTER_NAMES: Record<string, string> = {
   А: 'А',
@@ -141,6 +141,7 @@ export function prepareSpeechText(text: string): string {
       `${prefix}${spokenNumberLabel(Number(first)).toLowerCase()}${sep}${spokenNumberLabel(Number(second)).toLowerCase()}`
   );
   cleaned = cleaned.replace(/(сиро)(к)(?=$|[^\u0301а-яіїєґА-ЯІЇЄҐ])/gi, '$1\u0301$2');
+  cleaned = cleaned.replace(/(драко)(нчик)/gi, '$1\u0301$2');
   return cleaned;
 }
 
@@ -158,6 +159,8 @@ class StorybookSoundEngine {
   private voicesWaitAttempted = false;
   private activeUtterance: SpeechSynthesisUtterance | null = null;
   private activeAudio: HTMLAudioElement | null = null;
+  private activeBufferSources: AudioBufferSourceNode[] = [];
+  private audioBufferCache = new Map<string, Promise<AudioBuffer | null>>();
   private ttsManifest: TtsManifest | null = null;
   private ttsManifestPromise: Promise<TtsManifest | null> | null = null;
 
@@ -327,6 +330,19 @@ class StorybookSoundEngine {
       this.speechFallbackTimer = null;
     }
     this.activeUtterance = null;
+    if (this.activeBufferSources.length > 0) {
+      const sources = this.activeBufferSources;
+      this.activeBufferSources = [];
+      for (const src of sources) {
+        src.onended = null;
+        try {
+          src.stop();
+          src.disconnect();
+        } catch {
+          // already stopped
+        }
+      }
+    }
     if (this.activeAudio) {
       const audio = this.activeAudio;
       this.activeAudio = null;
@@ -804,6 +820,191 @@ class StorybookSoundEngine {
     }
   }
 
+  private getSpeechAudioContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    const buses = getSharedSfxBuses();
+    return buses?.ctx ?? null;
+  }
+
+  private loadAudioBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
+    const existing = this.audioBufferCache.get(url);
+    if (existing) return existing;
+    if (typeof fetch !== 'function') return Promise.resolve(null);
+    const promise = fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((arr) => (arr ? ctx.decodeAudioData(arr.slice(0)) : null))
+      .catch(() => {
+        this.audioBufferCache.delete(url);
+        return null;
+      });
+    this.audioBufferCache.set(url, promise);
+    return promise;
+  }
+
+  /**
+   * Preloads all parts in parallel and plays them gaplessly back-to-back via
+   * Web Audio API so stitched Ostap phrases have zero mid-sentence download pause.
+   */
+  public playTtsParts(
+    parts: readonly TtsAudioPart[],
+    rate: number,
+    onSuccess: () => void,
+    onFallback: () => void
+  ): () => void {
+    let cancelled = false;
+    const localSources: AudioBufferSourceNode[] = [];
+    let fallbackAudio: HTMLAudioElement | null = null;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cancel = () => {
+      cancelled = true;
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      if (fallbackAudio) {
+        fallbackAudio.onended = null;
+        fallbackAudio.onerror = null;
+        try {
+          fallbackAudio.pause();
+          fallbackAudio.currentTime = 0;
+        } catch {
+          // ignore
+        }
+        fallbackAudio = null;
+      }
+      for (const src of localSources) {
+        src.onended = null;
+        try {
+          src.stop();
+          src.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+      localSources.length = 0;
+    };
+
+    if (parts.length === 0) {
+      onFallback();
+      return cancel;
+    }
+
+    const ctx = this.getSpeechAudioContext();
+    if (!ctx || typeof fetch !== 'function') {
+      // Fallback: sequentially preload & play via HTMLAudioElement
+      const playAt = (idx: number) => {
+        if (cancelled) return;
+        if (idx >= parts.length) {
+          onSuccess();
+          return;
+        }
+        try {
+          const audio = new Audio(parts[idx].url);
+          audio.preload = 'auto';
+          audio.playbackRate = rate;
+          fallbackAudio = audio;
+          audio.onended = () => {
+            if (cancelled) return;
+            fallbackAudio = null;
+            const gap = parts[idx].gapMs;
+            if (idx + 1 < parts.length && gap > 0) {
+              fallbackTimer = setTimeout(() => playAt(idx + 1), gap);
+            } else {
+              playAt(idx + 1);
+            }
+          };
+          audio.onerror = () => {
+            if (cancelled) return;
+            fallbackAudio = null;
+            onFallback();
+          };
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              if (!cancelled) onFallback();
+            });
+          }
+        } catch {
+          onFallback();
+        }
+      };
+      playAt(0);
+      return cancel;
+    }
+
+    const resumePromise = ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
+    Promise.all([
+      resumePromise,
+      Promise.all(parts.map((part) => this.loadAudioBuffer(ctx, part.url))),
+    ])
+      .then(([, buffers]) => {
+        if (cancelled) return;
+        if (buffers.some((b) => !b)) {
+          onFallback();
+          return;
+        }
+        let cursor = ctx.currentTime + 0.012;
+        const safeRate = Math.max(0.5, Math.min(2.0, rate));
+        for (let i = 0; i < buffers.length; i++) {
+          const buf = buffers[i]!;
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.value = safeRate;
+          src.connect(ctx.destination);
+          src.start(cursor);
+          localSources.push(src);
+          this.activeBufferSources.push(src);
+          const isLast = i === buffers.length - 1;
+          src.onended = () => {
+            const idxInActive = this.activeBufferSources.indexOf(src);
+            if (idxInActive >= 0) this.activeBufferSources.splice(idxInActive, 1);
+            try {
+              src.disconnect();
+            } catch {
+              // ignore
+            }
+            if (isLast && !cancelled) {
+              onSuccess();
+            }
+          };
+          cursor += buf.duration / safeRate + (isLast ? 0 : Math.max(0, parts[i].gapMs) / 1000);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) onFallback();
+      });
+
+    return cancel;
+  }
+
+  private playMp3Sequence(
+    parts: readonly TtsAudioPart[],
+    rate: number,
+    activeToken: number,
+    onSuccess: () => void,
+    onFallback: () => void
+  ): void {
+    if (parts.length === 1) {
+      this.playMp3Chunk(parts[0].url, rate, activeToken, onSuccess, onFallback);
+      return;
+    }
+    this.playTtsParts(
+      parts,
+      rate,
+      () => {
+        if (activeToken === this.speechToken && this.settings.speechEnabled) {
+          onSuccess();
+        }
+      },
+      () => {
+        if (activeToken === this.speechToken && this.settings.speechEnabled) {
+          onFallback();
+        }
+      }
+    );
+  }
+
   public speakUk(
     input: string | string[],
     pauseBetweenMs: number = 380,
@@ -909,9 +1110,9 @@ class StorybookSoundEngine {
       onSuccess: () => void,
       onMissingOrError: () => void
     ) => {
-      const mp3Url = resolveTtsAudioUrl(manifest, chunk);
-      if (mp3Url) {
-        this.playMp3Chunk(mp3Url, this.getSpeechRate(), activeToken, onSuccess, onMissingOrError);
+      const parts = resolveTtsAudioParts(manifest, chunk);
+      if (parts && parts.length > 0) {
+        this.playMp3Sequence(parts, this.getSpeechRate(), activeToken, onSuccess, onMissingOrError);
       } else {
         onMissingOrError();
       }

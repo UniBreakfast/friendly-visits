@@ -12,6 +12,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { soundEngine } from '../utils/sound';
 import { TtsCatalog, TtsCatalogItem } from '../utils/ttsManifest';
 import {
   TtsMarkKind,
@@ -138,6 +139,7 @@ export function TtsReviewPanel({ onBeforePlay, stopSignal = 0 }: TtsReviewPanelP
   const phraseTextRef = React.useRef<HTMLParagraphElement | null>(null);
   const listTopRef = React.useRef<HTMLElement | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const stopPartsRef = React.useRef<(() => void) | null>(null);
   const advanceTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoAdvanceRef = React.useRef(autoAdvance);
   const rateRef = React.useRef(rate);
@@ -152,6 +154,11 @@ export function TtsReviewPanel({ onBeforePlay, stopSignal = 0 }: TtsReviewPanelP
     if (advanceTimerRef.current !== null) {
       clearTimeout(advanceTimerRef.current);
       advanceTimerRef.current = null;
+    }
+    if (stopPartsRef.current) {
+      const cancel = stopPartsRef.current;
+      stopPartsRef.current = null;
+      cancel();
     }
     if (audioRef.current) {
       const a = audioRef.current;
@@ -338,13 +345,8 @@ export function TtsReviewPanel({ onBeforePlay, stopSignal = 0 }: TtsReviewPanelP
       setActiveKey(item.key);
       markReviewed(item.key);
 
-      const audio = new Audio(`/assets/audio/tts/${item.file}`);
-      audio.playbackRate = rateRef.current;
-      audioRef.current = audio;
-      setPlayingKey(item.key);
-
-      audio.onended = () => {
-        if (audioRef.current !== audio) return;
+      const finishPlayback = () => {
+        stopPartsRef.current = null;
         audioRef.current = null;
         setPlayingKey(null);
         if (autoAdvanceRef.current) {
@@ -358,6 +360,40 @@ export function TtsReviewPanel({ onBeforePlay, stopSignal = 0 }: TtsReviewPanelP
             }, AUTO_ADVANCE_DELAY_MS);
           }
         }
+      };
+
+      if (item.parts && item.parts.length > 0) {
+        setPlayingKey(item.key);
+        const cancel = soundEngine.playTtsParts(
+          item.parts.map((p) => ({
+            url: `/assets/audio/tts/${p.file}`,
+            gapMs: p.gapMs ?? 0,
+          })),
+          rateRef.current,
+          () => {
+            if (stopPartsRef.current === cancel) {
+              finishPlayback();
+            }
+          },
+          () => {
+            if (stopPartsRef.current === cancel) {
+              stopPartsRef.current = null;
+              setPlayingKey(null);
+            }
+          }
+        );
+        stopPartsRef.current = cancel;
+        return;
+      }
+
+      const audio = new Audio(`/assets/audio/tts/${item.file}`);
+      audio.playbackRate = rateRef.current;
+      audioRef.current = audio;
+      setPlayingKey(item.key);
+
+      audio.onended = () => {
+        if (audioRef.current !== audio) return;
+        finishPlayback();
       };
 
       audio.onerror = () => {
