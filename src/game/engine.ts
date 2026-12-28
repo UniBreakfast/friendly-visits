@@ -167,6 +167,7 @@ export interface VisitMission {
   skipLetterStep?: boolean;
   skipPackCountStep?: boolean;
   skipDoorStep?: boolean;
+  strictDoorKnocks?: boolean;
   mathTaskType?: 'compare' | 'missing_number' | 'fair_share' | null;
   compareChallenge?: CompareChallenge | null;
   missingNumberChallenge?: MissingNumberChallenge | null;
@@ -1401,6 +1402,7 @@ export function createVisitMission(
     ...(skipLetterStep ? { skipLetterStep: true } : {}),
     ...(skipPackCountStep ? { skipPackCountStep: true } : {}),
     ...(skipDoorStep ? { skipDoorStep: true } : {}),
+    ...(settings.door.strictKnockCount ? { strictDoorKnocks: true } : {}),
     ...(stagePlan
       ? {
           stagePlan,
@@ -1855,17 +1857,43 @@ export function evaluateBasketCount(
 
 export function evaluateDoorKnock(
   mission: VisitMission,
-  knockCount: number
-): { status: 'waiting' | 'opened'; message: string } {
-  if (knockCount >= mission.targetCount) {
+  knockCount: number,
+  options?: { strict?: boolean; settled?: boolean }
+): { status: 'waiting' | 'opened' | 'too_many' | 'too_few'; message: string } {
+  const strict = Boolean(options?.strict ?? mission.strictDoorKnocks);
+  if (!strict) {
+    if (knockCount >= mission.targetCount) {
+      return {
+        status: 'opened',
+        message: 'Тук-тук! Двері відчиняються!',
+      };
+    }
     return {
-      status: 'opened',
-      message: 'Тук-тук! Двері відчиняються!',
+      status: 'waiting',
+      message: `Стук ${knockCount} із ${mission.targetCount}`,
+    };
+  }
+  if (knockCount > mission.targetCount) {
+    return {
+      status: 'too_many',
+      message: 'Ой, забагато стуків! Трошки почекай і постукай знову.',
+    };
+  }
+  if (options?.settled) {
+    if (knockCount === mission.targetCount) {
+      return {
+        status: 'opened',
+        message: 'Тук-тук! Двері відчиняються!',
+      };
+    }
+    return {
+      status: 'too_few',
+      message: 'Постукай ще трошки!',
     };
   }
   return {
     status: 'waiting',
-    message: `Стук ${knockCount} із ${mission.targetCount}`,
+    message: `Стуків: ${knockCount}`,
   };
 }
 

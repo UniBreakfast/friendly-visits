@@ -135,6 +135,12 @@ export function prepareSpeechText(text: string): string {
     /(мо)(хов(?:а|ої|ій|у|ий|е|і|их|им|ими|ого|ому))(?=$|[^\u0301а-яіїєґА-ЯІЇЄҐ])/gi,
     '$1\u0301$2'
   );
+  cleaned = cleaned.replace(
+    /(між\s+числами\s+)(\d+)(\s+і\s+)(\d+)/gi,
+    (_, prefix: string, first: string, sep: string, second: string) =>
+      `${prefix}${spokenNumberLabel(Number(first)).toLowerCase()}${sep}${spokenNumberLabel(Number(second)).toLowerCase()}`
+  );
+  cleaned = cleaned.replace(/(сиро)(к)(?=$|[^\u0301а-яіїєґА-ЯІЇЄҐ])/gi, '$1\u0301$2');
   return cleaned;
 }
 
@@ -662,6 +668,20 @@ class StorybookSoundEngine {
     body.stop(t + 0.13);
     plank.stop(t + 0.06);
     knuckle.stop(t + 0.04);
+  }
+
+  /** Cozy wooden snap click followed by a gentle golden light-weld shimmer chime */
+  public playPuzzleSnapGlow(step: number = 1, seamCount: number = 1): void {
+    this.playWoodKnock(step);
+    const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    const baseFreq = notes[Math.max(0, step - 1) % notes.length];
+    this.playWarmBell(baseFreq, 0.58, 0.068, 0.025, 0.44);
+    if (seamCount >= 2) {
+      // Gentle airy harmonic sparkle when several seams seal at once
+      this.playWarmBell(baseFreq * 1.5, 0.72, 0.042, 0.085, 0.52);
+    } else {
+      this.playWarmBell(baseFreq * 2, 0.46, 0.026, 0.075, 0.48);
+    }
   }
 
   /** Warm joyful marimba + celesta celebration flourish */

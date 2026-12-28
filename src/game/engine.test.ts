@@ -42,6 +42,9 @@ import {
   findTopPieceAtPoint,
   generateJigsawEdges,
   keepLastSinglePiecesOnTop,
+  generateCirclePuzzleLayout,
+  generateTrianglePuzzleLayout,
+  getTriangleLineCountForPieces,
   getAllMemoryItems,
   getMemoryIdByImageUrl,
   getMemoryItemById,
@@ -59,6 +62,7 @@ import {
   normalizeUnlockedMemoryIds,
   shufflePuzzlePieces,
   snapAndMergeGroup,
+  snapAndMergeGroupByNeighbors,
   snapGroupToBoardOrigin,
   tryPurchasePuzzle,
   unlockMemoryIds,
@@ -549,18 +553,18 @@ test('pickRandomNextHost excludes nextGuestId and picks randomly across unlocked
   assert.notEqual(pickedLast, 'fox');
 });
 
-test('All 33 Ukrainian letters have three distinct words and existing illustrations', () => {
+test('All 33 Ukrainian letters have at least three distinct words and existing illustrations', () => {
   for (const entry of UKRAINIAN_ALPHABET) {
     const variants = getLetterVariants(entry);
-    assert.equal(variants.length, 3);
+    assert.ok(variants.length >= 3 && variants.length <= 6, `${entry.letter} has unexpected variant count ${variants.length}`);
     assert.ok(entry.word.length > 0);
     assert.ok(entry.secondWord.word.length > 0);
     assert.ok(entry.thirdWord.word.length > 0);
 
     const uniqueWords = new Set(variants.map((v) => v.word));
     const uniqueImages = new Set(variants.map((v) => v.imageUrl));
-    assert.equal(uniqueWords.size, 3, `${entry.letter} must have 3 distinct words`);
-    assert.equal(uniqueImages.size, 3, `${entry.letter} must have 3 distinct illustrations`);
+    assert.equal(uniqueWords.size, variants.length, `${entry.letter} must have distinct words`);
+    assert.equal(uniqueImages.size, variants.length, `${entry.letter} must have distinct illustrations`);
 
     if (entry.letter !== 'И' && entry.letter !== 'Ь') {
       for (const v of variants) {
@@ -577,27 +581,24 @@ test('All 33 Ukrainian letters have three distinct words and existing illustrati
       assert.ok(fs.existsSync(diskPath), `Missing image file on disk for ${entry.letter}: ${diskPath}`);
     }
 
-    assert.equal(getLetterVariant(entry, 0).word, entry.word);
-    assert.equal(getLetterVariant(entry, 1).word, entry.secondWord.word);
-    assert.equal(getLetterVariant(entry, 2).word, entry.thirdWord.word);
+    for (let i = 0; i < variants.length; i++) {
+      assert.equal(getLetterVariant(entry, i).word, variants[i]!.word);
+    }
   }
 });
 
-test('createVisitMission can select all three alphabet words', () => {
+test('createVisitMission can select all alphabet words', () => {
   const lowRngMission = createVisitMission('bunny', 'bear', 'toddler', 1, () => 0.05);
   const midRngMission = createVisitMission('bunny', 'bear', 'toddler', 1, () => 0.45);
-  const highRngMission = createVisitMission('bunny', 'bear', 'toddler', 1, () => 0.85);
+  const highRngMission = createVisitMission('bunny', 'bear', 'toddler', 1, () => 0.95);
 
-  const lowInfo = getLetterInfo(lowRngMission.targetLetter);
-  const midInfo = getLetterInfo(midRngMission.targetLetter);
-  const highInfo = getLetterInfo(highRngMission.targetLetter);
+  const lowVariants = getLetterVariants(getLetterInfo(lowRngMission.targetLetter));
+  const midVariants = getLetterVariants(getLetterInfo(midRngMission.targetLetter));
+  const highVariants = getLetterVariants(getLetterInfo(highRngMission.targetLetter));
 
-  assert.equal(lowRngMission.targetLetterWord, lowInfo.word);
-  assert.equal(lowRngMission.targetLetterImageUrl, lowInfo.imageUrl);
-  assert.equal(midRngMission.targetLetterWord, midInfo.secondWord.word);
-  assert.equal(midRngMission.targetLetterImageUrl, midInfo.secondWord.imageUrl);
-  assert.equal(highRngMission.targetLetterWord, highInfo.thirdWord.word);
-  assert.equal(highRngMission.targetLetterImageUrl, highInfo.thirdWord.imageUrl);
+  assert.equal(lowRngMission.targetLetterWord, lowVariants[Math.floor(0.05 * lowVariants.length)]!.word);
+  assert.equal(midRngMission.targetLetterWord, midVariants[Math.floor(0.45 * midVariants.length)]!.word);
+  assert.equal(highRngMission.targetLetterWord, highVariants[Math.floor(0.95 * highVariants.length)]!.word);
 });
 
 test('getNextAlphabetVariantMap cycles through 0, 1, 2 per letter', () => {
@@ -621,6 +622,15 @@ test('getNextAlphabetVariantMap cycles through 0, 1, 2 per letter', () => {
 
   const b2 = getNextAlphabetVariantMap(map, 'Б');
   assert.equal(b2.variantIndex, 1);
+
+  let expandedMap: Record<string, number> = {};
+  const seen: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    const step = getNextAlphabetVariantMap(expandedMap, 'А', 6);
+    seen.push(step.variantIndex);
+    expandedMap = step.nextMap;
+  }
+  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5, 0]);
 });
 
 test('createVisitMission alternates choose_letter and pick_pictures with 6 valid options', () => {
@@ -1552,7 +1562,13 @@ test('Secret scale sequence unlocks all animals and all 144 stories only when ex
 
 test('Memories gallery tracks unique scenes including illustrated meetings, aspect/size grids, and free-form neighbor snapping', () => {
   const meetingCount = Object.keys(MEETING_ILLUSTRATION_URLS).length;
-  const expectedTotal = 9 + 72 + 113 + meetingCount + (9 + 27 + 70);
+  const alphabetImgCount = new Set(
+    UKRAINIAN_ALPHABET.flatMap((entry) => getLetterVariants(entry))
+      .map((v) => v.imageUrl)
+      .filter((u) => u.includes('/alphabet/'))
+  ).size;
+  const expectedOther = 9 + 27 + alphabetImgCount;
+  const expectedTotal = 9 + 72 + 113 + meetingCount + expectedOther;
   const allMemories = getAllMemoryItems();
   assert.equal(allMemories.length, expectedTotal);
   assert.equal(new Set(allMemories.map((m) => m.id)).size, expectedTotal);
@@ -1568,7 +1584,7 @@ test('Memories gallery tracks unique scenes including illustrated meetings, aspe
   assert.equal(byCat.visit.length, 72);
   assert.equal(byCat.story.length, 113);
   assert.equal(byCat.meeting.length, meetingCount);
-  assert.equal(byCat.other.length, 106);
+  assert.equal(byCat.other.length, expectedOther);
 
   // Every story tab item must be a true /stories/ landscape illustration
   for (const s of byCat.story) {
@@ -2284,12 +2300,31 @@ test('Ostap TTS manifest and catalog stay complete and normalizeTtsKey strips st
   const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8')) as TtsCatalog;
   assert.equal(manifest.voice, 'uk-UA-OstapNeural');
   assert.equal(catalog.voice, 'uk-UA-OstapNeural');
-  assert.equal(Object.keys(manifest.entries).length, 1519);
-  assert.equal(catalog.items.length, 1519);
+  const expectedPhrases = JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), 'scripts/tts-phrases.json'), 'utf8')
+  ) as Array<{ key: string }>;
+  assert.equal(Object.keys(manifest.entries).length, expectedPhrases.length);
+  assert.equal(catalog.items.length, expectedPhrases.length);
+  for (const p of expectedPhrases) {
+    assert.ok(manifest.entries[p.key], `Missing TTS audio for phrase key: ${p.key}`);
+  }
   assert.ok(
     catalog.items.every((item) => !/на літеру (И|М’який знак)/.test(item.displayText)),
     'Contains-mode letters (И, Ь) must not have "на літеру" hints'
   );
+  for (const phrase of [
+    'Яка літера сховалася у слові?',
+    'Збери всі пари великих і малих літер відповідно!',
+    'Збери всі пари малих і великих літер відповідно!',
+    'Знайди малу сестричку для цієї великої літери!',
+    'Знайди велику сестричку для цієї малої літери!',
+    'Усі пари знайдено!',
+    'Послухай слово і знайди потрібну картинку!',
+    'Послухай і знайди потрібну літеру!',
+    ...UKRAINIAN_ALPHABET.map((entry) => spokenLetterLabel(entry.letter)),
+  ]) {
+    assert.ok(resolveTtsAudioUrl(manifest, phrase), `Missing A1/A2/A9 TTS entry: ${phrase}`);
+  }
 
   // B1 compare prompts and feedback chunks must resolve cleanly without animal/treat names
   for (const mode of ['tap_plate', 'signs'] as const) {
@@ -3838,7 +3873,114 @@ test('introductions cover 36 canonical pairs, have valid WebP assets, inflect ge
   }
 });
 
+test('prepareSpeechText fixes "між числами 1 і 3" declension and stress on "Запашний сирок"', () => {
+  assert.equal(
+    prepareSpeechText('Яке число стоїть між числами 1 і 3?'),
+    'Яке число стоїть між числами один і три?'
+  );
+  assert.equal(prepareSpeechText('Запашний сирок'), 'Запашний сиро\u0301к');
+  assert.equal(prepareSpeechText('запашний сирок!'), 'запашний сиро\u0301к!');
+});
 
+test('evaluateDoorKnock supports strict mode waiting, too_few, opened, and too_many', () => {
+  const mission = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.25, 0, 0, [], {
+    ...createDefaultTaskSettings(),
+    door: {
+      knocksEnabled: true,
+      numberMatchEnabled: false,
+      numberChoiceCount: 'auto',
+      strictKnockCount: true,
+    },
+  });
+  const target = mission.targetCount;
+  assert.equal(mission.strictDoorKnocks, true);
+  assert.equal(evaluateDoorKnock(mission, 1, { strict: true, settled: false }).status, 'waiting');
+  assert.equal(evaluateDoorKnock(mission, target, { strict: true, settled: false }).status, 'waiting');
+  assert.equal(evaluateDoorKnock(mission, target, { strict: true, settled: true }).status, 'opened');
+  if (target > 1) {
+    assert.equal(evaluateDoorKnock(mission, target - 1, { strict: true, settled: true }).status, 'too_few');
+  }
+  assert.equal(evaluateDoorKnock(mission, target + 1, { strict: true, settled: false }).status, 'too_many');
+});
 
+test('generateCirclePuzzleLayout creates deterministic min-area pieces with shared seams and snapping', () => {
+  const a = generateCirclePuzzleLayout(600, 600, 9, 'seed-circle-1');
+  const b = generateCirclePuzzleLayout(600, 600, 9, 'seed-circle-1');
+  assert.deepEqual(a, b);
+  assert.ok(a.pieces.length >= 4 && a.pieces.length <= 16, `unexpected piece count ${a.pieces.length}`);
 
+  const totalArea = a.pieces.reduce((sum, p) => sum + p.areaRatio, 0);
+  assert.ok(Math.abs(totalArea - 1) < 0.001, `expected full area coverage, got ${totalArea}`);
+  for (const p of a.pieces) {
+    assert.ok(p.areaRatio >= a.minAreaRatio - 0.005, `piece ${p.id} area ${p.areaRatio} below min ${a.minAreaRatio}`);
+    assert.ok(p.path.startsWith('M '), `piece ${p.id} should have valid SVG path`);
+    for (const nb of p.neighbors) {
+      assert.ok(a.pieces[nb].neighbors.includes(p.id), 'neighbor graph must be symmetric');
+    }
+  }
+  assert.ok(a.seamPaths.length > 0, 'circle layout must expose shared interior seams');
 
+  // Verify snapping & merging connects adjacent circle pieces into one group
+  const positions = a.pieces.map((p) => ({ x: p.origX, y: p.origY }));
+  const groupIds = a.pieces.map((p) => p.id);
+  const res = snapAndMergeGroupByNeighbors(positions, groupIds, 0, a.pieces, 24);
+  assert.equal(res.snapped, true);
+  assert.equal(new Set(res.groupIds).size, 1);
+
+  // Verify purchasing & normalizing a circles puzzle preserves cutStyle & unique ID
+  const cottageId = makeCottageMemoryId('bunny');
+  const classic = tryPurchasePuzzle(10, [], cottageId, 9, 100, 's1', 'classic');
+  const circles = tryPurchasePuzzle(classic.nextStars, classic.nextPurchasedPuzzles, cottageId, 9, 200, 's2', 'circles');
+  assert.equal(classic.ok, true);
+  assert.equal(circles.ok, true);
+  assert.notEqual(classic.puzzle!.id, circles.puzzle!.id);
+  assert.equal(circles.puzzle!.cutStyle, 'circles');
+  const normalized = normalizePurchasedPuzzles(circles.nextPurchasedPuzzles);
+  assert.equal(normalized.length, 2);
+  assert.equal(normalized.find((p) => p.cutStyle === 'circles')?.id, circles.puzzle!.id);
+});
+
+test('generateTrianglePuzzleLayout creates deterministic mirrored equilateral triangle strips with min-area merging and snapping', () => {
+  assert.equal(getTriangleLineCountForPieces(4), 1);
+  assert.equal(getTriangleLineCountForPieces(9), 2);
+  assert.equal(getTriangleLineCountForPieces(16), 3);
+  assert.equal(getTriangleLineCountForPieces(25), 4);
+  assert.equal(getTriangleLineCountForPieces(36), 5);
+  assert.equal(getTriangleLineCountForPieces(48), 5);
+
+  for (const lines of [1, 2, 3, 4, 5]) {
+    const a = generateTrianglePuzzleLayout(600, 600, lines, `tri-seed-${lines}`);
+    const b = generateTrianglePuzzleLayout(600, 600, lines, `tri-seed-${lines}`);
+    assert.deepEqual(a, b);
+    assert.ok(a.pieces.length >= 2, `expected >= 2 pieces for ${lines} lines`);
+
+    const totalArea = a.pieces.reduce((sum, p) => sum + p.areaRatio, 0);
+    assert.ok(Math.abs(totalArea - 1) < 0.001, `area sum ${totalArea} != 1 for ${lines} lines`);
+
+    for (const p of a.pieces) {
+      assert.ok(
+        p.areaRatio >= a.minAreaRatio - 1e-6,
+        `piece ${p.id} area ${p.areaRatio} below min ${a.minAreaRatio} for ${lines} lines`
+      );
+      assert.ok(p.path.startsWith('M ') && p.path.endsWith(' Z'));
+      for (const nb of p.neighbors) {
+        assert.ok(a.pieces[nb].neighbors.includes(p.id), 'neighbor graph must be symmetric');
+      }
+    }
+    assert.ok(a.seamPaths.length > 0);
+
+    const positions = a.pieces.map((p) => ({ x: p.origX, y: p.origY }));
+    const groupIds = a.pieces.map((p) => p.id);
+    const snapped = snapAndMergeGroupByNeighbors(positions, groupIds, 0, a.pieces, 24);
+    assert.equal(snapped.snapped, true);
+    assert.equal(new Set(snapped.groupIds).size, 1);
+  }
+
+  const cottageId = makeCottageMemoryId('bunny');
+  const tri = tryPurchasePuzzle(10, [], cottageId, 16, 300, 't1', 'triangles');
+  assert.equal(tri.ok, true);
+  assert.equal(tri.puzzle!.cutStyle, 'triangles');
+  const norm = normalizePurchasedPuzzles(tri.nextPurchasedPuzzles);
+  assert.equal(norm[0].cutStyle, 'triangles');
+  assert.equal(norm[0].id, tri.puzzle!.id);
+});

@@ -181,19 +181,97 @@ img:not([data-zoom-enlarged="true"]) {
   0% {
     opacity: 0;
   }
-  18% {
+  13% {
     opacity: 1;
   }
+  38% {
+    opacity: 0.96;
+  }
   58% {
-    opacity: 0.92;
+    opacity: 0.84;
   }
   100% {
     opacity: 0;
   }
 }
 
+@keyframes goldSeamShimmer {
+  0% {
+    stroke-dashoffset: 118;
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 0.92;
+  }
+  100% {
+    stroke-dashoffset: -118;
+    opacity: 0;
+  }
+}
+
+@keyframes goldRayBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.32) rotate(-10deg);
+  }
+  18% {
+    opacity: 0.95;
+    transform: scale(1.04) rotate(0deg);
+  }
+  52% {
+    opacity: 0.72;
+    transform: scale(1.22) rotate(12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42) rotate(22deg);
+  }
+}
+
+@keyframes goldSparklePop {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-15deg);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.18) rotate(0deg);
+  }
+  52% {
+    opacity: 0.88;
+    transform: scale(0.86) rotate(10deg);
+  }
+  74% {
+    opacity: 0.94;
+    transform: scale(1.06) rotate(16deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.15) rotate(28deg);
+  }
+}
+
 .animate-gold-seam-glow {
-  animation: goldSeamGlow 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: goldSeamGlow 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-gold-seam-shimmer {
+  animation: goldSeamShimmer 1.2s cubic-bezier(0.33, 0, 0.25, 1) forwards;
+}
+
+.animate-gold-ray-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: goldRayBurst 1.25s cubic-bezier(0.18, 0.88, 0.32, 1) both;
+}
+
+.animate-gold-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: goldSparklePop 1.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -201,7 +279,10 @@ img:not([data-zoom-enlarged="true"]) {
   .animate-hop-in,
   .animate-wiggle-soft,
   .animate-pop-celebrate,
-  .animate-gold-seam-glow {
+  .animate-gold-seam-glow,
+  .animate-gold-seam-shimmer,
+  .animate-gold-ray-burst,
+  .animate-gold-sparkle {
     animation: none !important;
     transition: none !important;
   }

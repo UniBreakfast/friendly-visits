@@ -330,9 +330,21 @@
     "category": "celebrate"
   },
   {
+    "key": "Це абрикосове желе!",
+    "displayText": "Це абрикосове желе!",
+    "file": "3bf7fbfb1d14.mp3",
+    "category": "celebrate_gift"
+  },
+  {
     "key": "Це блакитний чайничок!",
     "displayText": "Це блакитний чайничок!",
     "file": "f4ee0d0c8253.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це вершкове морозиво!",
+    "displayText": "Це вершкове морозиво!",
+    "file": "10c1c055860e.mp3",
     "category": "celebrate_gift"
   },
   {
@@ -342,9 +354,27 @@
     "category": "celebrate_gift"
   },
   {
+    "key": "Це веселе укулеле!",
+    "displayText": "Це веселе укулеле!",
+    "file": "2f69cdd92b89.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це веселий велосипед!",
+    "displayText": "Це веселий велосипед!",
+    "file": "3081d0e5efb7.mp3",
+    "category": "celebrate_gift"
+  },
+  {
     "key": "Це веселий вітрячок!",
     "displayText": "Це веселий вітрячок!",
     "file": "5b5110216b81.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це веселий м’ячик!",
+    "displayText": "Це веселий м’ячик!",
+    "file": "f6e4fcbd1faf.mp3",
     "category": "celebrate_gift"
   },
   {
@@ -366,9 +396,51 @@
     "category": "celebrate_gift"
   },
   {
+    "key": "Це гарний зошит!",
+    "displayText": "Це гарний зошит!",
+    "file": "7e06571f716d.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це гарні окуляри!",
+    "displayText": "Це гарні окуляри!",
+    "file": "fafa30d2c179.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це дерев’яна сопілка!",
+    "displayText": "Це дерев’яна сопілка!",
+    "file": "adf3ab127161.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це дерев’яна шпаківня!",
+    "displayText": "Це дерев’яна шпаківня!",
+    "file": "fac4c5ee48fa.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це дерев’яний кораблик!",
+    "displayText": "Це дерев’яний кораблик!",
+    "file": "b61d9fdbdc41.mp3",
+    "category": "celebrate_gift"
+  },
+  {
     "key": "Це дерев’яні санчата!",
     "displayText": "Це дерев’яні санчата!",
     "file": "65a86c78a564.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це дзвінка гітара!",
+    "displayText": "Це дзвінка гітара!",
+    "file": "2a80a6db929d.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це дзвінкий барабан!",
+    "displayText": "Це дзвінкий барабан!",
+    "file": "470869fc49a2.mp3",
     "category": "celebrate_gift"
   },
   {
@@ -384,15 +456,21 @@
     "category": "celebrate_gift"
   },
   {
+    "key": "Це золоте кільце!",
+    "displayText": "Це золоте кільце!",
+    "file": "f126762a4103.mp3",
+    "category": "celebrate_gift"
+  },
+  {
     "key": "Це золоті жолуді!",
     "displayText": "Це золоті жолуді!",
     "file": "8d256d44c41b.mp3",
     "category": "celebrate_gift"
   },
   {
-    "key": "Це зоряне печиво!",
-    "displayText": "Це зоряне печиво!",
-    "file": "e0130afe7288.mp3",
+    "key": "Це іграшкова ракета!",
+    "displayText": "Це іграшкова ракета!",
+    "file": "3832c01c6ff4.mp3",
     "category": "celebrate_gift"
   },
   {
@@ -402,9 +480,27 @@
     "category": "celebrate_gift"
   },
   {
+    "key": "Це квіткова хустинка!",
+    "displayText": "Це квіткова хустинка!",
+    "file": "ef8989fc31eb.mp3",
+    "category": "celebrate_gift"
+  },
+  {
     "key": "Це квітковий віночок!",
     "displayText": "Це квітковий віночок!",
     "file": "3a9640483ce5.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це квітковий медок!",
+    "displayText": "Це квітковий медок!",
+    "file": "12976c7663f8.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це кислий льодяник!",
+    "displayText": "Це кислий льодяник!",
+    "file": "d9a501b5ebb6.mp3",
     "category": "celebrate_gift"
   },
   {
@@ -426,6 +522,12 @@
     "category": "celebrate_gift"
   },
   {
+    "key": "Це лісова ожина!",
+    "displayText": "Це лісова ожина!",
+    "file": "1fbef1dd494b.mp3",
+    "category": "celebrate_gift"
+  },
+  {
     "key": "Це лісовий горішок!",
     "displayText": "Це лісовий горішок!",
     "file": "4b48244d1891.mp3",
@@ -435,6 +537,12 @@
     "key": "Це лісовий компас!",
     "displayText": "Це лісовий компас!",
     "file": "a366997621ed.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це м’яка подушка!",
+    "displayText": "Це м’яка подушка!",
+    "file": "25cc20f8d75f.mp3",
     "category": "celebrate_gift"
   },
   {
@@ -450,6 +558,18 @@
     "category": "celebrate_gift"
   },
   {
+    "key": "Це місячний нічник!",
+    "displayText": "Це місячний нічник!",
+    "file": "b943b602f56d.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це молочний шоколад!",
+    "displayText": "Це молочний шоколад!",
+    "file": "529fc2813367.mp3",
+    "category": "celebrate_gift"
+  },
+  {
     "key": "Це морозиво ескімо!",
     "displayText": "Це морозиво ескімо!",
     "file": "d84d39a5a69c.mp3",
@@ -459,6 +579,18 @@
     "key": "Це музична скринька!",
     "displayText": "Це музична скринька!",
     "file": "49d5d31ed841.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це ніжна ромашка!",
+    "displayText": "Це ніжна ромашка!",
+    "file": "1bbb674b63e1.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це ніжна троянда!",
+    "displayText": "Це ніжна троянда!",
+    "file": "ee1231cb7d9f.mp3",
     "category": "celebrate_gift"
   },
   {
@@ -498,6 +630,30 @@
     "category": "celebrate_gift"
   },
   {
+    "key": "Це свіжа малинка!",
+    "displayText": "Це свіжа малинка!",
+    "file": "79010bc8b353.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це святкова тарілка!",
+    "displayText": "Це святкова тарілка!",
+    "file": "0d416a969bdb.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це святкова чашка!",
+    "displayText": "Це святкова чашка!",
+    "file": "95f8f0484cd6.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це святковий кексик!",
+    "displayText": "Це святковий кексик!",
+    "file": "28ee4c7abf59.mp3",
+    "category": "celebrate_gift"
+  },
+  {
     "key": "Це святковий тортик!",
     "displayText": "Це святковий тортик!",
     "file": "54099fdaa7b2.mp3",
@@ -516,15 +672,21 @@
     "category": "celebrate_gift"
   },
   {
-    "key": "Це солодка малинка!",
-    "displayText": "Це солодка малинка!",
-    "file": "9e24737d3adb.mp3",
+    "key": "Це сонячний абрикос!",
+    "displayText": "Це сонячний абрикос!",
+    "file": "590b77b0822e.mp3",
     "category": "celebrate_gift"
   },
   {
-    "key": "Це солодкий медок!",
-    "displayText": "Це солодкий медок!",
-    "file": "92a12a7c0aa3.mp3",
+    "key": "Це срібляста флейта!",
+    "displayText": "Це срібляста флейта!",
+    "file": "9d1dc9bc62ea.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це срібна ложка!",
+    "displayText": "Це срібна ложка!",
+    "file": "53b4e991ac8c.mp3",
     "category": "celebrate_gift"
   },
   {
@@ -534,9 +696,45 @@
     "category": "celebrate_gift"
   },
   {
+    "key": "Це стигла журавлина!",
+    "displayText": "Це стигла журавлина!",
+    "file": "97ca08b1a056.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це стигла чорниця!",
+    "displayText": "Це стигла чорниця!",
+    "file": "fc9fbb05cbff.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це стигла ягода!",
+    "displayText": "Це стигла ягода!",
+    "file": "19616e8386ba.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це стиглий банан!",
+    "displayText": "Це стиглий банан!",
+    "file": "7d76686b99d7.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це сушений фінік!",
+    "displayText": "Це сушений фінік!",
+    "file": "774d00dfaf12.mp3",
+    "category": "celebrate_gift"
+  },
+  {
     "key": "Це тепла шапочка!",
     "displayText": "Це тепла шапочка!",
     "file": "191fd2954ea6.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це тепла шкарпетка!",
+    "displayText": "Це тепла шкарпетка!",
+    "file": "e80cc979fedf.mp3",
     "category": "celebrate_gift"
   },
   {
@@ -558,6 +756,18 @@
     "category": "celebrate_gift"
   },
   {
+    "key": "Це турецький інжир!",
+    "displayText": "Це турецький інжир!",
+    "file": "3258615e6550.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це хрустке печиво!",
+    "displayText": "Це хрустке печиво!",
+    "file": "81c32066a259.mp3",
+    "category": "celebrate_gift"
+  },
+  {
     "key": "Це хрусткий бублик!",
     "displayText": "Це хрусткий бублик!",
     "file": "e0c29fda9178.mp3",
@@ -573,6 +783,12 @@
     "key": "Це чарівний олівець!",
     "displayText": "Це чарівний олівець!",
     "file": "0fd7871a1e7f.mp3",
+    "category": "celebrate_gift"
+  },
+  {
+    "key": "Це ягідний джем!",
+    "displayText": "Це ягідний джем!",
+    "file": "b72c36a67aa2.mp3",
     "category": "celebrate_gift"
   },
   {
@@ -1428,9 +1644,9 @@
     "category": "host_prep"
   },
   {
-    "key": "Ведмедик готує солодку малинку.",
-    "displayText": "Ведмедик готує солодку малинку.",
-    "file": "befcd4bc798a.mp3",
+    "key": "Ведмедик готує свіжу малинку.",
+    "displayText": "Ведмедик готує свіжу малинку.",
+    "file": "655d64451b64.mp3",
     "category": "host_prep"
   },
   {
@@ -1470,15 +1686,15 @@
     "category": "host_prep"
   },
   {
-    "key": "Їжачок готує соковиту грушку.",
-    "displayText": "Їжачок готує соковиту грушку.",
-    "file": "bb34b1410521.mp3",
+    "key": "Їжачок готує смачні яблучка.",
+    "displayText": "Їжачок готує смачні яблучка.",
+    "file": "39a21918c015.mp3",
     "category": "host_prep"
   },
   {
-    "key": "Їжачок готує солодкі яблучка.",
-    "displayText": "Їжачок готує солодкі яблучка.",
-    "file": "7f676e9223a8.mp3",
+    "key": "Їжачок готує соковиту грушку.",
+    "displayText": "Їжачок готує соковиту грушку.",
+    "file": "bb34b1410521.mp3",
     "category": "host_prep"
   },
   {
@@ -1566,15 +1782,15 @@
     "category": "host_prep"
   },
   {
-    "key": "Совеня готує зоряне печиво.",
-    "displayText": "Совеня готує зоряне печиво.",
-    "file": "3a1bea02f923.mp3",
-    "category": "host_prep"
-  },
-  {
     "key": "Совеня готує книжечку казок.",
     "displayText": "Совеня готує книжечку казок.",
     "file": "c47ba0fa0715.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Совеня готує хрустке печиво.",
+    "displayText": "Совеня готує хрустке печиво.",
+    "file": "aac6ff063726.mp3",
     "category": "host_prep"
   },
   {
@@ -1587,6 +1803,42 @@
     "key": "Совеня любить печиво.",
     "displayText": "Совеня любить печиво.",
     "file": "a209103a39eb.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Абрикос! Вибери потрібну літеру!",
+    "displayText": "Це Абрикос! Вибери потрібну літеру!",
+    "file": "f2b3184f58e9.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Абрикос! Прибери зайві літери!",
+    "displayText": "Це Абрикос! Прибери зайві літери!",
+    "file": "6caa3dfe3941.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Банан! Вибери потрібну літеру!",
+    "displayText": "Це Банан! Вибери потрібну літеру!",
+    "file": "e8114a293814.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Банан! Прибери зайві літери!",
+    "displayText": "Це Банан! Прибери зайві літери!",
+    "file": "14f282c51fa7.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Барабан! Вибери потрібну літеру!",
+    "displayText": "Це Барабан! Вибери потрібну літеру!",
+    "file": "4636149f4076.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Барабан! Прибери зайві літери!",
+    "displayText": "Це Барабан! Прибери зайві літери!",
+    "file": "3767e9e102f8.mp3",
     "category": "host_prep"
   },
   {
@@ -1611,6 +1863,18 @@
     "key": "Це Булочка! Прибери зайві літери!",
     "displayText": "Це Булочка! Прибери зайві літери!",
     "file": "0bded05566fe.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Велосипед! Вибери потрібну літеру!",
+    "displayText": "Це Велосипед! Вибери потрібну літеру!",
+    "file": "2c285ab79e85.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Велосипед! Прибери зайві літери!",
+    "displayText": "Це Велосипед! Прибери зайві літери!",
+    "file": "9aad326b4956.mp3",
     "category": "host_prep"
   },
   {
@@ -1662,6 +1926,18 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Гітара! Вибери потрібну літеру!",
+    "displayText": "Це Гітара! Вибери потрібну літеру!",
+    "file": "bbe65ae40738.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Гітара! Прибери зайві літери!",
+    "displayText": "Це Гітара! Прибери зайві літери!",
+    "file": "2ec48819ff00.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Горішок! Вибери потрібну літеру!",
     "displayText": "Це Горішок! Вибери потрібну літеру!",
     "file": "46fd1443a7af.mp3",
@@ -1698,6 +1974,18 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Джем! Вибери потрібну літеру!",
+    "displayText": "Це Джем! Вибери потрібну літеру!",
+    "file": "88676e1b476d.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Джем! Прибери зайві літери!",
+    "displayText": "Це Джем! Прибери зайві літери!",
+    "file": "66bc0f09569f.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Дзвіночок! Вибери потрібну літеру!",
     "displayText": "Це Дзвіночок! Вибери потрібну літеру!",
     "file": "8ff8c61accde.mp3",
@@ -1722,6 +2010,18 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Желе! Вибери потрібну літеру!",
+    "displayText": "Це Желе! Вибери потрібну літеру!",
+    "file": "5fbb0543c30b.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Желе! Прибери зайві літери!",
+    "displayText": "Це Желе! Прибери зайві літери!",
+    "file": "7c26917cf418.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Жолудь! Вибери потрібну літеру!",
     "displayText": "Це Жолудь! Вибери потрібну літеру!",
     "file": "096bf581ef1e.mp3",
@@ -1731,6 +2031,18 @@
     "key": "Це Жолудь! Прибери зайві літери!",
     "displayText": "Це Жолудь! Прибери зайві літери!",
     "file": "e083c205edc8.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Журавлина! Вибери потрібну літеру!",
+    "displayText": "Це Журавлина! Вибери потрібну літеру!",
+    "file": "c7b7852711d1.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Журавлина! Прибери зайві літери!",
+    "displayText": "Це Журавлина! Прибери зайві літери!",
+    "file": "86044d519636.mp3",
     "category": "host_prep"
   },
   {
@@ -1746,6 +2058,18 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Зошит! Вибери потрібну літеру!",
+    "displayText": "Це Зошит! Вибери потрібну літеру!",
+    "file": "814caba9638c.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Зошит! Прибери зайві літери!",
+    "displayText": "Це Зошит! Прибери зайві літери!",
+    "file": "8f3a2ada91da.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Іграшка! Вибери потрібну літеру!",
     "displayText": "Це Іграшка! Вибери потрібну літеру!",
     "file": "ba949c487b8b.mp3",
@@ -1755,6 +2079,18 @@
     "key": "Це Іграшка! Прибери зайві літери!",
     "displayText": "Це Іграшка! Прибери зайві літери!",
     "file": "b9bca2ab7dc0.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Інжир! Вибери потрібну літеру!",
+    "displayText": "Це Інжир! Вибери потрібну літеру!",
+    "file": "eba65edec9c2.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Інжир! Прибери зайві літери!",
+    "displayText": "Це Інжир! Прибери зайві літери!",
+    "file": "fadec0fda393.mp3",
     "category": "host_prep"
   },
   {
@@ -1794,6 +2130,30 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Кексик! Вибери потрібну літеру!",
+    "displayText": "Це Кексик! Вибери потрібну літеру!",
+    "file": "a039d9a69a97.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Кексик! Прибери зайві літери!",
+    "displayText": "Це Кексик! Прибери зайві літери!",
+    "file": "827018c27543.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Кільце! Вибери потрібну літеру!",
+    "displayText": "Це Кільце! Вибери потрібну літеру!",
+    "file": "34d058e59303.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Кільце! Прибери зайві літери!",
+    "displayText": "Це Кільце! Прибери зайві літери!",
+    "file": "06a06b4647cb.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Книжка! Вибери потрібну літеру!",
     "displayText": "Це Книжка! Вибери потрібну літеру!",
     "file": "1669712ad7aa.mp3",
@@ -1818,6 +2178,18 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Кораблик! Вибери потрібну літеру!",
+    "displayText": "Це Кораблик! Вибери потрібну літеру!",
+    "file": "60d9f049b05d.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Кораблик! Прибери зайві літери!",
+    "displayText": "Це Кораблик! Прибери зайві літери!",
+    "file": "7c34a18ddd8d.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Ліхтарик! Вибери потрібну літеру!",
     "displayText": "Це Ліхтарик! Вибери потрібну літеру!",
     "file": "261892bf240c.mp3",
@@ -1827,6 +2199,42 @@
     "key": "Це Ліхтарик! Прибери зайві літери!",
     "displayText": "Це Ліхтарик! Прибери зайві літери!",
     "file": "4408580bd59c.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Ложка! Вибери потрібну літеру!",
+    "displayText": "Це Ложка! Вибери потрібну літеру!",
+    "file": "51d2af766259.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Ложка! Прибери зайві літери!",
+    "displayText": "Це Ложка! Прибери зайві літери!",
+    "file": "30bbb2d376f5.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Льодяник! Вибери потрібну літеру!",
+    "displayText": "Це Льодяник! Вибери потрібну літеру!",
+    "file": "499139e1faf9.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Льодяник! Прибери зайві літери!",
+    "displayText": "Це Льодяник! Прибери зайві літери!",
+    "file": "5b77864a1e68.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це М’ячик! Вибери потрібну літеру!",
+    "displayText": "Це М’ячик! Вибери потрібну літеру!",
+    "file": "920bc56af6d4.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це М’ячик! Прибери зайві літери!",
+    "displayText": "Це М’ячик! Прибери зайві літери!",
+    "file": "9e85a135e299.mp3",
     "category": "host_prep"
   },
   {
@@ -1866,6 +2274,18 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Морозиво! Вибери потрібну літеру!",
+    "displayText": "Це Морозиво! Вибери потрібну літеру!",
+    "file": "eab85fdb85dd.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Морозиво! Прибери зайві літери!",
+    "displayText": "Це Морозиво! Прибери зайві літери!",
+    "file": "9d0cccf663c1.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Музична скринька! Вибери потрібну літеру!",
     "displayText": "Це Музична скринька! Вибери потрібну літеру!",
     "file": "a230d688be1d.mp3",
@@ -1887,6 +2307,42 @@
     "key": "Це Намисто! Прибери зайві літери!",
     "displayText": "Це Намисто! Прибери зайві літери!",
     "file": "b0eee5667c24.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Нічник! Вибери потрібну літеру!",
+    "displayText": "Це Нічник! Вибери потрібну літеру!",
+    "file": "911112027366.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Нічник! Прибери зайві літери!",
+    "displayText": "Це Нічник! Прибери зайві літери!",
+    "file": "2a1e18928632.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Ожина! Вибери потрібну літеру!",
+    "displayText": "Це Ожина! Вибери потрібну літеру!",
+    "file": "6a8df313c54a.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Ожина! Прибери зайві літери!",
+    "displayText": "Це Ожина! Прибери зайві літери!",
+    "file": "b4218855ac60.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Окуляри! Вибери потрібну літеру!",
+    "displayText": "Це Окуляри! Вибери потрібну літеру!",
+    "file": "aa831f8cec49.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Окуляри! Прибери зайві літери!",
+    "displayText": "Це Окуляри! Прибери зайві літери!",
+    "file": "c1eec6e79ca8.mp3",
     "category": "host_prep"
   },
   {
@@ -1962,6 +2418,42 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Подушка! Вибери потрібну літеру!",
+    "displayText": "Це Подушка! Вибери потрібну літеру!",
+    "file": "e1d82eb9afbb.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Подушка! Прибери зайві літери!",
+    "displayText": "Це Подушка! Прибери зайві літери!",
+    "file": "c70a2e89a4e0.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Ракета! Вибери потрібну літеру!",
+    "displayText": "Це Ракета! Вибери потрібну літеру!",
+    "file": "fb0c774d5cb8.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Ракета! Прибери зайві літери!",
+    "displayText": "Це Ракета! Прибери зайві літери!",
+    "file": "6635b4834451.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Ромашка! Вибери потрібну літеру!",
+    "displayText": "Це Ромашка! Вибери потрібну літеру!",
+    "file": "20340a3dd6f7.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Ромашка! Прибери зайві літери!",
+    "displayText": "Це Ромашка! Прибери зайві літери!",
+    "file": "c6210d7c7e41.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Рукавичка! Вибери потрібну літеру!",
     "displayText": "Це Рукавичка! Вибери потрібну літеру!",
     "file": "9b3371dadbfa.mp3",
@@ -1986,6 +2478,18 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Сопілка! Вибери потрібну літеру!",
+    "displayText": "Це Сопілка! Вибери потрібну літеру!",
+    "file": "6fecd337d763.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Сопілка! Прибери зайві літери!",
+    "displayText": "Це Сопілка! Прибери зайві літери!",
+    "file": "01180942b5e6.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Суниці! Вибери потрібну літеру!",
     "displayText": "Це Суниці! Вибери потрібну літеру!",
     "file": "c05403f9e2b3.mp3",
@@ -1995,6 +2499,18 @@
     "key": "Це Суниці! Прибери зайві літери!",
     "displayText": "Це Суниці! Прибери зайві літери!",
     "file": "cc363b762f9b.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Тарілка! Вибери потрібну літеру!",
+    "displayText": "Це Тарілка! Вибери потрібну літеру!",
+    "file": "ac09f061a0a0.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Тарілка! Прибери зайві літери!",
+    "displayText": "Це Тарілка! Прибери зайві літери!",
+    "file": "2d696434ad30.mp3",
     "category": "host_prep"
   },
   {
@@ -2010,6 +2526,18 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Троянда! Вибери потрібну літеру!",
+    "displayText": "Це Троянда! Вибери потрібну літеру!",
+    "file": "201784979151.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Троянда! Прибери зайві літери!",
+    "displayText": "Це Троянда! Прибери зайві літери!",
+    "file": "342d69e65fce.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Тюльпан! Вибери потрібну літеру!",
     "displayText": "Це Тюльпан! Вибери потрібну літеру!",
     "file": "25658b036697.mp3",
@@ -2022,6 +2550,18 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Укулеле! Вибери потрібну літеру!",
+    "displayText": "Це Укулеле! Вибери потрібну літеру!",
+    "file": "c63639ba9f95.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Укулеле! Прибери зайві літери!",
+    "displayText": "Це Укулеле! Прибери зайві літери!",
+    "file": "b51b544700c3.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Фарби! Вибери потрібну літеру!",
     "displayText": "Це Фарби! Вибери потрібну літеру!",
     "file": "166bb5647915.mp3",
@@ -2031,6 +2571,42 @@
     "key": "Це Фарби! Прибери зайві літери!",
     "displayText": "Це Фарби! Прибери зайві літери!",
     "file": "87cbf152c315.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Фінік! Вибери потрібну літеру!",
+    "displayText": "Це Фінік! Вибери потрібну літеру!",
+    "file": "66ec0a28bda2.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Фінік! Прибери зайві літери!",
+    "displayText": "Це Фінік! Прибери зайві літери!",
+    "file": "b546da4fc5d3.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Флейта! Вибери потрібну літеру!",
+    "displayText": "Це Флейта! Вибери потрібну літеру!",
+    "file": "df2c9f29d3b7.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Флейта! Прибери зайві літери!",
+    "displayText": "Це Флейта! Прибери зайві літери!",
+    "file": "a03b12a73d6d.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Хустинка! Вибери потрібну літеру!",
+    "displayText": "Це Хустинка! Вибери потрібну літеру!",
+    "file": "6a52d8511a5e.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Хустинка! Прибери зайві літери!",
+    "displayText": "Це Хустинка! Прибери зайві літери!",
+    "file": "53d2f99e772a.mp3",
     "category": "host_prep"
   },
   {
@@ -2058,6 +2634,18 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Чашка! Вибери потрібну літеру!",
+    "displayText": "Це Чашка! Вибери потрібну літеру!",
+    "file": "878a0bd65582.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Чашка! Прибери зайві літери!",
+    "displayText": "Це Чашка! Прибери зайві літери!",
+    "file": "2e3af9d7c548.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Чобіток! Вибери потрібну літеру!",
     "displayText": "Це Чобіток! Вибери потрібну літеру!",
     "file": "c260fbaac93a.mp3",
@@ -2067,6 +2655,18 @@
     "key": "Це Чобіток! Прибери зайві літери!",
     "displayText": "Це Чобіток! Прибери зайві літери!",
     "file": "b34c3b2bccb6.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Чорниця! Вибери потрібну літеру!",
+    "displayText": "Це Чорниця! Вибери потрібну літеру!",
+    "file": "b522b20d4a83.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Чорниця! Прибери зайві літери!",
+    "displayText": "Це Чорниця! Прибери зайві літери!",
+    "file": "8b0104fe0472.mp3",
     "category": "host_prep"
   },
   {
@@ -2094,6 +2694,42 @@
     "category": "host_prep"
   },
   {
+    "key": "Це Шкарпетка! Вибери потрібну літеру!",
+    "displayText": "Це Шкарпетка! Вибери потрібну літеру!",
+    "file": "63fe515bf569.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Шкарпетка! Прибери зайві літери!",
+    "displayText": "Це Шкарпетка! Прибери зайві літери!",
+    "file": "c1b58e0bd129.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Шоколад! Вибери потрібну літеру!",
+    "displayText": "Це Шоколад! Вибери потрібну літеру!",
+    "file": "566633753697.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Шоколад! Прибери зайві літери!",
+    "displayText": "Це Шоколад! Прибери зайві літери!",
+    "file": "38a378db769b.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Шпаківня! Вибери потрібну літеру!",
+    "displayText": "Це Шпаківня! Вибери потрібну літеру!",
+    "file": "dede8a367ffd.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Шпаківня! Прибери зайві літери!",
+    "displayText": "Це Шпаківня! Прибери зайві літери!",
+    "file": "dead98cfad1f.mp3",
+    "category": "host_prep"
+  },
+  {
     "key": "Це Яблучко! Вибери потрібну літеру!",
     "displayText": "Це Яблучко! Вибери потрібну літеру!",
     "file": "44f361b8f2a9.mp3",
@@ -2103,6 +2739,18 @@
     "key": "Це Яблучко! Прибери зайві літери!",
     "displayText": "Це Яблучко! Прибери зайві літери!",
     "file": "f98310f81c7c.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Ягода! Вибери потрібну літеру!",
+    "displayText": "Це Ягода! Вибери потрібну літеру!",
+    "file": "23c64253607c.mp3",
+    "category": "host_prep"
+  },
+  {
+    "key": "Це Ягода! Прибери зайві літери!",
+    "displayText": "Це Ягода! Прибери зайві літери!",
+    "file": "377242161888.mp3",
     "category": "host_prep"
   },
   {
@@ -3726,6 +4374,204 @@
     "category": "letter"
   },
   {
+    "key": "А",
+    "displayText": "А",
+    "file": "016c9d571ea3.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Бе",
+    "displayText": "Бе",
+    "file": "57936181c7c3.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ве",
+    "displayText": "Ве",
+    "file": "602fc37a44e0.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ге",
+    "displayText": "Ге",
+    "file": "e85b6f9a864c.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ґе",
+    "displayText": "Ґе",
+    "file": "953df1109482.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Де",
+    "displayText": "Де",
+    "file": "f955d6608269.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Е",
+    "displayText": "Е",
+    "file": "3d7d88da8a16.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ел",
+    "displayText": "Ел",
+    "file": "49b07e2a7311.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ем",
+    "displayText": "Ем",
+    "file": "1deb2c3972c3.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ен",
+    "displayText": "Ен",
+    "file": "7a84b6da707f.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ер",
+    "displayText": "Ер",
+    "file": "dc56e9d05e26.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ес",
+    "displayText": "Ес",
+    "file": "cf26c8131f3a.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Еф",
+    "displayText": "Еф",
+    "file": "fd8f015635d3.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Є",
+    "displayText": "Є",
+    "file": "db24a8f302cc.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Же",
+    "displayText": "Же",
+    "file": "7efecca4d7e4.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Зе",
+    "displayText": "Зе",
+    "file": "500687a5e2da.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "И",
+    "displayText": "И",
+    "file": "2c6cbba7ca20.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "І",
+    "displayText": "І",
+    "file": "df9c3287bcdc.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ї",
+    "displayText": "Ї",
+    "file": "584a349d9640.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Йот",
+    "displayText": "Йот",
+    "file": "fdaf9af4e211.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ка",
+    "displayText": "Ка",
+    "file": "114d266b3f3b.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "М’який знак",
+    "displayText": "М’який знак",
+    "file": "0c9c38d02715.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "О",
+    "displayText": "О",
+    "file": "eee86340a4c3.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Пе",
+    "displayText": "Пе",
+    "file": "687ca22d0487.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Те",
+    "displayText": "Те",
+    "file": "6d2921ecf6ec.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "У",
+    "displayText": "У",
+    "file": "030a6a796177.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ха",
+    "displayText": "Ха",
+    "file": "068c2eea8b7b.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Це",
+    "displayText": "Це",
+    "file": "677f001421b1.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Че",
+    "displayText": "Че",
+    "file": "2a16beeb9dca.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ша",
+    "displayText": "Ша",
+    "file": "ad5d844b0d40.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ща",
+    "displayText": "Ща",
+    "file": "c29a0b6fd321.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Ю",
+    "displayText": "Ю",
+    "file": "b759c4a2e63c.mp3",
+    "category": "letter_solo"
+  },
+  {
+    "key": "Я",
+    "displayText": "Я",
+    "file": "8e7c6cca09b5.mp3",
+    "category": "letter_solo"
+  },
+  {
     "key": "Плесни в долоні стільки разів скільки складів у слові!",
     "displayText": "Плесни в долоні стільки разів, скільки складів у слові!",
     "file": "9337be68951c.mp3",
@@ -3784,6 +4630,54 @@
     "displayText": "У цьому слові 5 складів!",
     "file": "f5f357f8ef45.mp3",
     "category": "literacy"
+  },
+  {
+    "key": "Збери всі пари великих і малих літер відповідно!",
+    "displayText": "Збери всі пари великих і малих літер відповідно!",
+    "file": "7eb61ec29157.mp3",
+    "category": "literacy_v2"
+  },
+  {
+    "key": "Збери всі пари малих і великих літер відповідно!",
+    "displayText": "Збери всі пари малих і великих літер відповідно!",
+    "file": "0fafaabd8bfa.mp3",
+    "category": "literacy_v2"
+  },
+  {
+    "key": "Знайди велику сестричку для цієї малої літери!",
+    "displayText": "Знайди велику сестричку для цієї малої літери!",
+    "file": "62180be8964c.mp3",
+    "category": "literacy_v2"
+  },
+  {
+    "key": "Знайди малу сестричку для цієї великої літери!",
+    "displayText": "Знайди малу сестричку для цієї великої літери!",
+    "file": "a62dbdf7c4fb.mp3",
+    "category": "literacy_v2"
+  },
+  {
+    "key": "Послухай і знайди потрібну літеру!",
+    "displayText": "Послухай і знайди потрібну літеру!",
+    "file": "e1463199a4c8.mp3",
+    "category": "literacy_v2"
+  },
+  {
+    "key": "Послухай слово і знайди потрібну картинку!",
+    "displayText": "Послухай слово і знайди потрібну картинку!",
+    "file": "e7e7d8e105de.mp3",
+    "category": "literacy_v2"
+  },
+  {
+    "key": "Усі пари знайдено!",
+    "displayText": "Усі пари знайдено!",
+    "file": "76de56333a2d.mp3",
+    "category": "literacy_v2"
+  },
+  {
+    "key": "Яка літера сховалася у слові?",
+    "displayText": "Яка літера сховалася у слові?",
+    "file": "3d7288d1181c.mp3",
+    "category": "literacy_v2"
   },
   {
     "key": "Спробуй інше число!",
@@ -4302,15 +5196,39 @@
     "category": "number"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Абрикосове желе!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Абрикосове желе!",
+    "file": "3f1eb367eebc.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва гостинця: Блакитний чайничок!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Блакитний чайничок!",
     "file": "3b03eddae3fa.mp3",
     "category": "syllables"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Вершкове морозиво!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Вершкове морозиво!",
+    "file": "a26193871ad0.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва гостинця: Веселе йо-йо!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Веселе йо-йо!",
     "file": "ac60c8dd011e.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Веселе укулеле!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Веселе укулеле!",
+    "file": "211b60810d3c.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Веселий велосипед!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Веселий велосипед!",
+    "file": "3fd043aa2045.mp3",
     "category": "syllables"
   },
   {
@@ -4323,6 +5241,12 @@
     "key": "Додай склади щоб утворилася повна назва гостинця: Веселий дзвіночок!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Веселий дзвіночок!",
     "file": "74ac49c550c9.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Веселий м’ячик!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Веселий м’ячик!",
+    "file": "8ad145b9c5cf.mp3",
     "category": "syllables"
   },
   {
@@ -4344,9 +5268,51 @@
     "category": "syllables"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Гарний зошит!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Гарний зошит!",
+    "file": "899219fa99d2.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Гарні окуляри!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Гарні окуляри!",
+    "file": "00b52ed2bad1.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Дерев’яна сопілка!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Дерев’яна сопілка!",
+    "file": "9b666f948285.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Дерев’яна шпаківня!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Дерев’яна шпаківня!",
+    "file": "034a4f6a0a46.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Дерев’яний кораблик!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Дерев’яний кораблик!",
+    "file": "384140796f34.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва гостинця: Дерев’яні санчата!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Дерев’яні санчата!",
     "file": "f47414b3d9fe.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Дзвінка гітара!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Дзвінка гітара!",
+    "file": "74fce13bb2ea.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Дзвінкий барабан!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Дзвінкий барабан!",
+    "file": "4bbde4438d98.mp3",
     "category": "syllables"
   },
   {
@@ -4368,15 +5334,21 @@
     "category": "syllables"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Золоте кільце!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Золоте кільце!",
+    "file": "678780eb77eb.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва гостинця: Золоті жолуді!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Золоті жолуді!",
     "file": "cfcd433b1d9d.mp3",
     "category": "syllables"
   },
   {
-    "key": "Додай склади щоб утворилася повна назва гостинця: Зоряне печиво!",
-    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Зоряне печиво!",
-    "file": "4ad3c879910c.mp3",
+    "key": "Додай склади щоб утворилася повна назва гостинця: Іграшкова ракета!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Іграшкова ракета!",
+    "file": "738d99bde7c7.mp3",
     "category": "syllables"
   },
   {
@@ -4386,9 +5358,21 @@
     "category": "syllables"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Квіткова хустинка!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Квіткова хустинка!",
+    "file": "456c7eabd864.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва гостинця: Квітковий віночок!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Квітковий віночок!",
     "file": "9653da69fa11.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Кислий льодяник!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Кислий льодяник!",
+    "file": "9405ac61a294.mp3",
     "category": "syllables"
   },
   {
@@ -4401,6 +5385,12 @@
     "key": "Додай склади щоб утворилася повна назва гостинця: Лісова іграшка!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Лісова іграшка!",
     "file": "b10259aa3f41.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Лісова ожина!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Лісова ожина!",
+    "file": "843fa401428b.mp3",
     "category": "syllables"
   },
   {
@@ -4422,9 +5412,27 @@
     "category": "syllables"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва гостинця: М’яка подушка!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: М’яка подушка!",
+    "file": "f5bdf1a1941e.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва гостинця: Медова цукерка!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Медова цукерка!",
     "file": "8a1f177acd43.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Місячний нічник!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Місячний нічник!",
+    "file": "7fbb71f8ee10.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Молочний шоколад!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Молочний шоколад!",
+    "file": "6546089bbe51.mp3",
     "category": "syllables"
   },
   {
@@ -4437,6 +5445,18 @@
     "key": "Додай склади щоб утворилася повна назва гостинця: Музична скринька!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Музична скринька!",
     "file": "2cd9eda67fe4.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Ніжна ромашка!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Ніжна ромашка!",
+    "file": "ab41bc57e482.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Ніжна троянда!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Ніжна троянда!",
+    "file": "77a04b5ca9db.mp3",
     "category": "syllables"
   },
   {
@@ -4470,9 +5490,33 @@
     "category": "syllables"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Свіжа малинка!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Свіжа малинка!",
+    "file": "e6179e737911.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва гостинця: Свіжі морквинки!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Свіжі морквинки!",
     "file": "36fcae41570b.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Святкова тарілка!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Святкова тарілка!",
+    "file": "d826e85f35ae.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Святкова чашка!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Святкова чашка!",
+    "file": "a94b21255178.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Святковий кексик!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Святковий кексик!",
+    "file": "9452127082ab.mp3",
     "category": "syllables"
   },
   {
@@ -4482,27 +5526,69 @@
     "category": "syllables"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Смачні яблучка!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Смачні яблучка!",
+    "file": "e5b1e2fd841a.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва гостинця: Соковита грушка!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Соковита грушка!",
     "file": "ccfa80239de6.mp3",
     "category": "syllables"
   },
   {
-    "key": "Додай склади щоб утворилася повна назва гостинця: Солодка малинка!",
-    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Солодка малинка!",
-    "file": "582fffc86785.mp3",
+    "key": "Додай склади щоб утворилася повна назва гостинця: Сонячний абрикос!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Сонячний абрикос!",
+    "file": "197c717d5380.mp3",
     "category": "syllables"
   },
   {
-    "key": "Додай склади щоб утворилася повна назва гостинця: Солодкі яблучка!",
-    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Солодкі яблучка!",
-    "file": "1840a932ad29.mp3",
+    "key": "Додай склади щоб утворилася повна назва гостинця: Срібляста флейта!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Срібляста флейта!",
+    "file": "c1e04d68057a.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Срібна ложка!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Срібна ложка!",
+    "file": "80d3cc1c25cb.mp3",
     "category": "syllables"
   },
   {
     "key": "Додай склади щоб утворилася повна назва гостинця: Стигла вишенька!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Стигла вишенька!",
     "file": "9282ec2f9957.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Стигла журавлина!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Стигла журавлина!",
+    "file": "4939890b00a7.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Стигла чорниця!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Стигла чорниця!",
+    "file": "e004af75e83f.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Стигла ягода!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Стигла ягода!",
+    "file": "467b22dab66f.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Стиглий банан!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Стиглий банан!",
+    "file": "662064846157.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Сушений фінік!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Сушений фінік!",
+    "file": "5cf42efd0155.mp3",
     "category": "syllables"
   },
   {
@@ -4515,6 +5601,12 @@
     "key": "Додай склади щоб утворилася повна назва гостинця: Тепла шапочка!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Тепла шапочка!",
     "file": "fbccb5b6ee5c.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Тепла шкарпетка!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Тепла шкарпетка!",
+    "file": "b7c99e849705.mp3",
     "category": "syllables"
   },
   {
@@ -4536,6 +5628,18 @@
     "category": "syllables"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Турецький інжир!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Турецький інжир!",
+    "file": "ac60cfce7862.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Хрустке печиво!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Хрустке печиво!",
+    "file": "28c6bb168959.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва гостинця: Чарівний ліхтарик!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Чарівний ліхтарик!",
     "file": "47e50ce7f28e.mp3",
@@ -4545,6 +5649,12 @@
     "key": "Додай склади щоб утворилася повна назва гостинця: Чарівний олівець!",
     "displayText": "Додай склади, щоб утворилася повна назва гостинця: Чарівний олівець!",
     "file": "f79ba74c2972.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва гостинця: Ягідний джем!",
+    "displayText": "Додай склади, щоб утворилася повна назва гостинця: Ягідний джем!",
+    "file": "d9ff6c933a61.mp3",
     "category": "syllables"
   },
   {
@@ -4740,6 +5850,12 @@
     "category": "syllables"
   },
   {
+    "key": "Це Абрикосове желе",
+    "displayText": "Це Абрикосове желе",
+    "file": "9db8bf6ff84d.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Білочка Пухнастка",
     "displayText": "Це Білочка Пухнастка",
     "file": "a3311d2a4d5a.mp3",
@@ -4764,9 +5880,27 @@
     "category": "syllables"
   },
   {
+    "key": "Це Вершкове морозиво",
+    "displayText": "Це Вершкове морозиво",
+    "file": "65160d29ab74.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Веселе йо-йо",
     "displayText": "Це Веселе йо-йо",
     "file": "a400c108b250.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Веселе укулеле",
+    "displayText": "Це Веселе укулеле",
+    "file": "b910771d95eb.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Веселий велосипед",
+    "displayText": "Це Веселий велосипед",
+    "file": "7cc9e8ffb318.mp3",
     "category": "syllables"
   },
   {
@@ -4779,6 +5913,12 @@
     "key": "Це Веселий дзвіночок",
     "displayText": "Це Веселий дзвіночок",
     "file": "0a00618fb698.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Веселий м’ячик",
+    "displayText": "Це Веселий м’ячик",
+    "file": "4eeb6cfea19a.mp3",
     "category": "syllables"
   },
   {
@@ -4800,9 +5940,51 @@
     "category": "syllables"
   },
   {
+    "key": "Це Гарний зошит",
+    "displayText": "Це Гарний зошит",
+    "file": "145c8def2666.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Гарні окуляри",
+    "displayText": "Це Гарні окуляри",
+    "file": "8843e0952a56.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Дерев’яна сопілка",
+    "displayText": "Це Дерев’яна сопілка",
+    "file": "8cc170e59166.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Дерев’яна шпаківня",
+    "displayText": "Це Дерев’яна шпаківня",
+    "file": "95e42336fc1a.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Дерев’яний кораблик",
+    "displayText": "Це Дерев’яний кораблик",
+    "file": "87acb1c72577.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Дерев’яні санчата",
     "displayText": "Це Дерев’яні санчата",
     "file": "443bf90270ca.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Дзвінка гітара",
+    "displayText": "Це Дзвінка гітара",
+    "file": "ffba00971256.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Дзвінкий барабан",
+    "displayText": "Це Дзвінкий барабан",
+    "file": "c58b5f8c3a34.mp3",
     "category": "syllables"
   },
   {
@@ -4842,6 +6024,12 @@
     "category": "syllables"
   },
   {
+    "key": "Це Золоте кільце",
+    "displayText": "Це Золоте кільце",
+    "file": "531c2220481e.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Золоті жолуді",
     "displayText": "Це Золоті жолуді",
     "file": "fe2776c4f758.mp3",
@@ -4854,9 +6042,9 @@
     "category": "syllables"
   },
   {
-    "key": "Це Зоряне печиво",
-    "displayText": "Це Зоряне печиво",
-    "file": "f326dd855009.mp3",
+    "key": "Це Іграшкова ракета",
+    "displayText": "Це Іграшкова ракета",
+    "file": "2467f2beac57.mp3",
     "category": "syllables"
   },
   {
@@ -4872,9 +6060,27 @@
     "category": "syllables"
   },
   {
+    "key": "Це Квіткова хустинка",
+    "displayText": "Це Квіткова хустинка",
+    "file": "159595993bc0.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Квітковий віночок",
     "displayText": "Це Квітковий віночок",
     "file": "959406e7a6b2.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Квітковий медок",
+    "displayText": "Це Квітковий медок",
+    "file": "4bd1e77558b1.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Кислий льодяник",
+    "displayText": "Це Кислий льодяник",
+    "file": "4b2c0cf019b5.mp3",
     "category": "syllables"
   },
   {
@@ -4902,6 +6108,12 @@
     "category": "syllables"
   },
   {
+    "key": "Це Лісова ожина",
+    "displayText": "Це Лісова ожина",
+    "file": "de9bd49101af.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Лісовий горішок",
     "displayText": "Це Лісовий горішок",
     "file": "266039d7bbe6.mp3",
@@ -4917,6 +6129,12 @@
     "key": "Це Лісові суниці",
     "displayText": "Це Лісові суниці",
     "file": "8b72d4854e0d.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це М’яка подушка",
+    "displayText": "Це М’яка подушка",
+    "file": "dd39dfb33630.mp3",
     "category": "syllables"
   },
   {
@@ -4944,6 +6162,18 @@
     "category": "syllables"
   },
   {
+    "key": "Це Місячний нічник",
+    "displayText": "Це Місячний нічник",
+    "file": "7f81d00e1709.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Молочний шоколад",
+    "displayText": "Це Молочний шоколад",
+    "file": "3ef3ed3ac926.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Морозиво ескімо",
     "displayText": "Це Морозиво ескімо",
     "file": "8e9730f45a6b.mp3",
@@ -4959,6 +6189,18 @@
     "key": "Це Музична скринька",
     "displayText": "Це Музична скринька",
     "file": "48715fdd27a5.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Ніжна ромашка",
+    "displayText": "Це Ніжна ромашка",
+    "file": "ff2f89d70128.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Ніжна троянда",
+    "displayText": "Це Ніжна троянда",
+    "file": "1700614a9575.mp3",
     "category": "syllables"
   },
   {
@@ -5004,6 +6246,12 @@
     "category": "syllables"
   },
   {
+    "key": "Це Свіжа малинка",
+    "displayText": "Це Свіжа малинка",
+    "file": "f75b14663bc0.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Свіжі морквинки",
     "displayText": "Це Свіжі морквинки",
     "file": "ca756cc0980a.mp3",
@@ -5013,6 +6261,24 @@
     "key": "Це Світла поляна",
     "displayText": "Це Світла поляна",
     "file": "61068c636f8a.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Святкова тарілка",
+    "displayText": "Це Святкова тарілка",
+    "file": "abc92de3b1f4.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Святкова чашка",
+    "displayText": "Це Святкова чашка",
+    "file": "24538128904c.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Святковий кексик",
+    "displayText": "Це Святковий кексик",
+    "file": "ae55debdc765.mp3",
     "category": "syllables"
   },
   {
@@ -5034,6 +6300,12 @@
     "category": "syllables"
   },
   {
+    "key": "Це Смачні яблучка",
+    "displayText": "Це Смачні яблучка",
+    "file": "3150a67e63db.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Совеня Мудрик",
     "displayText": "Це Совеня Мудрик",
     "file": "1a0dec78202c.mp3",
@@ -5046,33 +6318,63 @@
     "category": "syllables"
   },
   {
-    "key": "Це Солодка малинка",
-    "displayText": "Це Солодка малинка",
-    "file": "16bcc7dac04a.mp3",
-    "category": "syllables"
-  },
-  {
-    "key": "Це Солодкий медок",
-    "displayText": "Це Солодкий медок",
-    "file": "85dfffc8d5ce.mp3",
-    "category": "syllables"
-  },
-  {
-    "key": "Це Солодкі яблучка",
-    "displayText": "Це Солодкі яблучка",
-    "file": "cb945ac9f088.mp3",
-    "category": "syllables"
-  },
-  {
     "key": "Це Сонячна нірка",
     "displayText": "Це Сонячна нірка",
     "file": "99cb43e8e884.mp3",
     "category": "syllables"
   },
   {
+    "key": "Це Сонячний абрикос",
+    "displayText": "Це Сонячний абрикос",
+    "file": "58a98d607598.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Срібляста флейта",
+    "displayText": "Це Срібляста флейта",
+    "file": "089891786f51.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Срібна ложка",
+    "displayText": "Це Срібна ложка",
+    "file": "39e858b89709.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Стигла вишенька",
     "displayText": "Це Стигла вишенька",
     "file": "00e1d3051caf.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Стигла журавлина",
+    "displayText": "Це Стигла журавлина",
+    "file": "58d12349644b.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Стигла чорниця",
+    "displayText": "Це Стигла чорниця",
+    "file": "d0c9fdbc4b82.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Стигла ягода",
+    "displayText": "Це Стигла ягода",
+    "file": "68fd903818bf.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Стиглий банан",
+    "displayText": "Це Стиглий банан",
+    "file": "c1c1e5d53e5f.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Сушений фінік",
+    "displayText": "Це Сушений фінік",
+    "file": "9fd20260d25e.mp3",
     "category": "syllables"
   },
   {
@@ -5085,6 +6387,12 @@
     "key": "Це Тепла шапочка",
     "displayText": "Це Тепла шапочка",
     "file": "b91aeb1f6042.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Тепла шкарпетка",
+    "displayText": "Це Тепла шкарпетка",
+    "file": "cba39384db48.mp3",
     "category": "syllables"
   },
   {
@@ -5109,6 +6417,18 @@
     "key": "Це Теплі рукавички",
     "displayText": "Це Теплі рукавички",
     "file": "be71edd6f114.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Турецький інжир",
+    "displayText": "Це Турецький інжир",
+    "file": "786e55f3aaac.mp3",
+    "category": "syllables"
+  },
+  {
+    "key": "Це Хрустке печиво",
+    "displayText": "Це Хрустке печиво",
+    "file": "1f9e6d59e7cf.mp3",
     "category": "syllables"
   },
   {
@@ -5148,6 +6468,12 @@
     "category": "syllables"
   },
   {
+    "key": "Це Ягідний джем",
+    "displayText": "Це Ягідний джем",
+    "file": "f8eb60fca304.mp3",
+    "category": "syllables"
+  },
+  {
     "key": "Це Яскраве намисто",
     "displayText": "Це Яскраве намисто",
     "file": "a5a1bd2c0299.mp3",
@@ -5172,6 +6498,18 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Білочки: Дерев’яний кораблик!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Білочки: Дерев’яний кораблик!",
+    "file": "42f212f8c912.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Білочки: Дзвінкий барабан!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Білочки: Дзвінкий барабан!",
+    "file": "4640ee888c8e.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Білочки: Дзвінкий дзвіночок!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Білочки: Дзвінкий дзвіночок!",
     "file": "cb16d4b9e118.mp3",
@@ -5190,6 +6528,12 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Білочки: Кислий льодяник!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Білочки: Кислий льодяник!",
+    "file": "8884f7f14607.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Білочки: Лісовий горішок!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Білочки: Лісовий горішок!",
     "file": "0dc7a5439f36.mp3",
@@ -5199,6 +6543,12 @@
     "key": "Додай склади щоб утворилася повна назва подарунка від Білочки: Повітряна кулька!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Білочки: Повітряна кулька!",
     "file": "060d5a1b0d3f.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Білочки: Стигла чорниця!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Білочки: Стигла чорниця!",
+    "file": "f732ac5f7e48.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5220,6 +6570,12 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Борсучка: Дзвінка гітара!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Борсучка: Дзвінка гітара!",
+    "file": "207bb786c697.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Борсучка: Казковий чобіток!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Борсучка: Казковий чобіток!",
     "file": "61aa9765cae3.mp3",
@@ -5235,6 +6591,18 @@
     "key": "Додай склади щоб утворилася повна назва подарунка від Борсучка: Святковий тортик!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Борсучка: Святковий тортик!",
     "file": "e088426b6b2d.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Борсучка: Срібляста флейта!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Борсучка: Срібляста флейта!",
+    "file": "d49537e034d1.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Борсучка: Сушений фінік!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Борсучка: Сушений фінік!",
+    "file": "7b349d9b0e8b.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5256,6 +6624,12 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Борсучка: Турецький інжир!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Борсучка: Турецький інжир!",
+    "file": "6586b1f13306.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Ведмедика: Блакитний чайничок!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Ведмедика: Блакитний чайничок!",
     "file": "2256ee1f38a6.mp3",
@@ -5268,9 +6642,27 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Ведмедика: Квітковий медок!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Ведмедика: Квітковий медок!",
+    "file": "87342df87a6c.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Ведмедика: Книжечка казок!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Ведмедика: Книжечка казок!",
     "file": "efc22c08891c.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Ведмедика: Лісова ожина!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Ведмедика: Лісова ожина!",
+    "file": "7239db2557cb.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Ведмедика: Молочний шоколад!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Ведмедика: Молочний шоколад!",
+    "file": "7ccceb58a51a.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5280,15 +6672,15 @@
     "category": "syllables_gift"
   },
   {
-    "key": "Додай склади щоб утворилася повна назва подарунка від Ведмедика: Солодка малинка!",
-    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Ведмедика: Солодка малинка!",
-    "file": "8a32d5171321.mp3",
+    "key": "Додай склади щоб утворилася повна назва подарунка від Ведмедика: Свіжа малинка!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Ведмедика: Свіжа малинка!",
+    "file": "2f6281130cc0.mp3",
     "category": "syllables_gift"
   },
   {
-    "key": "Додай склади щоб утворилася повна назва подарунка від Ведмедика: Солодкий медок!",
-    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Ведмедика: Солодкий медок!",
-    "file": "c8e7149e4d89.mp3",
+    "key": "Додай склади щоб утворилася повна назва подарунка від Ведмедика: Срібна ложка!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Ведмедика: Срібна ложка!",
+    "file": "fd061985170b.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5304,15 +6696,39 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Ведмедика: Ягідний джем!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Ведмедика: Ягідний джем!",
+    "file": "fad252ec20ff.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Зайчика: Веселий велосипед!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Зайчика: Веселий велосипед!",
+    "file": "d3822a8403e3.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Зайчика: Веселий вітрячок!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Зайчика: Веселий вітрячок!",
     "file": "74f4d4a7ca4a.mp3",
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Зайчика: Веселий м’ячик!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Зайчика: Веселий м’ячик!",
+    "file": "3815440f79f1.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Зайчика: Квітковий віночок!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Зайчика: Квітковий віночок!",
     "file": "3021a3e27487.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Зайчика: Ніжна ромашка!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Зайчика: Ніжна ромашка!",
+    "file": "1ac5f98fd482.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5346,6 +6762,12 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Зайчика: Стиглий банан!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Зайчика: Стиглий банан!",
+    "file": "2127f28aa82d.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Зайчика: Теплі рукавички!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Зайчика: Теплі рукавички!",
     "file": "ef939d63c27f.mp3",
@@ -5355,6 +6777,18 @@
     "key": "Додай склади щоб утворилася повна назва подарунка від Їжачка: Блакитний чайничок!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Їжачка: Блакитний чайничок!",
     "file": "b3a8c2d5fcbc.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Їжачка: Дерев’яна сопілка!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Їжачка: Дерев’яна сопілка!",
+    "file": "1345c5fe6dc5.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Їжачка: Дерев’яна шпаківня!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Їжачка: Дерев’яна шпаківня!",
+    "file": "656e539dd9cc.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5382,9 +6816,21 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Їжачка: Сонячний абрикос!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Їжачка: Сонячний абрикос!",
+    "file": "bbca2c5ca796.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Їжачка: Тепла шапочка!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Їжачка: Тепла шапочка!",
     "file": "55de59a40f89.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Їжачка: Тепла шкарпетка!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Їжачка: Тепла шкарпетка!",
+    "file": "205e04391c96.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5418,6 +6864,18 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Лисички: Золоте кільце!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Лисички: Золоте кільце!",
+    "file": "b7ac77030fb1.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Лисички: Квіткова хустинка!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Лисички: Квіткова хустинка!",
+    "file": "40d36f8d879b.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Лисички: Квітковий віночок!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Лисички: Квітковий віночок!",
     "file": "e1b319da9895.mp3",
@@ -5430,6 +6888,12 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Лисички: Ніжна троянда!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Лисички: Ніжна троянда!",
+    "file": "90c8c42a8684.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Лисички: Пухнастий шарфик!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Лисички: Пухнастий шарфик!",
     "file": "af02333e5188.mp3",
@@ -5439,6 +6903,12 @@
     "key": "Додай склади щоб утворилася повна назва подарунка від Лисички: Рум’яний пиріжок!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Лисички: Рум’яний пиріжок!",
     "file": "e6fc3cfb9cc4.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Лисички: Стигла журавлина!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Лисички: Стигла журавлина!",
+    "file": "c668c62892d6.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5460,21 +6930,39 @@
     "category": "syllables_gift"
   },
   {
-    "key": "Додай склади щоб утворилася повна назва подарунка від Мишки: Зоряне печиво!",
-    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Мишки: Зоряне печиво!",
-    "file": "6cfedd927bf1.mp3",
-    "category": "syllables_gift"
-  },
-  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Мишки: Лісова іграшка!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Мишки: Лісова іграшка!",
     "file": "c12627cffac3.mp3",
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Мишки: М’яка подушка!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Мишки: М’яка подушка!",
+    "file": "966d709b898c.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Мишки: Пухка булочка!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Мишки: Пухка булочка!",
     "file": "41cef0a41030.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Мишки: Святкова тарілка!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Мишки: Святкова тарілка!",
+    "file": "8bc05360f9b4.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Мишки: Святкова чашка!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Мишки: Святкова чашка!",
+    "file": "214e2c54972e.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Мишки: Святковий кексик!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Мишки: Святковий кексик!",
+    "file": "90b3dd4b4d72.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5490,9 +6978,33 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Мишки: Хрустке печиво!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Мишки: Хрустке печиво!",
+    "file": "6fd98b9afc8f.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Мишки: Яскраве намисто!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Мишки: Яскраве намисто!",
     "file": "8bb8c72fae82.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Оленяти: Абрикосове желе!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Оленяти: Абрикосове желе!",
+    "file": "e0f78b709d6b.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Оленяти: Вершкове морозиво!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Оленяти: Вершкове морозиво!",
+    "file": "04c5315d2362.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Оленяти: Веселе укулеле!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Оленяти: Веселе укулеле!",
+    "file": "abc52da69078.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5532,6 +7044,12 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Оленяти: Стигла ягода!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Оленяти: Стигла ягода!",
+    "file": "220ebd1febdf.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Оленяти: Теплі рукавички!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Оленяти: Теплі рукавички!",
     "file": "b0c60ed7b5fb.mp3",
@@ -5544,9 +7062,21 @@
     "category": "syllables_gift"
   },
   {
-    "key": "Додай склади щоб утворилася повна назва подарунка від Совеняти: Зоряне печиво!",
-    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Совеняти: Зоряне печиво!",
-    "file": "813f2f1c0809.mp3",
+    "key": "Додай склади щоб утворилася повна назва подарунка від Совеняти: Гарний зошит!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Совеняти: Гарний зошит!",
+    "file": "8b8281cbe4e2.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Совеняти: Гарні окуляри!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Совеняти: Гарні окуляри!",
+    "file": "f3be988e2187.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Совеняти: Іграшкова ракета!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Совеняти: Іграшкова ракета!",
+    "file": "8013331b6a21.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5562,6 +7092,12 @@
     "category": "syllables_gift"
   },
   {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Совеняти: Місячний нічник!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Совеняти: Місячний нічник!",
+    "file": "c8e465215ca9.mp3",
+    "category": "syllables_gift"
+  },
+  {
     "key": "Додай склади щоб утворилася повна назва подарунка від Совеняти: Музична скринька!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Совеняти: Музична скринька!",
     "file": "ec0fe022c7a2.mp3",
@@ -5571,6 +7107,12 @@
     "key": "Додай склади щоб утворилася повна назва подарунка від Совеняти: Теплий ліхтарик!",
     "displayText": "Додай склади, щоб утворилася повна назва подарунка від Совеняти: Теплий ліхтарик!",
     "file": "0a7705cbc6ef.mp3",
+    "category": "syllables_gift"
+  },
+  {
+    "key": "Додай склади щоб утворилася повна назва подарунка від Совеняти: Хрустке печиво!",
+    "displayText": "Додай склади, щоб утворилася повна назва подарунка від Совеняти: Хрустке печиво!",
+    "file": "8d02d3612d56.mp3",
     "category": "syllables_gift"
   },
   {
@@ -5613,12 +7155,6 @@
     "key": "Музична скринька",
     "displayText": "Музична скринька",
     "file": "4b9352f76a1e.mp3",
-    "category": "treat"
-  },
-  {
-    "key": "Парасолька",
-    "displayText": "Парасолька",
-    "file": "7c1bbdbd0219.mp3",
     "category": "treat"
   },
   {
@@ -5724,6 +7260,12 @@
     "category": "ui_fixed"
   },
   {
+    "key": "Ой забагато стуків",
+    "displayText": "Ой, забагато стуків",
+    "file": "b67b1e7b4d50.mp3",
+    "category": "ui_fixed"
+  },
+  {
     "key": "Ой це інша літера",
     "displayText": "Ой, це інша літера",
     "file": "a8a793b3a378.mp3",
@@ -5772,6 +7314,12 @@
     "category": "ui_fixed"
   },
   {
+    "key": "Постукай у двері рівно стільки разів і зачекай",
+    "displayText": "Постукай у двері рівно стільки разів і зачекай",
+    "file": "6f3b91f65410.mp3",
+    "category": "ui_fixed"
+  },
+  {
     "key": "Правильно!",
     "displayText": "Правильно!",
     "file": "9a5542a147cd.mp3",
@@ -5799,6 +7347,12 @@
     "key": "Супер!",
     "displayText": "Супер!",
     "file": "cc9638c4fe71.mp3",
+    "category": "ui_fixed"
+  },
+  {
+    "key": "Трошки почекай і постукай знову",
+    "displayText": "Трошки почекай і постукай знову",
+    "file": "df5a35c7ea5c.mp3",
     "category": "ui_fixed"
   },
   {
@@ -5880,9 +7434,27 @@
     "category": "ui_fixed"
   },
   {
+    "key": "Абрикос",
+    "displayText": "Абрикос",
+    "file": "778542bc513d.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Авокадо",
+    "displayText": "Авокадо",
+    "file": "19a09b2d775b.mp3",
+    "category": "word"
+  },
+  {
     "key": "Автобус",
     "displayText": "Автобус",
     "file": "7270525c6d98.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Акула",
+    "displayText": "Акула",
+    "file": "f149a542a08e.mp3",
     "category": "word"
   },
   {
@@ -5895,6 +7467,24 @@
     "key": "Апельсин",
     "displayText": "Апельсин",
     "file": "b2f6456cbc18.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Банан",
+    "displayText": "Банан",
+    "file": "e20a4090972a.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Барабан",
+    "displayText": "Барабан",
+    "file": "329195f18d06.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Бджілка",
+    "displayText": "Бджілка",
+    "file": "fd2f102c8faa.mp3",
     "category": "word"
   },
   {
@@ -5916,9 +7506,21 @@
     "category": "word"
   },
   {
+    "key": "Вареник",
+    "displayText": "Вареник",
+    "file": "000daecd1577.mp3",
+    "category": "word"
+  },
+  {
     "key": "Ведмедик",
     "displayText": "Ведмедик",
     "file": "50916fd7fff8.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Велосипед",
+    "displayText": "Велосипед",
+    "file": "f16db208c340.mp3",
     "category": "word"
   },
   {
@@ -5931,6 +7533,30 @@
     "key": "Вишенька",
     "displayText": "Вишенька",
     "file": "dd856c07639b.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Вовчик",
+    "displayText": "Вовчик",
+    "file": "d94b22817f53.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Гарбуз",
+    "displayText": "Гарбуз",
+    "file": "d1a0c4f04997.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Гітара",
+    "displayText": "Гітара",
+    "file": "c6133aaf3faf.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Голуб",
+    "displayText": "Голуб",
+    "file": "23dd2de7e26a.mp3",
     "category": "word"
   },
   {
@@ -5958,6 +7584,12 @@
     "category": "word"
   },
   {
+    "key": "Ґанок",
+    "displayText": "Ґанок",
+    "file": "3422e11d3904.mp3",
+    "category": "word"
+  },
+  {
     "key": "Ґринджоли",
     "displayText": "Ґринджоли",
     "file": "4ffbd1b7af16.mp3",
@@ -5970,9 +7602,21 @@
     "category": "word"
   },
   {
+    "key": "Дельфін",
+    "displayText": "Дельфін",
+    "file": "0cf86427bf41.mp3",
+    "category": "word"
+  },
+  {
     "key": "Дерево",
     "displayText": "Дерево",
     "file": "86a651e3de8a.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Джем",
+    "displayText": "Джем",
+    "file": "58d7626dc3ca.mp3",
     "category": "word"
   },
   {
@@ -5988,9 +7632,21 @@
     "category": "word"
   },
   {
+    "key": "Дракончик",
+    "displayText": "Дракончик",
+    "file": "e1eb914a0cfa.mp3",
+    "category": "word"
+  },
+  {
     "key": "Екскаватор",
     "displayText": "Екскаватор",
     "file": "f6c5cffb85a7.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Електричка",
+    "displayText": "Електричка",
+    "file": "09e42e1108cf.mp3",
     "category": "word"
   },
   {
@@ -6030,6 +7686,12 @@
     "category": "word"
   },
   {
+    "key": "Желе",
+    "displayText": "Желе",
+    "file": "d2679a588be2.mp3",
+    "category": "word"
+  },
+  {
     "key": "Жираф",
     "displayText": "Жираф",
     "file": "82c7899e86a2.mp3",
@@ -6042,9 +7704,27 @@
     "category": "word"
   },
   {
+    "key": "Жук",
+    "displayText": "Жук",
+    "file": "fd129cc5de7b.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Журавлина",
+    "displayText": "Журавлина",
+    "file": "e6ddc21635a8.mp3",
+    "category": "word"
+  },
+  {
     "key": "Зайчик",
     "displayText": "Зайчик",
     "file": "e24b3128ce8c.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Замок",
+    "displayText": "Замок",
+    "file": "d1838116c830.mp3",
     "category": "word"
   },
   {
@@ -6054,9 +7734,21 @@
     "category": "word"
   },
   {
+    "key": "Зернятко",
+    "displayText": "Зернятко",
+    "file": "ad5438acc146.mp3",
+    "category": "word"
+  },
+  {
     "key": "Зірочка",
     "displayText": "Зірочка",
     "file": "fa7b3a578238.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Зошит",
+    "displayText": "Зошит",
+    "file": "76ee97a6af8a.mp3",
     "category": "word"
   },
   {
@@ -6075,6 +7767,12 @@
     "key": "Індик",
     "displayText": "Індик",
     "file": "0196903ab14a.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Інжир",
+    "displayText": "Інжир",
+    "file": "b383895a6d4e.mp3",
     "category": "word"
   },
   {
@@ -6126,9 +7824,21 @@
     "category": "word"
   },
   {
+    "key": "Кексик",
+    "displayText": "Кексик",
+    "file": "c2a95e46dbcd.mp3",
+    "category": "word"
+  },
+  {
     "key": "Кит",
     "displayText": "Кит",
     "file": "4beeb726dfda.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Кільце",
+    "displayText": "Кільце",
+    "file": "07094238c5c5.mp3",
     "category": "word"
   },
   {
@@ -6141,6 +7851,30 @@
     "key": "Книжка",
     "displayText": "Книжка",
     "file": "b0c93cb710fd.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Кораблик",
+    "displayText": "Кораблик",
+    "file": "13d2eedbb178.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Котик",
+    "displayText": "Котик",
+    "file": "14bfba182a4d.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Кулька",
+    "displayText": "Кулька",
+    "file": "c681d2c96abd.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Лебідь",
+    "displayText": "Лебідь",
+    "file": "25d11e752ad7.mp3",
     "category": "word"
   },
   {
@@ -6162,6 +7896,24 @@
     "category": "word"
   },
   {
+    "key": "Ложка",
+    "displayText": "Ложка",
+    "file": "ca0d38b28635.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Льодяник",
+    "displayText": "Льодяник",
+    "file": "1ea70a632dab.mp3",
+    "category": "word"
+  },
+  {
+    "key": "М’ячик",
+    "displayText": "М’ячик",
+    "file": "e908b6f94903.mp3",
+    "category": "word"
+  },
+  {
     "key": "Малинка",
     "displayText": "Малинка",
     "file": "aea1a56e51c1.mp3",
@@ -6174,9 +7926,21 @@
     "category": "word"
   },
   {
+    "key": "Метелик",
+    "displayText": "Метелик",
+    "file": "e319204f5c5a.mp3",
+    "category": "word"
+  },
+  {
     "key": "Морква",
     "displayText": "Морква",
     "file": "441f58283818.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Морозиво",
+    "displayText": "Морозиво",
+    "file": "e1b098e5144b.mp3",
     "category": "word"
   },
   {
@@ -6192,15 +7956,45 @@
     "category": "word"
   },
   {
+    "key": "Нічник",
+    "displayText": "Нічник",
+    "file": "08d35c224a20.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Ножиці",
+    "displayText": "Ножиці",
+    "file": "a084ee015a51.mp3",
+    "category": "word"
+  },
+  {
     "key": "Носоріг",
     "displayText": "Носоріг",
     "file": "be0ae7c61d58.mp3",
     "category": "word"
   },
   {
+    "key": "Ноти",
+    "displayText": "Ноти",
+    "file": "f0f97292df28.mp3",
+    "category": "word"
+  },
+  {
     "key": "Огірок",
     "displayText": "Огірок",
     "file": "e0b9a0fa0171.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Ожина",
+    "displayText": "Ожина",
+    "file": "cc642bc7a800.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Окуляри",
+    "displayText": "Окуляри",
+    "file": "bdd26532d298.mp3",
     "category": "word"
   },
   {
@@ -6213,6 +8007,24 @@
     "key": "Олівець",
     "displayText": "Олівець",
     "file": "5365bff39b94.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Острів",
+    "displayText": "Острів",
+    "file": "68a2e1c720ce.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Панда",
+    "displayText": "Панда",
+    "file": "1425c2b0c5ef.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Парасолька",
+    "displayText": "Парасолька",
+    "file": "7c1bbdbd0219.mp3",
     "category": "word"
   },
   {
@@ -6240,15 +8052,39 @@
     "category": "word"
   },
   {
+    "key": "Подушка",
+    "displayText": "Подушка",
+    "file": "2863140cba8b.mp3",
+    "category": "word"
+  },
+  {
     "key": "Равлик",
     "displayText": "Равлик",
     "file": "3f46853a7fc1.mp3",
     "category": "word"
   },
   {
+    "key": "Ракета",
+    "displayText": "Ракета",
+    "file": "4df028b0f5c0.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Редиска",
+    "displayText": "Редиска",
+    "file": "0f91a6202c1f.mp3",
+    "category": "word"
+  },
+  {
     "key": "Рибка",
     "displayText": "Рибка",
     "file": "f3934e4d0641.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Ромашка",
+    "displayText": "Ромашка",
+    "file": "ab29448fce09.mp3",
     "category": "word"
   },
   {
@@ -6270,9 +8106,27 @@
     "category": "word"
   },
   {
+    "key": "Слово Абрикос.",
+    "displayText": "Слово, Абрикос.",
+    "file": "31f27189fdef.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Авокадо.",
+    "displayText": "Слово, Авокадо.",
+    "file": "a8f0c156bd37.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Автобус.",
     "displayText": "Слово, Автобус.",
     "file": "08ebd3fc19c6.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Акула.",
+    "displayText": "Слово, Акула.",
+    "file": "5522ea1555e8.mp3",
     "category": "word"
   },
   {
@@ -6285,6 +8139,24 @@
     "key": "Слово Апельсин.",
     "displayText": "Слово, Апельсин.",
     "file": "73afc6455619.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Банан.",
+    "displayText": "Слово, Банан.",
+    "file": "565314791b2e.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Барабан.",
+    "displayText": "Слово, Барабан.",
+    "file": "3074286675de.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Бджілка.",
+    "displayText": "Слово, Бджілка.",
+    "file": "e1d4bc7485d7.mp3",
     "category": "word"
   },
   {
@@ -6306,9 +8178,21 @@
     "category": "word"
   },
   {
+    "key": "Слово Вареник.",
+    "displayText": "Слово, Вареник.",
+    "file": "4928cbccd661.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Ведмедик.",
     "displayText": "Слово, Ведмедик.",
     "file": "cc5929a57e96.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Велосипед.",
+    "displayText": "Слово, Велосипед.",
+    "file": "f0eb0f52728b.mp3",
     "category": "word"
   },
   {
@@ -6321,6 +8205,30 @@
     "key": "Слово Вишенька.",
     "displayText": "Слово, Вишенька.",
     "file": "50d8103d187c.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Вовчик.",
+    "displayText": "Слово, Вовчик.",
+    "file": "136b7a8cc992.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Гарбуз.",
+    "displayText": "Слово, Гарбуз.",
+    "file": "4f8c4f0a60f6.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Гітара.",
+    "displayText": "Слово, Гітара.",
+    "file": "682f22c7ca3b.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Голуб.",
+    "displayText": "Слово, Голуб.",
+    "file": "bbee8506d3e5.mp3",
     "category": "word"
   },
   {
@@ -6348,6 +8256,12 @@
     "category": "word"
   },
   {
+    "key": "Слово Ґанок.",
+    "displayText": "Слово, Ґанок.",
+    "file": "ca174377d0f3.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Ґринджоли.",
     "displayText": "Слово, Ґринджоли.",
     "file": "511ca3b61e8d.mp3",
@@ -6360,9 +8274,21 @@
     "category": "word"
   },
   {
+    "key": "Слово Дельфін.",
+    "displayText": "Слово, Дельфін.",
+    "file": "65874bf17f3d.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Дерево.",
     "displayText": "Слово, Дерево.",
     "file": "04d11861a366.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Джем.",
+    "displayText": "Слово, Джем.",
+    "file": "c2852bfadf4d.mp3",
     "category": "word"
   },
   {
@@ -6378,9 +8304,21 @@
     "category": "word"
   },
   {
+    "key": "Слово Дракончик.",
+    "displayText": "Слово, Дракончик.",
+    "file": "38c8d63c7976.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Екскаватор.",
     "displayText": "Слово, Екскаватор.",
     "file": "a06be963f934.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Електричка.",
+    "displayText": "Слово, Електричка.",
+    "file": "922e23cba31d.mp3",
     "category": "word"
   },
   {
@@ -6420,6 +8358,12 @@
     "category": "word"
   },
   {
+    "key": "Слово Желе.",
+    "displayText": "Слово, Желе.",
+    "file": "c8e47d9e3d52.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Жираф.",
     "displayText": "Слово, Жираф.",
     "file": "610f88e590bb.mp3",
@@ -6432,9 +8376,27 @@
     "category": "word"
   },
   {
+    "key": "Слово Жук.",
+    "displayText": "Слово, Жук.",
+    "file": "906255c082e7.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Журавлина.",
+    "displayText": "Слово, Журавлина.",
+    "file": "e5ba662cb6ba.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Зайчик.",
     "displayText": "Слово, Зайчик.",
     "file": "a51a0ff0a2e9.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Замок.",
+    "displayText": "Слово, Замок.",
+    "file": "a12335847323.mp3",
     "category": "word"
   },
   {
@@ -6444,9 +8406,21 @@
     "category": "word"
   },
   {
+    "key": "Слово Зернятко.",
+    "displayText": "Слово, Зернятко.",
+    "file": "7f06068ecef3.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Зірочка.",
     "displayText": "Слово, Зірочка.",
     "file": "bf04736c8555.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Зошит.",
+    "displayText": "Слово, Зошит.",
+    "file": "e351312c6af1.mp3",
     "category": "word"
   },
   {
@@ -6465,6 +8439,12 @@
     "key": "Слово Індик.",
     "displayText": "Слово, Індик.",
     "file": "7067442757cd.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Інжир.",
+    "displayText": "Слово, Інжир.",
+    "file": "4b5fb4ddea29.mp3",
     "category": "word"
   },
   {
@@ -6516,9 +8496,21 @@
     "category": "word"
   },
   {
+    "key": "Слово Кексик.",
+    "displayText": "Слово, Кексик.",
+    "file": "0e957cdbd01d.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Кит.",
     "displayText": "Слово, Кит.",
     "file": "4df7e3b2be77.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Кільце.",
+    "displayText": "Слово, Кільце.",
+    "file": "92d315d19877.mp3",
     "category": "word"
   },
   {
@@ -6531,6 +8523,30 @@
     "key": "Слово Книжка.",
     "displayText": "Слово, Книжка.",
     "file": "3a94374b0f40.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Кораблик.",
+    "displayText": "Слово, Кораблик.",
+    "file": "311153fe542b.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Котик.",
+    "displayText": "Слово, Котик.",
+    "file": "e56ee8423597.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Кулька.",
+    "displayText": "Слово, Кулька.",
+    "file": "6918f4bbebd9.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Лебідь.",
+    "displayText": "Слово, Лебідь.",
+    "file": "792cf227d5fa.mp3",
     "category": "word"
   },
   {
@@ -6552,6 +8568,24 @@
     "category": "word"
   },
   {
+    "key": "Слово Ложка.",
+    "displayText": "Слово, Ложка.",
+    "file": "e3d610d63a9f.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Льодяник.",
+    "displayText": "Слово, Льодяник.",
+    "file": "a68e784542ad.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово М’ячик.",
+    "displayText": "Слово, М’ячик.",
+    "file": "f3c91797ca06.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Малинка.",
     "displayText": "Слово, Малинка.",
     "file": "03a2c6425972.mp3",
@@ -6564,9 +8598,21 @@
     "category": "word"
   },
   {
+    "key": "Слово Метелик.",
+    "displayText": "Слово, Метелик.",
+    "file": "b04967f063ca.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Морква.",
     "displayText": "Слово, Морква.",
     "file": "8026382e1f9e.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Морозиво.",
+    "displayText": "Слово, Морозиво.",
+    "file": "8a1adf193c7a.mp3",
     "category": "word"
   },
   {
@@ -6582,15 +8628,45 @@
     "category": "word"
   },
   {
+    "key": "Слово Нічник.",
+    "displayText": "Слово, Нічник.",
+    "file": "b9a0dae7b98c.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Ножиці.",
+    "displayText": "Слово, Ножиці.",
+    "file": "018ff5e0c9a2.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Носоріг.",
     "displayText": "Слово, Носоріг.",
     "file": "3638ceb1349a.mp3",
     "category": "word"
   },
   {
+    "key": "Слово Ноти.",
+    "displayText": "Слово, Ноти.",
+    "file": "d8132329badd.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Огірок.",
     "displayText": "Слово, Огірок.",
     "file": "d317beb3eab0.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Ожина.",
+    "displayText": "Слово, Ожина.",
+    "file": "232424f0c37a.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Окуляри.",
+    "displayText": "Слово, Окуляри.",
+    "file": "8fee185efd28.mp3",
     "category": "word"
   },
   {
@@ -6603,6 +8679,24 @@
     "key": "Слово Олівець.",
     "displayText": "Слово, Олівець.",
     "file": "428438425e27.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Острів.",
+    "displayText": "Слово, Острів.",
+    "file": "d4243d226e47.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Панда.",
+    "displayText": "Слово, Панда.",
+    "file": "fa17891cdea4.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Парасолька.",
+    "displayText": "Слово, Парасолька.",
+    "file": "2e387c3c804d.mp3",
     "category": "word"
   },
   {
@@ -6630,15 +8724,39 @@
     "category": "word"
   },
   {
+    "key": "Слово Подушка.",
+    "displayText": "Слово, Подушка.",
+    "file": "76709fb0cd6e.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Равлик.",
     "displayText": "Слово, Равлик.",
     "file": "8af30a4e8ebd.mp3",
     "category": "word"
   },
   {
+    "key": "Слово Ракета.",
+    "displayText": "Слово, Ракета.",
+    "file": "016949ad1373.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Редиска.",
+    "displayText": "Слово, Редиска.",
+    "file": "faec46f3e79f.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Рибка.",
     "displayText": "Слово, Рибка.",
     "file": "cbe1d9acdeb5.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Ромашка.",
+    "displayText": "Слово, Ромашка.",
+    "file": "4a3241c55c55.mp3",
     "category": "word"
   },
   {
@@ -6660,6 +8778,18 @@
     "category": "word"
   },
   {
+    "key": "Слово Слон.",
+    "displayText": "Слово, Слон.",
+    "file": "57d29b57035d.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Сніговик.",
+    "displayText": "Слово, Сніговик.",
+    "file": "4da3bc8a7aaf.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Совеня.",
     "displayText": "Слово, Совеня.",
     "file": "007da5ebd6df.mp3",
@@ -6672,9 +8802,27 @@
     "category": "word"
   },
   {
+    "key": "Слово Сопілка.",
+    "displayText": "Слово, Сопілка.",
+    "file": "3334402302c7.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Суниці.",
     "displayText": "Слово, Суниці.",
     "file": "6036f8232b46.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Тарілка.",
+    "displayText": "Слово, Тарілка.",
+    "file": "279d34c204ba.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Тигр.",
+    "displayText": "Слово, Тигр.",
+    "file": "4edb97b04963.mp3",
     "category": "word"
   },
   {
@@ -6687,6 +8835,12 @@
     "key": "Слово Трактор.",
     "displayText": "Слово, Трактор.",
     "file": "8c715cb406e0.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Троянда.",
+    "displayText": "Слово, Троянда.",
+    "file": "3e16d985fcfd.mp3",
     "category": "word"
   },
   {
@@ -6714,6 +8868,12 @@
     "category": "word"
   },
   {
+    "key": "Слово Укулеле.",
+    "displayText": "Слово, Укулеле.",
+    "file": "d850c6fd211b.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Усмішка.",
     "displayText": "Слово, Усмішка.",
     "file": "6c22cc0901d1.mp3",
@@ -6732,9 +8892,27 @@
     "category": "word"
   },
   {
+    "key": "Слово Фінік.",
+    "displayText": "Слово, Фінік.",
+    "file": "5b41b824a78a.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Фламінго.",
     "displayText": "Слово, Фламінго.",
     "file": "f338ce1a55ce.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Флейта.",
+    "displayText": "Слово, Флейта.",
+    "file": "0a8a7a033bfe.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Фонтан.",
+    "displayText": "Слово, Фонтан.",
+    "file": "4691494c17b1.mp3",
     "category": "word"
   },
   {
@@ -6753,6 +8931,24 @@
     "key": "Слово Хмарка.",
     "displayText": "Слово, Хмарка.",
     "file": "c864c1861c90.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Хом’як.",
+    "displayText": "Слово, Хом’як.",
+    "file": "ac38787bd6d3.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Хустинка.",
+    "displayText": "Слово, Хустинка.",
+    "file": "abc69e104f41.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Цибулька.",
+    "displayText": "Слово, Цибулька.",
+    "file": "d17f549a5b60.mp3",
     "category": "word"
   },
   {
@@ -6780,6 +8976,12 @@
     "category": "word"
   },
   {
+    "key": "Слово Чашка.",
+    "displayText": "Слово, Чашка.",
+    "file": "3a9ee7babe45.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Черепаха.",
     "displayText": "Слово, Черепаха.",
     "file": "0e09882bea49.mp3",
@@ -6789,6 +8991,18 @@
     "key": "Слово Чобіток.",
     "displayText": "Слово, Чобіток.",
     "file": "ca7f6d3f491a.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Човен.",
+    "displayText": "Слово, Човен.",
+    "file": "96eb7e8d1483.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Чорниця.",
+    "displayText": "Слово, Чорниця.",
+    "file": "a733869cc791.mp3",
     "category": "word"
   },
   {
@@ -6807,6 +9021,30 @@
     "key": "Слово Шишка.",
     "displayText": "Слово, Шишка.",
     "file": "78756c612a38.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Шкарпетка.",
+    "displayText": "Слово, Шкарпетка.",
+    "file": "4d2cd9fcf0c2.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Шоколад.",
+    "displayText": "Слово, Шоколад.",
+    "file": "45944533cf53.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Шпаківня.",
+    "displayText": "Слово, Шпаківня.",
+    "file": "7e134c36003c.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Щавель.",
+    "displayText": "Слово, Щавель.",
+    "file": "d850c74f541d.mp3",
     "category": "word"
   },
   {
@@ -6852,6 +9090,24 @@
     "category": "word"
   },
   {
+    "key": "Слово Ягода.",
+    "displayText": "Слово, Ягода.",
+    "file": "09da6243ec07.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Яйце.",
+    "displayText": "Слово, Яйце.",
+    "file": "0a6dd87f4229.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слово Якір.",
+    "displayText": "Слово, Якір.",
+    "file": "5effddc74b11.mp3",
+    "category": "word"
+  },
+  {
     "key": "Слово Ялинка.",
     "displayText": "Слово, Ялинка.",
     "file": "b48efdf22baf.mp3",
@@ -6861,6 +9117,18 @@
     "key": "Слово Ящірка.",
     "displayText": "Слово, Ящірка.",
     "file": "dd4e15f7119a.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Слон",
+    "displayText": "Слон",
+    "file": "0a91c1201109.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Сніговик",
+    "displayText": "Сніговик",
+    "file": "945067017d4b.mp3",
     "category": "word"
   },
   {
@@ -6876,9 +9144,27 @@
     "category": "word"
   },
   {
+    "key": "Сопілка",
+    "displayText": "Сопілка",
+    "file": "e17800bfe7ac.mp3",
+    "category": "word"
+  },
+  {
     "key": "Суниці",
     "displayText": "Суниці",
     "file": "6415062ba72a.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Тарілка",
+    "displayText": "Тарілка",
+    "file": "3a27ab8508d1.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Тигр",
+    "displayText": "Тигр",
+    "file": "a56b6cb54e8d.mp3",
     "category": "word"
   },
   {
@@ -6894,6 +9180,12 @@
     "category": "word"
   },
   {
+    "key": "Троянда",
+    "displayText": "Троянда",
+    "file": "66a80c8b7f49.mp3",
+    "category": "word"
+  },
+  {
     "key": "Тюлень",
     "displayText": "Тюлень",
     "file": "938c907aeffb.mp3",
@@ -6906,9 +9198,27 @@
     "category": "word"
   },
   {
+    "key": "У слові Абрикос.",
+    "displayText": "У слові Абрикос.",
+    "file": "13eb89a5cc97.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Авокадо.",
+    "displayText": "У слові Авокадо.",
+    "file": "06d65380baca.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Автобус.",
     "displayText": "У слові Автобус.",
     "file": "4b37547b0154.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Акула.",
+    "displayText": "У слові Акула.",
+    "file": "c02a8282172e.mp3",
     "category": "word"
   },
   {
@@ -6921,6 +9231,24 @@
     "key": "У слові Апельсин.",
     "displayText": "У слові Апельсин.",
     "file": "db9c0ed5dab4.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Банан.",
+    "displayText": "У слові Банан.",
+    "file": "d91b60ed71d4.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Барабан.",
+    "displayText": "У слові Барабан.",
+    "file": "352e80159000.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Бджілка.",
+    "displayText": "У слові Бджілка.",
+    "file": "5383bdc86ec8.mp3",
     "category": "word"
   },
   {
@@ -6942,9 +9270,21 @@
     "category": "word"
   },
   {
+    "key": "У слові Вареник.",
+    "displayText": "У слові Вареник.",
+    "file": "efc8e69c750f.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Ведмедик.",
     "displayText": "У слові Ведмедик.",
     "file": "892f951f2f84.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Велосипед.",
+    "displayText": "У слові Велосипед.",
+    "file": "e30b36159bdd.mp3",
     "category": "word"
   },
   {
@@ -6957,6 +9297,30 @@
     "key": "У слові Вишенька.",
     "displayText": "У слові Вишенька.",
     "file": "989f743f1b7c.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Вовчик.",
+    "displayText": "У слові Вовчик.",
+    "file": "63b52f81c2b7.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Гарбуз.",
+    "displayText": "У слові Гарбуз.",
+    "file": "f81043d072e7.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Гітара.",
+    "displayText": "У слові Гітара.",
+    "file": "59ca61b6d56c.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Голуб.",
+    "displayText": "У слові Голуб.",
+    "file": "3a64dd69c4cf.mp3",
     "category": "word"
   },
   {
@@ -6984,6 +9348,12 @@
     "category": "word"
   },
   {
+    "key": "У слові Ґанок.",
+    "displayText": "У слові Ґанок.",
+    "file": "f7d5cfab13b5.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Ґринджоли.",
     "displayText": "У слові Ґринджоли.",
     "file": "843b11cf9ed1.mp3",
@@ -6996,9 +9366,21 @@
     "category": "word"
   },
   {
+    "key": "У слові Дельфін.",
+    "displayText": "У слові Дельфін.",
+    "file": "6402eaac0f86.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Дерево.",
     "displayText": "У слові Дерево.",
     "file": "62106f5b7f12.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Джем.",
+    "displayText": "У слові Джем.",
+    "file": "6bc9a7d12bbd.mp3",
     "category": "word"
   },
   {
@@ -7014,9 +9396,21 @@
     "category": "word"
   },
   {
+    "key": "У слові Дракончик.",
+    "displayText": "У слові Дракончик.",
+    "file": "7bbf67942d4b.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Екскаватор.",
     "displayText": "У слові Екскаватор.",
     "file": "36a2432f929f.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Електричка.",
+    "displayText": "У слові Електричка.",
+    "file": "3b940ae79191.mp3",
     "category": "word"
   },
   {
@@ -7056,6 +9450,12 @@
     "category": "word"
   },
   {
+    "key": "У слові Желе.",
+    "displayText": "У слові Желе.",
+    "file": "32eaff319365.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Жираф.",
     "displayText": "У слові Жираф.",
     "file": "6e54a595017a.mp3",
@@ -7068,9 +9468,27 @@
     "category": "word"
   },
   {
+    "key": "У слові Жук.",
+    "displayText": "У слові Жук.",
+    "file": "91c12374b545.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Журавлина.",
+    "displayText": "У слові Журавлина.",
+    "file": "9c0ba0841ade.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Зайчик.",
     "displayText": "У слові Зайчик.",
     "file": "0d22ee851a0e.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Замок.",
+    "displayText": "У слові Замок.",
+    "file": "e35bc5e511f0.mp3",
     "category": "word"
   },
   {
@@ -7080,9 +9498,21 @@
     "category": "word"
   },
   {
+    "key": "У слові Зернятко.",
+    "displayText": "У слові Зернятко.",
+    "file": "824bbecdac77.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Зірочка.",
     "displayText": "У слові Зірочка.",
     "file": "d8983d2213cc.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Зошит.",
+    "displayText": "У слові Зошит.",
+    "file": "291dd8aaac42.mp3",
     "category": "word"
   },
   {
@@ -7101,6 +9531,12 @@
     "key": "У слові Індик.",
     "displayText": "У слові Індик.",
     "file": "09665509d0ea.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Інжир.",
+    "displayText": "У слові Інжир.",
+    "file": "72431bc04497.mp3",
     "category": "word"
   },
   {
@@ -7152,9 +9588,21 @@
     "category": "word"
   },
   {
+    "key": "У слові Кексик.",
+    "displayText": "У слові Кексик.",
+    "file": "0f18107f102c.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Кит.",
     "displayText": "У слові Кит.",
     "file": "7a5f7adb71ad.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Кільце.",
+    "displayText": "У слові Кільце.",
+    "file": "a43939586168.mp3",
     "category": "word"
   },
   {
@@ -7167,6 +9615,30 @@
     "key": "У слові Книжка.",
     "displayText": "У слові Книжка.",
     "file": "fc5f35b87e50.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Кораблик.",
+    "displayText": "У слові Кораблик.",
+    "file": "556e3a29681f.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Котик.",
+    "displayText": "У слові Котик.",
+    "file": "0714c4bb7d42.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Кулька.",
+    "displayText": "У слові Кулька.",
+    "file": "ba46fabf63b0.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Лебідь.",
+    "displayText": "У слові Лебідь.",
+    "file": "6749633332c4.mp3",
     "category": "word"
   },
   {
@@ -7188,6 +9660,24 @@
     "category": "word"
   },
   {
+    "key": "У слові Ложка.",
+    "displayText": "У слові Ложка.",
+    "file": "b278f0189f03.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Льодяник.",
+    "displayText": "У слові Льодяник.",
+    "file": "2a02ac3a2f9f.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові М’ячик.",
+    "displayText": "У слові М’ячик.",
+    "file": "22ef1c024deb.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Малинка.",
     "displayText": "У слові Малинка.",
     "file": "df37dd2af1f4.mp3",
@@ -7200,9 +9690,21 @@
     "category": "word"
   },
   {
+    "key": "У слові Метелик.",
+    "displayText": "У слові Метелик.",
+    "file": "3e2c4fbe3999.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Морква.",
     "displayText": "У слові Морква.",
     "file": "eab7752026b0.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Морозиво.",
+    "displayText": "У слові Морозиво.",
+    "file": "8dff26f1e454.mp3",
     "category": "word"
   },
   {
@@ -7218,15 +9720,45 @@
     "category": "word"
   },
   {
+    "key": "У слові Нічник.",
+    "displayText": "У слові Нічник.",
+    "file": "9d6788abc368.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Ножиці.",
+    "displayText": "У слові Ножиці.",
+    "file": "ed86fdac0753.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Носоріг.",
     "displayText": "У слові Носоріг.",
     "file": "1be87690f110.mp3",
     "category": "word"
   },
   {
+    "key": "У слові Ноти.",
+    "displayText": "У слові Ноти.",
+    "file": "9c5cdfc6343c.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Огірок.",
     "displayText": "У слові Огірок.",
     "file": "16dd0c2c3b30.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Ожина.",
+    "displayText": "У слові Ожина.",
+    "file": "c07e31703d2f.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Окуляри.",
+    "displayText": "У слові Окуляри.",
+    "file": "03b449d3a166.mp3",
     "category": "word"
   },
   {
@@ -7239,6 +9771,24 @@
     "key": "У слові Олівець.",
     "displayText": "У слові Олівець.",
     "file": "e30bf7aa0ad5.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Острів.",
+    "displayText": "У слові Острів.",
+    "file": "58d1d044eac8.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Панда.",
+    "displayText": "У слові Панда.",
+    "file": "4a60bb9dcf92.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Парасолька.",
+    "displayText": "У слові Парасолька.",
+    "file": "e9e2c1fbfdd8.mp3",
     "category": "word"
   },
   {
@@ -7266,15 +9816,39 @@
     "category": "word"
   },
   {
+    "key": "У слові Подушка.",
+    "displayText": "У слові Подушка.",
+    "file": "bd513ad27b9f.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Равлик.",
     "displayText": "У слові Равлик.",
     "file": "8eec3be457cc.mp3",
     "category": "word"
   },
   {
+    "key": "У слові Ракета.",
+    "displayText": "У слові Ракета.",
+    "file": "44022c6d4a5d.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Редиска.",
+    "displayText": "У слові Редиска.",
+    "file": "0dff115eff30.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Рибка.",
     "displayText": "У слові Рибка.",
     "file": "18f6ea011c81.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Ромашка.",
+    "displayText": "У слові Ромашка.",
+    "file": "feccde229468.mp3",
     "category": "word"
   },
   {
@@ -7296,6 +9870,18 @@
     "category": "word"
   },
   {
+    "key": "У слові Слон.",
+    "displayText": "У слові Слон.",
+    "file": "5fda504e596b.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Сніговик.",
+    "displayText": "У слові Сніговик.",
+    "file": "1bd7a253c2d0.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Совеня.",
     "displayText": "У слові Совеня.",
     "file": "0aa7181a872b.mp3",
@@ -7308,9 +9894,27 @@
     "category": "word"
   },
   {
+    "key": "У слові Сопілка.",
+    "displayText": "У слові Сопілка.",
+    "file": "1faf938ccb0b.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Суниці.",
     "displayText": "У слові Суниці.",
     "file": "6012530e2963.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Тарілка.",
+    "displayText": "У слові Тарілка.",
+    "file": "157707f25a0a.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Тигр.",
+    "displayText": "У слові Тигр.",
+    "file": "940a016df9fb.mp3",
     "category": "word"
   },
   {
@@ -7323,6 +9927,12 @@
     "key": "У слові Трактор.",
     "displayText": "У слові Трактор.",
     "file": "6626f002dd76.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Троянда.",
+    "displayText": "У слові Троянда.",
+    "file": "f74344a3dfc3.mp3",
     "category": "word"
   },
   {
@@ -7350,6 +9960,12 @@
     "category": "word"
   },
   {
+    "key": "У слові Укулеле.",
+    "displayText": "У слові Укулеле.",
+    "file": "979e5031eb26.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Усмішка.",
     "displayText": "У слові Усмішка.",
     "file": "d82676e6184d.mp3",
@@ -7368,9 +9984,27 @@
     "category": "word"
   },
   {
+    "key": "У слові Фінік.",
+    "displayText": "У слові Фінік.",
+    "file": "d7f09b257834.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Фламінго.",
     "displayText": "У слові Фламінго.",
     "file": "eff74ef4383a.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Флейта.",
+    "displayText": "У слові Флейта.",
+    "file": "a8f989475f13.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Фонтан.",
+    "displayText": "У слові Фонтан.",
+    "file": "706b717c36ff.mp3",
     "category": "word"
   },
   {
@@ -7389,6 +10023,24 @@
     "key": "У слові Хмарка.",
     "displayText": "У слові Хмарка.",
     "file": "1f4a2e41d2e6.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Хом’як.",
+    "displayText": "У слові Хом’як.",
+    "file": "b798d1454fcb.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Хустинка.",
+    "displayText": "У слові Хустинка.",
+    "file": "55e34b2abd44.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Цибулька.",
+    "displayText": "У слові Цибулька.",
+    "file": "6e573927ca01.mp3",
     "category": "word"
   },
   {
@@ -7416,6 +10068,12 @@
     "category": "word"
   },
   {
+    "key": "У слові Чашка.",
+    "displayText": "У слові Чашка.",
+    "file": "c77ea1c014dc.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Черепаха.",
     "displayText": "У слові Черепаха.",
     "file": "69c6600c865c.mp3",
@@ -7425,6 +10083,18 @@
     "key": "У слові Чобіток.",
     "displayText": "У слові Чобіток.",
     "file": "03093ae68f50.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Човен.",
+    "displayText": "У слові Човен.",
+    "file": "d211f0853926.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Чорниця.",
+    "displayText": "У слові Чорниця.",
+    "file": "333910a3fc60.mp3",
     "category": "word"
   },
   {
@@ -7443,6 +10113,30 @@
     "key": "У слові Шишка.",
     "displayText": "У слові Шишка.",
     "file": "443c7cd402c9.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Шкарпетка.",
+    "displayText": "У слові Шкарпетка.",
+    "file": "a0f2438029e0.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Шоколад.",
+    "displayText": "У слові Шоколад.",
+    "file": "a1cdceacf86b.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Шпаківня.",
+    "displayText": "У слові Шпаківня.",
+    "file": "1fb4c3fdd6cf.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Щавель.",
+    "displayText": "У слові Щавель.",
+    "file": "4828e6268e5c.mp3",
     "category": "word"
   },
   {
@@ -7488,6 +10182,24 @@
     "category": "word"
   },
   {
+    "key": "У слові Ягода.",
+    "displayText": "У слові Ягода.",
+    "file": "b692754ebb97.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Яйце.",
+    "displayText": "У слові Яйце.",
+    "file": "a72f56fc5969.mp3",
+    "category": "word"
+  },
+  {
+    "key": "У слові Якір.",
+    "displayText": "У слові Якір.",
+    "file": "2c2d8f26e926.mp3",
+    "category": "word"
+  },
+  {
     "key": "У слові Ялинка.",
     "displayText": "У слові Ялинка.",
     "file": "faa51f2d63e9.mp3",
@@ -7512,6 +10224,12 @@
     "category": "word"
   },
   {
+    "key": "Укулеле",
+    "displayText": "Укулеле",
+    "file": "08aa33e5d2df.mp3",
+    "category": "word"
+  },
+  {
     "key": "Усмішка",
     "displayText": "Усмішка",
     "file": "67752e934a7d.mp3",
@@ -7530,9 +10248,27 @@
     "category": "word"
   },
   {
+    "key": "Фінік",
+    "displayText": "Фінік",
+    "file": "79292280adf6.mp3",
+    "category": "word"
+  },
+  {
     "key": "Фламінго",
     "displayText": "Фламінго",
     "file": "d30e37db1591.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Флейта",
+    "displayText": "Флейта",
+    "file": "24425affd803.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Фонтан",
+    "displayText": "Фонтан",
+    "file": "fbe942230bfe.mp3",
     "category": "word"
   },
   {
@@ -7551,6 +10287,24 @@
     "key": "Хмарка",
     "displayText": "Хмарка",
     "file": "9b3ba1cf662c.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Хом’як",
+    "displayText": "Хом’як",
+    "file": "78b77eab6b25.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Хустинка",
+    "displayText": "Хустинка",
+    "file": "1a4b618f1b42.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Цибулька",
+    "displayText": "Цибулька",
+    "file": "efb0112ea05b.mp3",
     "category": "word"
   },
   {
@@ -7578,6 +10332,12 @@
     "category": "word"
   },
   {
+    "key": "Чашка",
+    "displayText": "Чашка",
+    "file": "ad9f2a42112d.mp3",
+    "category": "word"
+  },
+  {
     "key": "Черепаха",
     "displayText": "Черепаха",
     "file": "5ef87d204f2e.mp3",
@@ -7587,6 +10347,18 @@
     "key": "Чобіток",
     "displayText": "Чобіток",
     "file": "19071176f03e.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Човен",
+    "displayText": "Човен",
+    "file": "9ab0aba47548.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Чорниця",
+    "displayText": "Чорниця",
+    "file": "9e182e5577ed.mp3",
     "category": "word"
   },
   {
@@ -7605,6 +10377,30 @@
     "key": "Шишка",
     "displayText": "Шишка",
     "file": "db100836c132.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Шкарпетка",
+    "displayText": "Шкарпетка",
+    "file": "a36a144555e7.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Шоколад",
+    "displayText": "Шоколад",
+    "file": "24b6153966ed.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Шпаківня",
+    "displayText": "Шпаківня",
+    "file": "59febf71dd0e.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Щавель",
+    "displayText": "Щавель",
+    "file": "1b5fb7494c4c.mp3",
     "category": "word"
   },
   {
@@ -7650,6 +10446,24 @@
     "category": "word"
   },
   {
+    "key": "Ягода",
+    "displayText": "Ягода",
+    "file": "4ac4f20d93a0.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Яйце",
+    "displayText": "Яйце",
+    "file": "74bc2dee0428.mp3",
+    "category": "word"
+  },
+  {
+    "key": "Якір",
+    "displayText": "Якір",
+    "file": "4bdd8116e734.mp3",
+    "category": "word"
+  },
+  {
     "key": "Ялинка",
     "displayText": "Ялинка",
     "file": "c6726a27c5e1.mp3",
@@ -7662,9 +10476,27 @@
     "category": "word"
   },
   {
+    "key": "Це Абрикос на літеру А.",
+    "displayText": "Це Абрикос, на літеру А.",
+    "file": "626c3d5fe170.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Авокадо на літеру А.",
+    "displayText": "Це Авокадо, на літеру А.",
+    "file": "300f05c962ff.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Автобус на літеру А.",
     "displayText": "Це Автобус, на літеру А.",
     "file": "3eacdbcc6f6a.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Акула на літеру А.",
+    "displayText": "Це Акула, на літеру А.",
+    "file": "8c1f9d59e9af.mp3",
     "category": "word_hint"
   },
   {
@@ -7677,6 +10509,24 @@
     "key": "Це Апельсин на літеру А.",
     "displayText": "Це Апельсин, на літеру А.",
     "file": "22b6ba0c5566.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Банан на літеру Бе.",
+    "displayText": "Це Банан, на літеру Бе.",
+    "file": "ea8308cbaf32.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Барабан на літеру Бе.",
+    "displayText": "Це Барабан, на літеру Бе.",
+    "file": "f76e66cd8bba.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Бджілка на літеру Бе.",
+    "displayText": "Це Бджілка, на літеру Бе.",
+    "file": "e9686f3720c5.mp3",
     "category": "word_hint"
   },
   {
@@ -7698,9 +10548,21 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Вареник на літеру Ве.",
+    "displayText": "Це Вареник, на літеру Ве.",
+    "file": "e0fed7bae8f7.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Ведмедик на літеру Ве.",
     "displayText": "Це Ведмедик, на літеру Ве.",
     "file": "cb05e826e79b.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Велосипед на літеру Ве.",
+    "displayText": "Це Велосипед, на літеру Ве.",
+    "file": "316b55f5432e.mp3",
     "category": "word_hint"
   },
   {
@@ -7713,6 +10575,30 @@
     "key": "Це Вишенька на літеру Ве.",
     "displayText": "Це Вишенька, на літеру Ве.",
     "file": "2cbf6d976cd2.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Вовчик на літеру Ве.",
+    "displayText": "Це Вовчик, на літеру Ве.",
+    "file": "fd0217704c32.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Гарбуз на літеру Ге.",
+    "displayText": "Це Гарбуз, на літеру Ге.",
+    "file": "69889dc0f65f.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Гітара на літеру Ге.",
+    "displayText": "Це Гітара, на літеру Ге.",
+    "file": "100303518148.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Голуб на літеру Ге.",
+    "displayText": "Це Голуб, на літеру Ге.",
+    "file": "f790d43c6162.mp3",
     "category": "word_hint"
   },
   {
@@ -7740,6 +10626,12 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Ґанок на літеру Ґе.",
+    "displayText": "Це Ґанок, на літеру Ґе.",
+    "file": "3e50f6c5f263.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Ґринджоли на літеру Ґе.",
     "displayText": "Це Ґринджоли, на літеру Ґе.",
     "file": "b3461369d5aa.mp3",
@@ -7752,9 +10644,21 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Дельфін на літеру Де.",
+    "displayText": "Це Дельфін, на літеру Де.",
+    "file": "8a6427fc7bed.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Дерево на літеру Де.",
     "displayText": "Це Дерево, на літеру Де.",
     "file": "b0a9fe323b49.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Джем на літеру Де.",
+    "displayText": "Це Джем, на літеру Де.",
+    "file": "045f736a766f.mp3",
     "category": "word_hint"
   },
   {
@@ -7770,9 +10674,21 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Дракончик на літеру Де.",
+    "displayText": "Це Дракончик, на літеру Де.",
+    "file": "0168b2e6608d.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Екскаватор на літеру Е.",
     "displayText": "Це Екскаватор, на літеру Е.",
     "file": "0358170db598.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Електричка на літеру Е.",
+    "displayText": "Це Електричка, на літеру Е.",
+    "file": "27fb5f4c47cf.mp3",
     "category": "word_hint"
   },
   {
@@ -7812,6 +10728,12 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Желе на літеру Же.",
+    "displayText": "Це Желе, на літеру Же.",
+    "file": "a88dc767612b.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Жираф на літеру Же.",
     "displayText": "Це Жираф, на літеру Же.",
     "file": "118c28939989.mp3",
@@ -7824,9 +10746,27 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Жук на літеру Же.",
+    "displayText": "Це Жук, на літеру Же.",
+    "file": "36f16d51c9ce.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Журавлина на літеру Же.",
+    "displayText": "Це Журавлина, на літеру Же.",
+    "file": "0f28732372fd.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Зайчик на літеру Зе.",
     "displayText": "Це Зайчик, на літеру Зе.",
     "file": "1bd4d226a44d.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Замок на літеру Зе.",
+    "displayText": "Це Замок, на літеру Зе.",
+    "file": "9aea268a780e.mp3",
     "category": "word_hint"
   },
   {
@@ -7836,9 +10776,21 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Зернятко на літеру Зе.",
+    "displayText": "Це Зернятко, на літеру Зе.",
+    "file": "4c1738ff5371.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Зірочка на літеру Зе.",
     "displayText": "Це Зірочка, на літеру Зе.",
     "file": "902994cd611b.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Зошит на літеру Зе.",
+    "displayText": "Це Зошит, на літеру Зе.",
+    "file": "95790b20cc56.mp3",
     "category": "word_hint"
   },
   {
@@ -7857,6 +10809,12 @@
     "key": "Це Індик на літеру І.",
     "displayText": "Це Індик, на літеру І.",
     "file": "16955aec9df1.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Інжир на літеру І.",
+    "displayText": "Це Інжир, на літеру І.",
+    "file": "b0888752f337.mp3",
     "category": "word_hint"
   },
   {
@@ -7908,9 +10866,33 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Кексик на літеру Ка.",
+    "displayText": "Це Кексик, на літеру Ка.",
+    "file": "e1a8c05b16bc.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Книжка на літеру Ка.",
     "displayText": "Це Книжка, на літеру Ка.",
     "file": "293e966afcb9.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Кораблик на літеру Ка.",
+    "displayText": "Це Кораблик, на літеру Ка.",
+    "file": "ee6ae2031c6d.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Котик на літеру Ка.",
+    "displayText": "Це Котик, на літеру Ка.",
+    "file": "ce2e96230d4b.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Лебідь на літеру Ел.",
+    "displayText": "Це Лебідь, на літеру Ел.",
+    "file": "f01999c745ee.mp3",
     "category": "word_hint"
   },
   {
@@ -7932,6 +10914,24 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Ложка на літеру Ел.",
+    "displayText": "Це Ложка, на літеру Ел.",
+    "file": "6a12c6b4994a.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Льодяник на літеру Ел.",
+    "displayText": "Це Льодяник, на літеру Ел.",
+    "file": "6fb35e27e399.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це М’ячик на літеру Ем.",
+    "displayText": "Це М’ячик, на літеру Ем.",
+    "file": "1c64101a530b.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Малинка на літеру Ем.",
     "displayText": "Це Малинка, на літеру Ем.",
     "file": "b516a617cd31.mp3",
@@ -7944,9 +10944,21 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Метелик на літеру Ем.",
+    "displayText": "Це Метелик, на літеру Ем.",
+    "file": "e1fb62fdb2ab.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Морква на літеру Ем.",
     "displayText": "Це Морква, на літеру Ем.",
     "file": "5ec9667efd85.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Морозиво на літеру Ем.",
+    "displayText": "Це Морозиво, на літеру Ем.",
+    "file": "c780817913aa.mp3",
     "category": "word_hint"
   },
   {
@@ -7962,15 +10974,45 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Нічник на літеру Ен.",
+    "displayText": "Це Нічник, на літеру Ен.",
+    "file": "87f12569c342.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Ножиці на літеру Ен.",
+    "displayText": "Це Ножиці, на літеру Ен.",
+    "file": "47e1a2de67fd.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Носоріг на літеру Ен.",
     "displayText": "Це Носоріг, на літеру Ен.",
     "file": "3e9217dfe45c.mp3",
     "category": "word_hint"
   },
   {
+    "key": "Це Ноти на літеру Ен.",
+    "displayText": "Це Ноти, на літеру Ен.",
+    "file": "e7b46816a964.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Огірок на літеру О.",
     "displayText": "Це Огірок, на літеру О.",
     "file": "7700511807e6.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Ожина на літеру О.",
+    "displayText": "Це Ожина, на літеру О.",
+    "file": "03657cc036f9.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Окуляри на літеру О.",
+    "displayText": "Це Окуляри, на літеру О.",
+    "file": "3fa6e7fd8d35.mp3",
     "category": "word_hint"
   },
   {
@@ -7983,6 +11025,24 @@
     "key": "Це Олівець на літеру О.",
     "displayText": "Це Олівець, на літеру О.",
     "file": "347537e8def8.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Острів на літеру О.",
+    "displayText": "Це Острів, на літеру О.",
+    "file": "c2ef85e30454.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Панда на літеру Пе.",
+    "displayText": "Це Панда, на літеру Пе.",
+    "file": "809e7376faa3.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Парасолька на літеру Пе.",
+    "displayText": "Це Парасолька, на літеру Пе.",
+    "file": "a6aa7b6c5317.mp3",
     "category": "word_hint"
   },
   {
@@ -8004,9 +11064,27 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Подушка на літеру Пе.",
+    "displayText": "Це Подушка, на літеру Пе.",
+    "file": "a2d6f8f91f50.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Равлик на літеру Ер.",
     "displayText": "Це Равлик, на літеру Ер.",
     "file": "2570e7c3b5bf.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Ракета на літеру Ер.",
+    "displayText": "Це Ракета, на літеру Ер.",
+    "file": "96a816b2646f.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Редиска на літеру Ер.",
+    "displayText": "Це Редиска, на літеру Ер.",
+    "file": "b5f11e5cdfa8.mp3",
     "category": "word_hint"
   },
   {
@@ -8016,9 +11094,27 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Ромашка на літеру Ер.",
+    "displayText": "Це Ромашка, на літеру Ер.",
+    "file": "b2935d09956a.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Рукавичка на літеру Ер.",
     "displayText": "Це Рукавичка, на літеру Ер.",
     "file": "0bb9227fb95b.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Слон на літеру Ес.",
+    "displayText": "Це Слон, на літеру Ес.",
+    "file": "77053528a9a1.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Сніговик на літеру Ес.",
+    "displayText": "Це Сніговик, на літеру Ес.",
+    "file": "4a651cf38a71.mp3",
     "category": "word_hint"
   },
   {
@@ -8034,9 +11130,27 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Сопілка на літеру Ес.",
+    "displayText": "Це Сопілка, на літеру Ес.",
+    "file": "09bccfe76063.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Суниці на літеру Ес.",
     "displayText": "Це Суниці, на літеру Ес.",
     "file": "0ce858eea930.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Тарілка на літеру Те.",
+    "displayText": "Це Тарілка, на літеру Те.",
+    "file": "6cb1f1a962fc.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Тигр на літеру Те.",
+    "displayText": "Це Тигр, на літеру Те.",
+    "file": "e2d9ae4a3b83.mp3",
     "category": "word_hint"
   },
   {
@@ -8049,6 +11163,12 @@
     "key": "Це Трактор на літеру Те.",
     "displayText": "Це Трактор, на літеру Те.",
     "file": "842eea8e437f.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Троянда на літеру Те.",
+    "displayText": "Це Троянда, на літеру Те.",
+    "file": "d672fcf472a9.mp3",
     "category": "word_hint"
   },
   {
@@ -8070,6 +11190,12 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Укулеле на літеру У.",
+    "displayText": "Це Укулеле, на літеру У.",
+    "file": "5ff3ec8b8690.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Усмішка на літеру У.",
     "displayText": "Це Усмішка, на літеру У.",
     "file": "be29059670ef.mp3",
@@ -8088,9 +11214,27 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Фінік на літеру Еф.",
+    "displayText": "Це Фінік, на літеру Еф.",
+    "file": "f541381922f0.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Фламінго на літеру Еф.",
     "displayText": "Це Фламінго, на літеру Еф.",
     "file": "1470ab87a38b.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Флейта на літеру Еф.",
+    "displayText": "Це Флейта, на літеру Еф.",
+    "file": "9c164023a7b3.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Фонтан на літеру Еф.",
+    "displayText": "Це Фонтан, на літеру Еф.",
+    "file": "baadd17a1252.mp3",
     "category": "word_hint"
   },
   {
@@ -8109,6 +11253,24 @@
     "key": "Це Хмарка на літеру Ха.",
     "displayText": "Це Хмарка, на літеру Ха.",
     "file": "b6aa8e3e4ae6.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Хом’як на літеру Ха.",
+    "displayText": "Це Хом’як, на літеру Ха.",
+    "file": "cb47b73dd1fa.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Хустинка на літеру Ха.",
+    "displayText": "Це Хустинка, на літеру Ха.",
+    "file": "4a249ade85c4.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Цибулька на літеру Це.",
+    "displayText": "Це Цибулька, на літеру Це.",
+    "file": "1756eed6dc99.mp3",
     "category": "word_hint"
   },
   {
@@ -8136,6 +11298,12 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Чашка на літеру Че.",
+    "displayText": "Це Чашка, на літеру Че.",
+    "file": "b96115bc9ca4.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Черепаха на літеру Че.",
     "displayText": "Це Черепаха, на літеру Че.",
     "file": "61343a837c52.mp3",
@@ -8145,6 +11313,18 @@
     "key": "Це Чобіток на літеру Че.",
     "displayText": "Це Чобіток, на літеру Че.",
     "file": "f6b036d4ce64.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Човен на літеру Че.",
+    "displayText": "Це Човен, на літеру Че.",
+    "file": "f656ba14f7b3.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Чорниця на літеру Че.",
+    "displayText": "Це Чорниця, на літеру Че.",
+    "file": "9e33bfcad8b2.mp3",
     "category": "word_hint"
   },
   {
@@ -8163,6 +11343,30 @@
     "key": "Це Шишка на літеру Ша.",
     "displayText": "Це Шишка, на літеру Ша.",
     "file": "d8a8a4aa0b54.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Шкарпетка на літеру Ша.",
+    "displayText": "Це Шкарпетка, на літеру Ша.",
+    "file": "b68190290a9a.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Шоколад на літеру Ша.",
+    "displayText": "Це Шоколад, на літеру Ша.",
+    "file": "312e9427f589.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Шпаківня на літеру Ша.",
+    "displayText": "Це Шпаківня, на літеру Ша.",
+    "file": "16518c8cf0ba.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Щавель на літеру Ща.",
+    "displayText": "Це Щавель, на літеру Ща.",
+    "file": "a80c02ea3040.mp3",
     "category": "word_hint"
   },
   {
@@ -8208,6 +11412,24 @@
     "category": "word_hint"
   },
   {
+    "key": "Це Ягода на літеру Я.",
+    "displayText": "Це Ягода, на літеру Я.",
+    "file": "1b78020cc49c.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Яйце на літеру Я.",
+    "displayText": "Це Яйце, на літеру Я.",
+    "file": "6a4ce1501bad.mp3",
+    "category": "word_hint"
+  },
+  {
+    "key": "Це Якір на літеру Я.",
+    "displayText": "Це Якір, на літеру Я.",
+    "file": "72f8c82bcce8.mp3",
+    "category": "word_hint"
+  },
+  {
     "key": "Це Ялинка на літеру Я.",
     "displayText": "Це Ялинка, на літеру Я.",
     "file": "2fc9490ba9e8.mp3",
@@ -8218,6 +11440,24 @@
     "displayText": "Це Ящірка, на літеру Я.",
     "file": "b21fb85212e8.mp3",
     "category": "word_hint"
+  },
+  {
+    "key": "У слові Абрикос немає м’якого знака.",
+    "displayText": "У слові Абрикос немає м’якого знака.",
+    "file": "451ab13c91f6.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Авокадо немає літери И.",
+    "displayText": "У слові Авокадо немає літери И.",
+    "file": "b528c705470f.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Авокадо немає м’якого знака.",
+    "displayText": "У слові Авокадо немає м’якого знака.",
+    "file": "e494da6fec26.mp3",
+    "category": "word_hint_contains"
   },
   {
     "key": "У слові Автобус немає літери И.",
@@ -8232,6 +11472,18 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Акула немає літери И.",
+    "displayText": "У слові Акула немає літери И.",
+    "file": "980be046baff.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Акула немає м’якого знака.",
+    "displayText": "У слові Акула немає м’якого знака.",
+    "file": "69c2fec2abca.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Ананас немає літери И.",
     "displayText": "У слові Ананас немає літери И.",
     "file": "ee5d73b01024.mp3",
@@ -8241,6 +11493,42 @@
     "key": "У слові Ананас немає м’якого знака.",
     "displayText": "У слові Ананас немає м’якого знака.",
     "file": "03acdfb734d7.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Банан немає літери И.",
+    "displayText": "У слові Банан немає літери И.",
+    "file": "d1e63986fe97.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Банан немає м’якого знака.",
+    "displayText": "У слові Банан немає м’якого знака.",
+    "file": "74f67d5dee51.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Барабан немає літери И.",
+    "displayText": "У слові Барабан немає літери И.",
+    "file": "3bdf276ce52e.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Барабан немає м’якого знака.",
+    "displayText": "У слові Барабан немає м’якого знака.",
+    "file": "44c623070fca.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Бджілка немає літери И.",
+    "displayText": "У слові Бджілка немає літери И.",
+    "file": "73540f0ec4d4.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Бджілка немає м’якого знака.",
+    "displayText": "У слові Бджілка немає м’якого знака.",
+    "file": "85a9efa5bf79.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8274,9 +11562,21 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Вареник немає м’якого знака.",
+    "displayText": "У слові Вареник немає м’якого знака.",
+    "file": "b2339423dc56.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Ведмедик немає м’якого знака.",
     "displayText": "У слові Ведмедик немає м’якого знака.",
     "file": "bf42c7dfb170.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Велосипед немає м’якого знака.",
+    "displayText": "У слові Велосипед немає м’якого знака.",
+    "file": "da47cac7103e.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8289,6 +11589,48 @@
     "key": "У слові Веселка немає м’якого знака.",
     "displayText": "У слові Веселка немає м’якого знака.",
     "file": "13ff26865b75.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Вовчик немає м’якого знака.",
+    "displayText": "У слові Вовчик немає м’якого знака.",
+    "file": "20e1be7314a7.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Гарбуз немає літери И.",
+    "displayText": "У слові Гарбуз немає літери И.",
+    "file": "2110a67bd3ff.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Гарбуз немає м’якого знака.",
+    "displayText": "У слові Гарбуз немає м’якого знака.",
+    "file": "20b3b632e8e9.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Гітара немає літери И.",
+    "displayText": "У слові Гітара немає літери И.",
+    "file": "6d41fb2fc482.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Гітара немає м’якого знака.",
+    "displayText": "У слові Гітара немає м’якого знака.",
+    "file": "af0f7b9d0ce1.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Голуб немає літери И.",
+    "displayText": "У слові Голуб немає літери И.",
+    "file": "eb2544cf2af2.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Голуб немає м’якого знака.",
+    "displayText": "У слові Голуб немає м’якого знака.",
+    "file": "9e5798e1eaa9.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8334,6 +11676,18 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Ґанок немає літери И.",
+    "displayText": "У слові Ґанок немає літери И.",
+    "file": "cd44037462b9.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Ґанок немає м’якого знака.",
+    "displayText": "У слові Ґанок немає м’якого знака.",
+    "file": "dacc3009b47d.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Ґринджоли немає м’якого знака.",
     "displayText": "У слові Ґринджоли немає м’якого знака.",
     "file": "d8ece7a3b62e.mp3",
@@ -8346,6 +11700,12 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Дельфін немає літери И.",
+    "displayText": "У слові Дельфін немає літери И.",
+    "file": "770b6fed3221.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Дерево немає літери И.",
     "displayText": "У слові Дерево немає літери И.",
     "file": "7dbc272d4d68.mp3",
@@ -8355,6 +11715,18 @@
     "key": "У слові Дерево немає м’якого знака.",
     "displayText": "У слові Дерево немає м’якого знака.",
     "file": "3f4188199892.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Джем немає літери И.",
+    "displayText": "У слові Джем немає літери И.",
+    "file": "410930fe51c4.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Джем немає м’якого знака.",
+    "displayText": "У слові Джем немає м’якого знака.",
+    "file": "aa5f0463a6bd.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8376,6 +11748,12 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Дракончик немає м’якого знака.",
+    "displayText": "У слові Дракончик немає м’якого знака.",
+    "file": "b18ed63606cd.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Екскаватор немає літери И.",
     "displayText": "У слові Екскаватор немає літери И.",
     "file": "0b6446293d04.mp3",
@@ -8385,6 +11763,12 @@
     "key": "У слові Екскаватор немає м’якого знака.",
     "displayText": "У слові Екскаватор немає м’якого знака.",
     "file": "32fa780e181f.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Електричка немає м’якого знака.",
+    "displayText": "У слові Електричка немає м’якого знака.",
+    "file": "5ce8548fcaca.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8442,6 +11826,18 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Желе немає літери И.",
+    "displayText": "У слові Желе немає літери И.",
+    "file": "5adc48522d4a.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Желе немає м’якого знака.",
+    "displayText": "У слові Желе немає м’якого знака.",
+    "file": "88ba04f41012.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Жираф немає м’якого знака.",
     "displayText": "У слові Жираф немає м’якого знака.",
     "file": "bbea195e96d0.mp3",
@@ -8454,9 +11850,39 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Жук немає літери И.",
+    "displayText": "У слові Жук немає літери И.",
+    "file": "09e92354d64f.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Жук немає м’якого знака.",
+    "displayText": "У слові Жук немає м’якого знака.",
+    "file": "c51425afb745.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Журавлина немає м’якого знака.",
+    "displayText": "У слові Журавлина немає м’якого знака.",
+    "file": "6925dacf9bb8.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Зайчик немає м’якого знака.",
     "displayText": "У слові Зайчик немає м’якого знака.",
     "file": "633810f18ec8.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Замок немає літери И.",
+    "displayText": "У слові Замок немає літери И.",
+    "file": "6d01183f4d41.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Замок немає м’якого знака.",
+    "displayText": "У слові Замок немає м’якого знака.",
+    "file": "0d0cadda2c3e.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8472,6 +11898,18 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Зернятко немає літери И.",
+    "displayText": "У слові Зернятко немає літери И.",
+    "file": "86f472212d13.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Зернятко немає м’якого знака.",
+    "displayText": "У слові Зернятко немає м’якого знака.",
+    "file": "640129dfbd72.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Зірочка немає літери И.",
     "displayText": "У слові Зірочка немає літери И.",
     "file": "fbb57af79234.mp3",
@@ -8481,6 +11919,12 @@
     "key": "У слові Зірочка немає м’якого знака.",
     "displayText": "У слові Зірочка немає м’якого знака.",
     "file": "68e27d5412bb.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Зошит немає м’якого знака.",
+    "displayText": "У слові Зошит немає м’якого знака.",
+    "file": "414dc5418422.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8511,6 +11955,12 @@
     "key": "У слові Індик немає м’якого знака.",
     "displayText": "У слові Індик немає м’якого знака.",
     "file": "806da59e3511.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Інжир немає м’якого знака.",
+    "displayText": "У слові Інжир немає м’якого знака.",
+    "file": "b1e5faa5a4c1.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8610,9 +12060,21 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Кексик немає м’якого знака.",
+    "displayText": "У слові Кексик немає м’якого знака.",
+    "file": "056114802199.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Кит немає м’якого знака.",
     "displayText": "У слові Кит немає м’якого знака.",
     "file": "b43e4965f4ec.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Кільце немає літери И.",
+    "displayText": "У слові Кільце немає літери И.",
+    "file": "494ac413c949.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8625,6 +12087,30 @@
     "key": "У слові Книжка немає м’якого знака.",
     "displayText": "У слові Книжка немає м’якого знака.",
     "file": "af5725b2d9fe.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Кораблик немає м’якого знака.",
+    "displayText": "У слові Кораблик немає м’якого знака.",
+    "file": "54d20a980ca0.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Котик немає м’якого знака.",
+    "displayText": "У слові Котик немає м’якого знака.",
+    "file": "2a255aa825c9.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Кулька немає літери И.",
+    "displayText": "У слові Кулька немає літери И.",
+    "file": "eda7140712d4.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Лебідь немає літери И.",
+    "displayText": "У слові Лебідь немає літери И.",
+    "file": "a1e7a35823e9.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8646,6 +12132,24 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Ложка немає літери И.",
+    "displayText": "У слові Ложка немає літери И.",
+    "file": "c695ec17adb3.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Ложка немає м’якого знака.",
+    "displayText": "У слові Ложка немає м’якого знака.",
+    "file": "3675bebd9934.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові М’ячик немає м’якого знака.",
+    "displayText": "У слові М’ячик немає м’якого знака.",
+    "file": "87a06bac70ab.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Малинка немає м’якого знака.",
     "displayText": "У слові Малинка немає м’якого знака.",
     "file": "0aef565ee8ef.mp3",
@@ -8664,6 +12168,12 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Метелик немає м’якого знака.",
+    "displayText": "У слові Метелик немає м’якого знака.",
+    "file": "65218d610e19.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Морква немає літери И.",
     "displayText": "У слові Морква немає літери И.",
     "file": "d7c695be7e75.mp3",
@@ -8673,6 +12183,12 @@
     "key": "У слові Морква немає м’якого знака.",
     "displayText": "У слові Морква немає м’якого знака.",
     "file": "b44930a1f3b0.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Морозиво немає м’якого знака.",
+    "displayText": "У слові Морозиво немає м’якого знака.",
+    "file": "4a33f67c1a54.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8688,6 +12204,18 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Нічник немає м’якого знака.",
+    "displayText": "У слові Нічник немає м’якого знака.",
+    "file": "38bfcf82a023.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Ножиці немає м’якого знака.",
+    "displayText": "У слові Ножиці немає м’якого знака.",
+    "file": "2127572c9860.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Носоріг немає літери И.",
     "displayText": "У слові Носоріг немає літери И.",
     "file": "c43fb9164abd.mp3",
@@ -8700,6 +12228,12 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Ноти немає м’якого знака.",
+    "displayText": "У слові Ноти немає м’якого знака.",
+    "file": "4b8a3228f515.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Огірок немає літери И.",
     "displayText": "У слові Огірок немає літери И.",
     "file": "7094bdf2af8e.mp3",
@@ -8709,6 +12243,18 @@
     "key": "У слові Огірок немає м’якого знака.",
     "displayText": "У слові Огірок немає м’якого знака.",
     "file": "07742dfbed9a.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Ожина немає м’якого знака.",
+    "displayText": "У слові Ожина немає м’якого знака.",
+    "file": "d89ceb9130c6.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Окуляри немає м’якого знака.",
+    "displayText": "У слові Окуляри немає м’якого знака.",
+    "file": "88e36d9da5ae.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8727,6 +12273,36 @@
     "key": "У слові Олівець немає літери И.",
     "displayText": "У слові Олівець немає літери И.",
     "file": "17e07d3ecd08.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Острів немає літери И.",
+    "displayText": "У слові Острів немає літери И.",
+    "file": "781e7c50b408.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Острів немає м’якого знака.",
+    "displayText": "У слові Острів немає м’якого знака.",
+    "file": "5a584ce22b9d.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Панда немає літери И.",
+    "displayText": "У слові Панда немає літери И.",
+    "file": "ed718553d713.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Панда немає м’якого знака.",
+    "displayText": "У слові Панда немає м’якого знака.",
+    "file": "70fa5b0130ed.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Парасолька немає літери И.",
+    "displayText": "У слові Парасолька немає літери И.",
+    "file": "f6d7e9bedb75.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8754,15 +12330,57 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Подушка немає літери И.",
+    "displayText": "У слові Подушка немає літери И.",
+    "file": "857579590237.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Подушка немає м’якого знака.",
+    "displayText": "У слові Подушка немає м’якого знака.",
+    "file": "ec1a2833d5d8.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Равлик немає м’якого знака.",
     "displayText": "У слові Равлик немає м’якого знака.",
     "file": "ad2a5b042cd4.mp3",
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Ракета немає літери И.",
+    "displayText": "У слові Ракета немає літери И.",
+    "file": "2f06b59148ed.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Ракета немає м’якого знака.",
+    "displayText": "У слові Ракета немає м’якого знака.",
+    "file": "8c9957a7c46c.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Редиска немає м’якого знака.",
+    "displayText": "У слові Редиска немає м’якого знака.",
+    "file": "7d603d845534.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Рибка немає м’якого знака.",
     "displayText": "У слові Рибка немає м’якого знака.",
     "file": "c22f115c280d.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Ромашка немає літери И.",
+    "displayText": "У слові Ромашка немає літери И.",
+    "file": "58835b163040.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Ромашка немає м’якого знака.",
+    "displayText": "У слові Ромашка немає м’якого знака.",
+    "file": "e57e1f1c21af.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8781,6 +12399,24 @@
     "key": "У слові Слива немає м’якого знака.",
     "displayText": "У слові Слива немає м’якого знака.",
     "file": "83cfa6d8da2a.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Слон немає літери И.",
+    "displayText": "У слові Слон немає літери И.",
+    "file": "369de851d355.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Слон немає м’якого знака.",
+    "displayText": "У слові Слон немає м’якого знака.",
+    "file": "f676bc2bbd01.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Сніговик немає м’якого знака.",
+    "displayText": "У слові Сніговик немає м’якого знака.",
+    "file": "f8d7571dc61a.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8808,9 +12444,39 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Сопілка немає літери И.",
+    "displayText": "У слові Сопілка немає літери И.",
+    "file": "3202a80e8d36.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Сопілка немає м’якого знака.",
+    "displayText": "У слові Сопілка немає м’якого знака.",
+    "file": "87de668d1b9e.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Суниці немає м’якого знака.",
     "displayText": "У слові Суниці немає м’якого знака.",
     "file": "00318b4b1eab.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Тарілка немає літери И.",
+    "displayText": "У слові Тарілка немає літери И.",
+    "file": "b144779b4948.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Тарілка немає м’якого знака.",
+    "displayText": "У слові Тарілка немає м’якого знака.",
+    "file": "0bca38afd62e.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Тигр немає м’якого знака.",
+    "displayText": "У слові Тигр немає м’якого знака.",
+    "file": "88739aae46cf.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8829,6 +12495,18 @@
     "key": "У слові Трактор немає м’якого знака.",
     "displayText": "У слові Трактор немає м’якого знака.",
     "file": "23a4e233278e.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Троянда немає літери И.",
+    "displayText": "У слові Троянда немає літери И.",
+    "file": "32d029f6b867.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Троянда немає м’якого знака.",
+    "displayText": "У слові Троянда немає м’якого знака.",
+    "file": "5cabb5f7a49e.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8868,6 +12546,18 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Укулеле немає літери И.",
+    "displayText": "У слові Укулеле немає літери И.",
+    "file": "37421b44f68a.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Укулеле немає м’якого знака.",
+    "displayText": "У слові Укулеле немає м’якого знака.",
+    "file": "dd6b8f35f9a2.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Усмішка немає літери И.",
     "displayText": "У слові Усмішка немає літери И.",
     "file": "1e76cfb343a4.mp3",
@@ -8898,6 +12588,18 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Фінік немає літери И.",
+    "displayText": "У слові Фінік немає літери И.",
+    "file": "1eeec68b4c35.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Фінік немає м’якого знака.",
+    "displayText": "У слові Фінік немає м’якого знака.",
+    "file": "b990c3a70b71.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Фламінго немає літери И.",
     "displayText": "У слові Фламінго немає літери И.",
     "file": "a2d5c4f3162e.mp3",
@@ -8907,6 +12609,30 @@
     "key": "У слові Фламінго немає м’якого знака.",
     "displayText": "У слові Фламінго немає м’якого знака.",
     "file": "a902d8385b4c.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Флейта немає літери И.",
+    "displayText": "У слові Флейта немає літери И.",
+    "file": "152d493e5922.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Флейта немає м’якого знака.",
+    "displayText": "У слові Флейта немає м’якого знака.",
+    "file": "860c64715a5a.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Фонтан немає літери И.",
+    "displayText": "У слові Фонтан немає літери И.",
+    "file": "33651b1eb380.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Фонтан немає м’якого знака.",
+    "displayText": "У слові Фонтан немає м’якого знака.",
+    "file": "ee4f0c332bd7.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8931,6 +12657,24 @@
     "key": "У слові Хмарка немає м’якого знака.",
     "displayText": "У слові Хмарка немає м’якого знака.",
     "file": "066a5067937d.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Хом’як немає літери И.",
+    "displayText": "У слові Хом’як немає літери И.",
+    "file": "b5190a020539.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Хом’як немає м’якого знака.",
+    "displayText": "У слові Хом’як немає м’якого знака.",
+    "file": "417869e1b654.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Хустинка немає м’якого знака.",
+    "displayText": "У слові Хустинка немає м’якого знака.",
+    "file": "fafdf89f1e21.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -8970,6 +12714,18 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Чашка немає літери И.",
+    "displayText": "У слові Чашка немає літери И.",
+    "file": "85267555605a.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Чашка немає м’якого знака.",
+    "displayText": "У слові Чашка немає м’якого знака.",
+    "file": "907c4675e35f.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Черепаха немає літери И.",
     "displayText": "У слові Черепаха немає літери И.",
     "file": "ee5aa7776918.mp3",
@@ -8994,6 +12750,24 @@
     "category": "word_hint_contains"
   },
   {
+    "key": "У слові Човен немає літери И.",
+    "displayText": "У слові Човен немає літери И.",
+    "file": "e5905633ed39.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Човен немає м’якого знака.",
+    "displayText": "У слові Човен немає м’якого знака.",
+    "file": "067ab513b52a.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Чорниця немає м’якого знака.",
+    "displayText": "У слові Чорниця немає м’якого знака.",
+    "file": "46abcaed2384.mp3",
+    "category": "word_hint_contains"
+  },
+  {
     "key": "У слові Шапка немає літери И.",
     "displayText": "У слові Шапка немає літери И.",
     "file": "18e68368b566.mp3",
@@ -9015,6 +12789,48 @@
     "key": "У слові Шишка немає м’якого знака.",
     "displayText": "У слові Шишка немає м’якого знака.",
     "file": "b3881b888193.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Шкарпетка немає літери И.",
+    "displayText": "У слові Шкарпетка немає літери И.",
+    "file": "6466e583fc9f.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Шкарпетка немає м’якого знака.",
+    "displayText": "У слові Шкарпетка немає м’якого знака.",
+    "file": "6c56d4382a1a.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Шоколад немає літери И.",
+    "displayText": "У слові Шоколад немає літери И.",
+    "file": "8892ae55f996.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Шоколад немає м’якого знака.",
+    "displayText": "У слові Шоколад немає м’якого знака.",
+    "file": "164be9870d38.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Шпаківня немає літери И.",
+    "displayText": "У слові Шпаківня немає літери И.",
+    "file": "fcb88aec2ed5.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Шпаківня немає м’якого знака.",
+    "displayText": "У слові Шпаківня немає м’якого знака.",
+    "file": "54e3972c3f9d.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Щавель немає літери И.",
+    "displayText": "У слові Щавель немає літери И.",
+    "file": "58a0dd56212a.mp3",
     "category": "word_hint_contains"
   },
   {
@@ -9093,6 +12909,42 @@
     "key": "У слові Яблучко немає м’якого знака.",
     "displayText": "У слові Яблучко немає м’якого знака.",
     "file": "fddf452a49ba.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Ягода немає літери И.",
+    "displayText": "У слові Ягода немає літери И.",
+    "file": "352b4905d95b.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Ягода немає м’якого знака.",
+    "displayText": "У слові Ягода немає м’якого знака.",
+    "file": "ab5877ae04c1.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Яйце немає літери И.",
+    "displayText": "У слові Яйце немає літери И.",
+    "file": "a9f796952c3b.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Яйце немає м’якого знака.",
+    "displayText": "У слові Яйце немає м’якого знака.",
+    "file": "af9e23178c5e.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Якір немає літери И.",
+    "displayText": "У слові Якір немає літери И.",
+    "file": "b94a3d90be91.mp3",
+    "category": "word_hint_contains"
+  },
+  {
+    "key": "У слові Якір немає м’якого знака.",
+    "displayText": "У слові Якір немає м’якого знака.",
+    "file": "ae2421924e1b.mp3",
     "category": "word_hint_contains"
   },
   {

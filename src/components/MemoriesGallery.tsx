@@ -5,11 +5,13 @@ import {
   MemoryItem,
   PUZZLE_STAR_COST,
   PurchasedPuzzle,
+  PuzzleCutStyle,
   SMALL_PUZZLE_STAR_COST,
   getAllMemoryItems,
   getMemoryItemById,
   getPuzzleOptionsForMemory,
   getPuzzleStarCost,
+  getTriangleLineCountForPieces,
   makePuzzleId,
 } from '../game/puzzles';
 import { PlayerProgress } from '../game/engine';
@@ -23,7 +25,11 @@ const INITIAL_SELECTED_CATEGORIES: readonly MemoryCategory[] = ['cottage', 'visi
 
 interface MemoriesGalleryProps {
   progress: PlayerProgress;
-  onPurchasePuzzle: (memoryId: string, pieces: number) => PurchasedPuzzle | null;
+  onPurchasePuzzle: (
+    memoryId: string,
+    pieces: number,
+    cutStyle?: PuzzleCutStyle
+  ) => PurchasedPuzzle | null;
   onOpenPuzzle: (puzzle: PurchasedPuzzle) => void;
   onClose?: () => void;
 }
@@ -76,6 +82,7 @@ export function MemoriesGallery({
   );
   const [previewMemory, setPreviewMemory] = React.useState<MemoryItem | null>(null);
   const [selectedPieces, setSelectedPieces] = React.useState<number | null>(null);
+  const [selectedCutStyle, setSelectedCutStyle] = React.useState<PuzzleCutStyle>('classic');
 
   const allMemories = React.useMemo(() => getAllMemoryItems(), []);
   const unlockedSet = React.useMemo(
@@ -209,7 +216,7 @@ export function MemoriesGallery({
     : [];
   const selectedPuzzleId =
     previewMemory && effectiveSelectedPieces !== null
-      ? makePuzzleId(previewMemory.id, effectiveSelectedPieces)
+      ? makePuzzleId(previewMemory.id, effectiveSelectedPieces, selectedCutStyle)
       : '';
   const ownedSelectedPuzzle = selectedPuzzleId
     ? previewOwnedPuzzles.find((p) => p.id === selectedPuzzleId)
@@ -222,12 +229,14 @@ export function MemoriesGallery({
   const handleClosePreview = () => {
     setPreviewMemory(null);
     setSelectedPieces(null);
+    setSelectedCutStyle('classic');
   };
 
   const handleOpenPreview = (item: MemoryItem) => {
     soundEngine.playPop();
     setPreviewMemory(item);
     setSelectedPieces(null);
+    setSelectedCutStyle('classic');
   };
 
   const handleBuyOrPlaySelected = () => {
@@ -238,7 +247,7 @@ export function MemoriesGallery({
       onOpenPuzzle(ownedSelectedPuzzle);
       return;
     }
-    const bought = onPurchasePuzzle(previewMemory.id, effectiveSelectedPieces);
+    const bought = onPurchasePuzzle(previewMemory.id, effectiveSelectedPieces, selectedCutStyle);
     if (bought) {
       soundEngine.playSuccessChime();
       musicPreviewEngine.playCue('gift_fanfare_warm', 'Придбано новий пазл', {
@@ -536,7 +545,9 @@ export function MemoriesGallery({
                 {previewPuzzleOptions.map((opt) => {
                   const isSelected = effectiveSelectedPieces === opt.pieces;
                   const isOwned = previewOwnedPuzzles.some(
-                    (p) => p.pieces === opt.pieces
+                    (p) =>
+                      p.pieces === opt.pieces &&
+                      (p.cutStyle ?? 'classic') === selectedCutStyle
                   );
                   return (
                     <button
@@ -557,15 +568,89 @@ export function MemoriesGallery({
                             : 'bg-[#FFF9EE] border-[#3B281E]/15 text-[#5D473A] hover:bg-[#FDF4E3]'
                       }`}
                     >
-                      <span className="font-display text-lg sm:text-xl font-bold leading-none tabular-nums">
-                        {opt.pieces}
+                      <span className="text-[10px] sm:text-[11px] font-bold mb-0.5 leading-tight tabular-nums">
+                        {isOwned
+                          ? 'Є!'
+                          : selectedCutStyle === 'circles'
+                            ? 'кола'
+                            : selectedCutStyle === 'triangles'
+                              ? `лінії ${getTriangleLineCountForPieces(opt.pieces)}`
+                              : `${opt.cols}×${opt.rows}`}
                       </span>
-                      <span className="text-[10px] sm:text-[11px] font-bold mt-0.5 tabular-nums">
-                        {isOwned ? 'Є!' : `${opt.cols}×${opt.rows}`}
+                      <span className="font-display text-lg sm:text-xl font-bold leading-none tabular-nums">
+                        {selectedCutStyle === 'classic' ? opt.pieces : `~${opt.pieces}`}
                       </span>
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs sm:text-sm font-extrabold text-[#5D473A]">
+                  Нарізка:
+                </span>
+                <div className="grid grid-cols-3 gap-2 w-auto min-w-[11.5rem] sm:min-w-[13.5rem]">
+                  {(
+                    [
+                      { value: 'classic', label: 'Класична нарізка' },
+                      { value: 'circles', label: 'Нарізка колами' },
+                      { value: 'triangles', label: 'Нарізка трикутниками' },
+                    ] as const
+                  ).map((styleOpt) => {
+                    const active = selectedCutStyle === styleOpt.value;
+                    return (
+                      <button
+                        key={styleOpt.value}
+                        type="button"
+                        data-testid={`puzzle-cut-style-${styleOpt.value}`}
+                        aria-label={styleOpt.label}
+                        title={styleOpt.label}
+                        aria-pressed={active}
+                        onClick={() => {
+                          soundEngine.playPop();
+                          setSelectedCutStyle(styleOpt.value);
+                        }}
+                        className={`py-2 px-3 rounded-xl border-2 flex items-center justify-center transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#2D6A4F] border-[#1B4332] text-white'
+                            : 'bg-[#FFF9EE] border-[#3B281E]/15 text-[#5D473A] hover:bg-[#FDF4E3]'
+                        }`}
+                      >
+                        {styleOpt.value === 'classic' ? (
+                          <svg
+                            viewBox="0 0 28 28"
+                            className="w-6 h-6 sm:w-7 sm:h-7"
+                            fill="currentColor"
+                            aria-hidden="true"
+                          >
+                            <path
+                              transform="translate(-1.8 -0.4)"
+                              d="M5 9.5a2 2 0 0 1 2-2h3.4c.15-2.1 1.65-3.7 3.6-3.7s3.45 1.6 3.6 3.7H21a2 2 0 0 1 2 2v3.2c2.1.2 3.65 1.65 3.65 3.55s-1.55 3.35-3.65 3.55V23a2 2 0 0 1-2 2h-3.6c-.2-1.8-1.55-3.05-3.4-3.05S10.8 23.2 10.6 25H7a2 2 0 0 1-2-2v-3.55c1.8-.25 3.05-1.55 3.05-3.2S6.8 13.3 5 13.05V9.5Z"
+                            />
+                          </svg>
+                        ) : styleOpt.value === 'circles' ? (
+                          <svg
+                            viewBox="0 0 28 28"
+                            className="w-6 h-6 sm:w-7 sm:h-7"
+                            fill="currentColor"
+                            aria-hidden="true"
+                          >
+                            <circle cx="14" cy="14" r="9.5" />
+                          </svg>
+                        ) : (
+                          <svg
+                            viewBox="0 0 28 28"
+                            className="w-6 h-6 sm:w-7 sm:h-7"
+                            fill="currentColor"
+                            aria-hidden="true"
+                          >
+                            <path d="M12.27 5.3a2 2 0 0 1 3.46 0l8.36 14.5a2 2 0 0 1-1.73 3H5.64a2 2 0 0 1-1.73-3L12.27 5.3Z" />
+                          </svg>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <button
@@ -588,7 +673,13 @@ export function MemoriesGallery({
                 ) : ownedSelectedPuzzle ? (
                   <>
                     <Play className="w-5 h-5 fill-white" />
-                    <span>Скласти пазл ({effectiveSelectedPieces} дет.)</span>
+                    <span>
+                      Скласти пазл (
+                      {selectedCutStyle === 'classic'
+                        ? effectiveSelectedPieces
+                        : `~${effectiveSelectedPieces}`}{' '}
+                      дет.)
+                    </span>
                   </>
                 ) : canAfford ? (
                   <>

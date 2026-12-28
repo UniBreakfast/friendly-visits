@@ -103,7 +103,7 @@ export default defineConfig(({ command }) => {
               options: {
                 cacheName: 'tts-ostap-cache',
                 expiration: {
-                  maxEntries: 1500,
+                  maxEntries: 3000,
                   maxAgeSeconds: 60 * 60 * 24 * 180,
                 },
                 cacheableResponse: {
@@ -112,10 +112,11 @@ export default defineConfig(({ command }) => {
               },
             },
             {
-              urlPattern: /\/assets\/audio\/tts\/(?:manifest|catalog)\.json$/i,
-              handler: 'StaleWhileRevalidate',
+              urlPattern: /\/assets\/audio\/tts\/(?:manifest|catalog)\.json(?:\?.*)?$/i,
+              handler: 'NetworkFirst',
               options: {
                 cacheName: 'tts-ostap-manifest-cache',
+                networkTimeoutSeconds: 4,
                 expiration: {
                   maxEntries: 4,
                   maxAgeSeconds: 60 * 60 * 24 * 30,

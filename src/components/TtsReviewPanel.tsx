@@ -37,8 +37,12 @@ const CATEGORY_LABELS: Record<string, string> = {
   missing_number: 'Сусіди числа (B2)',
   fair_share: 'Поділи порівну (B3)',
   treat: 'Частування',
+  animal: 'Звірята',
   number: 'Цифри',
   letter: 'Абетка',
+  letter_solo: 'Окремі літери',
+  literacy: 'Читання й склади (A3/A6/A7)',
+  literacy_v2: 'Літери (A1/A2/A9)',
   word: 'Слова',
   word_hint: 'Підказки (початок)',
   word_hint_contains: 'Підказки (містить)',
@@ -51,8 +55,10 @@ const CATEGORY_ORDER = [
   'celebrate',
   'celebrate_gift',
   'treat',
+  'animal',
   'number',
   'letter',
+  'letter_solo',
   'word',
   'word_hint',
   'word_hint_contains',
@@ -60,6 +66,8 @@ const CATEGORY_ORDER = [
   'compare',
   'missing_number',
   'fair_share',
+  'literacy',
+  'literacy_v2',
   'host_prep',
   'host_prep_pair',
   'syllables',
@@ -172,11 +180,20 @@ export function TtsReviewPanel({ onBeforePlay, stopSignal = 0 }: TtsReviewPanelP
 
   React.useEffect(() => {
     let cancelled = false;
-    fetch('/assets/audio/tts/catalog.json', { cache: 'no-cache' })
-      .then((res) => {
+    const loadCatalog = async (): Promise<TtsCatalog> => {
+      try {
+        const res = await fetch(`/assets/audio/tts/catalog.json?t=${Date.now()}`, {
+          cache: 'no-store',
+        });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json() as Promise<TtsCatalog>;
-      })
+        return (await res.json()) as TtsCatalog;
+      } catch {
+        const fallbackRes = await fetch('/assets/audio/tts/catalog.json');
+        if (!fallbackRes.ok) throw new Error(`HTTP ${fallbackRes.status}`);
+        return (await fallbackRes.json()) as TtsCatalog;
+      }
+    };
+    loadCatalog()
       .then((data) => {
         if (cancelled) return;
         setCatalog(data);

@@ -42,6 +42,7 @@ export interface DoorTaskSettings {
   knocksEnabled: boolean;
   numberMatchEnabled: boolean;
   numberChoiceCount: AutoOption<2 | 3 | 4 | 5 | 6>;
+  strictKnockCount: boolean;
 }
 
 export type CompareModeSetting = 'auto' | 'tap_plate' | 'signs' | 'both';
@@ -419,6 +420,7 @@ export function createDefaultTaskSettings(): TaskSettings {
       knocksEnabled: true,
       numberMatchEnabled: true,
       numberChoiceCount: 'auto',
+      strictKnockCount: false,
     },
   };
 }
@@ -847,6 +849,7 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
       6,
       defaults.door.numberChoiceCount
     ),
+    strictKnockCount: asBool(rawDoor.strictKnockCount, defaults.door.strictKnockCount),
   };
 
   const normalized: TaskSettings = {

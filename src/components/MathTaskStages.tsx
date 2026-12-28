@@ -363,8 +363,16 @@ export function MissingNumberStage({
         })}
       </div>
 
-      {/* Choice buttons */}
-      <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 max-w-lg">
+      {/* Choice buttons (balanced rows: e.g. 3+3 for 6 choices instead of 5+1) */}
+      <div
+        className={
+          challenge.choices.length === 6
+            ? 'grid grid-cols-3 gap-3 sm:gap-4 justify-items-center'
+            : challenge.choices.length === 4
+              ? 'grid grid-cols-4 gap-3 sm:gap-4 justify-items-center'
+              : 'flex flex-wrap items-center justify-center gap-3 sm:gap-4 max-w-lg'
+        }
+      >
         {challenge.choices.map((num) => {
           const isCorrect = done && num === challenge.answer;
           const isWiggling = wiggleKey === `missing-${num}`;

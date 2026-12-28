@@ -1,6 +1,6 @@
 import React from 'react';
 import { Volume2, X } from 'lucide-react';
-import { UKRAINIAN_ALPHABET, getLetterVariant } from '../game/data';
+import { UKRAINIAN_ALPHABET, getLetterVariant, getLetterVariants } from '../game/data';
 import {
   createNumberIllustration,
   getNextAlphabetVariantMap,
@@ -30,6 +30,27 @@ const NUMBER_WORDS: Record<number, string> = {
   10: 'Десять',
 };
 
+const ILLUSTRATION_SIZE_TIERS = [
+  { rem: 18, className: 'w-72 h-72' },
+  { rem: 16, className: 'w-64 h-64' },
+  { rem: 14, className: 'w-56 h-56' },
+  { rem: 12, className: 'w-48 h-48' },
+  { rem: 10, className: 'w-40 h-40' },
+  { rem: 8, className: 'w-32 h-32' },
+  { rem: 6, className: 'w-24 h-24' },
+  { rem: 5, className: 'w-20 h-20' },
+] as const;
+
+function pickIllustrationSizeClass(
+  availableWidth: number,
+  availableHeight: number,
+  remPx: number
+): string {
+  const limit = Math.min(availableWidth, availableHeight);
+  const match = ILLUSTRATION_SIZE_TIERS.find((tier) => tier.rem * remPx <= limit);
+  return match ? match.className : 'w-20 h-20';
+}
+
 export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProps) {
   const [tab, setTab] = React.useState<'letters' | 'numbers'>('letters');
   const [selectedLetter, setSelectedLetter] = React.useState(UKRAINIAN_ALPHABET[0]);
@@ -43,6 +64,93 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
   const isWide = useMinWidth(640);
   const singleGroupMaxPerRow = isWide ? 6 : 5;
   const additionGroupMaxPerRow = isWide ? 5 : 4;
+
+  const overlayRef = React.useRef<HTMLDivElement | null>(null);
+  const dialogRef = React.useRef<HTMLDivElement | null>(null);
+  const headerRef = React.useRef<HTMLDivElement | null>(null);
+  const spotlightWrapperRef = React.useRef<HTMLDivElement | null>(null);
+  const spotlightCardRef = React.useRef<HTMLDivElement | null>(null);
+  const letterBadgeRef = React.useRef<HTMLDivElement | null>(null);
+  const listenButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const lettersScrollRef = React.useRef<HTMLDivElement | null>(null);
+  const lettersGridRef = React.useRef<HTMLDivElement | null>(null);
+  const [letterImageClass, setLetterImageClass] = React.useState('w-20 h-20');
+
+  React.useLayoutEffect(() => {
+    if (tab !== 'letters' || !isWide) {
+      setLetterImageClass('w-14 h-14');
+      return;
+    }
+
+    const updateSize = () => {
+      const overlayEl = overlayRef.current;
+      const dialogEl = dialogRef.current;
+      const headerEl = headerRef.current;
+      const wrapperEl = spotlightWrapperRef.current;
+      const cardEl = spotlightCardRef.current;
+      const badgeEl = letterBadgeRef.current;
+      const listenEl = listenButtonRef.current;
+      const scrollEl = lettersScrollRef.current;
+      const gridEl = lettersGridRef.current;
+      if (!overlayEl || !dialogEl || !headerEl || !wrapperEl || !cardEl || !scrollEl || !gridEl) {
+        return;
+      }
+
+      const remPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+
+      // Measure true maximum dialog body height allowed by the viewport (since the dialog uses max-h-[92dvh]).
+      const overlayStyle = window.getComputedStyle(overlayEl);
+      const overlayPadY =
+        (parseFloat(overlayStyle.paddingTop) || 0) + (parseFloat(overlayStyle.paddingBottom) || 0);
+      const dialogStyle = window.getComputedStyle(dialogEl);
+      const dialogMaxH = parseFloat(dialogStyle.maxHeight) || overlayEl.clientHeight * 0.92;
+      const dialogBorderY =
+        (parseFloat(dialogStyle.borderTopWidth) || 0) +
+        (parseFloat(dialogStyle.borderBottomWidth) || 0);
+      const maxDialogH = Math.min(overlayEl.clientHeight - overlayPadY, dialogMaxH);
+      const maxBodyH = maxDialogH - headerEl.offsetHeight - dialogBorderY;
+
+      const scrollStyle = window.getComputedStyle(scrollEl);
+      const scrollPadY =
+        (parseFloat(scrollStyle.paddingTop) || 0) + (parseFloat(scrollStyle.paddingBottom) || 0);
+      const gridNeededH = gridEl.offsetHeight + scrollPadY;
+
+      const wrapperStyle = window.getComputedStyle(wrapperEl);
+      const wrapperPadY =
+        (parseFloat(wrapperStyle.paddingTop) || 0) + (parseFloat(wrapperStyle.paddingBottom) || 0);
+      const cardStyle = window.getComputedStyle(cardEl);
+      const cardPadY =
+        (parseFloat(cardStyle.paddingTop) || 0) + (parseFloat(cardStyle.paddingBottom) || 0);
+      const cardBorderY =
+        (parseFloat(cardStyle.borderTopWidth) || 0) + (parseFloat(cardStyle.borderBottomWidth) || 0);
+      const cardPadX =
+        (parseFloat(cardStyle.paddingLeft) || 0) + (parseFloat(cardStyle.paddingRight) || 0);
+
+      // Vertical space left for the spotlight image while every letter row stays visible without scrolling.
+      const availableH = maxBodyH - gridNeededH - wrapperPadY - cardPadY - cardBorderY - 4;
+
+      // Horizontal space left for the illustration while preserving comfortable room for the badge, word, and button.
+      const badgeW = badgeEl?.offsetWidth ?? 5 * remPx;
+      const listenW = listenEl?.offsetWidth ?? 9 * remPx;
+      const minTextAreaW = 14.5 * remPx;
+      const horizontalGaps = 3.75 * remPx;
+      const cardInnerW = cardEl.clientWidth - cardPadX;
+      const availableW = cardInnerW - badgeW - minTextAreaW - listenW - horizontalGaps;
+
+      setLetterImageClass(pickIllustrationSizeClass(availableW, availableH, remPx));
+    };
+
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    if (overlayRef.current) observer.observe(overlayRef.current);
+    if (spotlightCardRef.current) observer.observe(spotlightCardRef.current);
+    if (lettersGridRef.current) observer.observe(lettersGridRef.current);
+    window.addEventListener('resize', updateSize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateSize);
+    };
+  }, [tab, isWide]);
 
   const activeVariantIndex = variantByLetter[selectedLetter.letter] ?? 0;
   const activeVariant = getLetterVariant(selectedLetter, activeVariantIndex);
@@ -59,7 +167,12 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
 
   const handleSelectLetter = (idx: number) => {
     const info = UKRAINIAN_ALPHABET[idx];
-    const { nextMap, variantIndex } = getNextAlphabetVariantMap(variantByLetter, info.letter);
+    const variantCount = getLetterVariants(info).length;
+    const { nextMap, variantIndex } = getNextAlphabetVariantMap(
+      variantByLetter,
+      info.letter,
+      variantCount
+    );
     const chosenVariant = getLetterVariant(info, variantIndex);
     setSelectedLetter(info);
     setVariantByLetter(nextMap);
@@ -88,14 +201,21 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
 
   return (
     <div
+      ref={overlayRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="alphabet-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#3B281E]/55 p-2.5 sm:p-4"
     >
-      <div className="w-full max-w-4xl max-h-[94dvh] sm:max-h-[92dvh] rounded-3xl bg-[#FFF9EE] border-4 border-[#3B281E] shadow-xl flex flex-col overflow-hidden animate-pop-celebrate">
+      <div
+        ref={dialogRef}
+        className="w-full max-w-4xl max-h-[94dvh] sm:max-h-[92dvh] rounded-3xl bg-[#FFF9EE] border-4 border-[#3B281E] shadow-xl flex flex-col overflow-hidden animate-pop-celebrate"
+      >
         {/* Header */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 sm:gap-3 px-4 py-2.5 sm:px-6 sm:py-3.5 border-b-2 border-[#3B281E]/15 bg-[#F8EEDB]">
+        <div
+          ref={headerRef}
+          className="shrink-0 flex flex-wrap items-center justify-between gap-2 sm:gap-3 px-4 py-2.5 sm:px-6 sm:py-3.5 border-b-2 border-[#3B281E]/15 bg-[#F8EEDB]"
+        >
           <h2 id="alphabet-title" className="font-display text-lg sm:text-2xl lg:text-3xl font-bold text-[#3B281E]">
             Дзвінка Абетка та Цифри
           </h2>
@@ -138,13 +258,20 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
           {tab === 'letters' ? (
             <>
               {/* Pinned Active Letter Spotlight */}
-              <div className="shrink-0 px-3.5 py-2.5 sm:px-6 sm:py-4 border-b border-[#3B281E]/12 bg-[#FFF9EE]">
+              <div
+                ref={spotlightWrapperRef}
+                className="shrink-0 px-3.5 py-2.5 sm:px-6 sm:py-4 border-b border-[#3B281E]/12 bg-[#FFF9EE]"
+              >
                 <div
+                  ref={spotlightCardRef}
                   data-testid="letter-spotlight"
-                  className="rounded-2xl bg-white border-2 border-[#3B281E]/15 p-3 sm:p-4 flex items-center justify-between gap-2.5 sm:gap-4"
+                  className="rounded-2xl bg-white border-2 border-[#3B281E]/15 p-3 sm:p-4 flex items-center justify-between gap-2.5 sm:gap-6"
                 >
                   <div className="flex items-center gap-3 sm:gap-5 min-w-0 flex-1">
-                    <div className="w-14 h-14 sm:w-20 sm:h-20 shrink-0 rounded-2xl bg-[#FDF4E3] border-2 border-[#E9961A] flex items-center justify-center font-display text-3xl sm:text-5xl font-bold text-[#3B281E]">
+                    <div
+                      ref={letterBadgeRef}
+                      className="w-14 h-14 sm:w-20 sm:h-20 shrink-0 rounded-2xl bg-[#FDF4E3] border-2 border-[#E9961A] flex items-center justify-center font-display text-3xl sm:text-5xl font-bold text-[#3B281E]"
+                    >
                       {selectedLetter.letter}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -160,7 +287,7 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                  <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                     <AlphabetIllustration
                       info={{
                         ...selectedLetter,
@@ -169,9 +296,10 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
                         visual: activeVariant.visual,
                         imageUrl: activeVariant.imageUrl,
                       }}
-                      className="w-14 h-14 sm:w-20 sm:h-20"
+                      className={`${letterImageClass} transition-[width,height] duration-200`}
                     />
                     <button
+                      ref={listenButtonRef}
                       type="button"
                       onClick={() => speakLetterCard(selectedLetter, activeVariant.word)}
                       aria-label={`Послухати літеру ${selectedLetter.letter}`}
@@ -186,10 +314,11 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
 
               {/* Scrollable 33-Letter Ukrainian Grid */}
               <div
+                ref={lettersScrollRef}
                 data-testid="alphabet-letters-scroll"
                 className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3.5 sm:px-6 sm:py-5"
               >
-                <div className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-9 gap-2.5">
+                <div ref={lettersGridRef} className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-9 gap-2.5">
                   {UKRAINIAN_ALPHABET.map((item, idx) => {
                     const isActive = item.letter === selectedLetter.letter;
                     return (
@@ -197,7 +326,7 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
                         key={item.letter}
                         type="button"
                         onClick={() => handleSelectLetter(idx)}
-                        aria-label={`Літера ${item.letter} — ${item.word}, ${item.secondWord.word}, ${item.thirdWord.word}`}
+                        aria-label={`Літера ${item.letter} — ${getLetterVariants(item).map((v) => v.word).join(', ')}`}
                         className={`h-14 sm:h-16 rounded-2xl font-display text-2xl sm:text-3xl font-bold border-2 transition-transform active:scale-95 cursor-pointer ${
                           isActive
                             ? 'bg-[#2D6A4F] text-white border-[#1B4332] shadow-md scale-[1.03]'

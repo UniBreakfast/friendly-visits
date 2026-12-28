@@ -654,7 +654,7 @@ export function LetterCaseStage({
   const isUpperToLower = challenge.direction === 'upper_to_lower';
   const title =
     challenge.mode === 'pairs'
-      ? 'З’єднай велику і малу сестричок!'
+      ? 'Збери всі пари великих і малих літер!'
       : isUpperToLower
         ? 'Знайди малу сестричку!'
         : 'Знайди велику сестричку!';

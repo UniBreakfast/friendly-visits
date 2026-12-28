@@ -38,6 +38,7 @@ import {
 } from './game/introductions';
 import {
   PurchasedPuzzle,
+  PuzzleCutStyle,
   getMemoryItemById,
   incrementPuzzleCompleted,
   makeMeetingMemoryId,
@@ -601,8 +602,16 @@ export default function App() {
   }, []);
 
   const handlePurchasePuzzle = React.useCallback(
-    (memoryId: string, pieces: number): PurchasedPuzzle | null => {
-      const res = tryPurchasePuzzle(progress.stars, progress.purchasedPuzzles, memoryId, pieces);
+    (memoryId: string, pieces: number, cutStyle: PuzzleCutStyle = 'classic'): PurchasedPuzzle | null => {
+      const res = tryPurchasePuzzle(
+        progress.stars,
+        progress.purchasedPuzzles,
+        memoryId,
+        pieces,
+        undefined,
+        undefined,
+        cutStyle
+      );
       if (!res.ok || !res.puzzle) return null;
       const purchasedAt = res.puzzle.purchasedAt;
       const cutSeed = res.puzzle.cutSeed;
@@ -613,7 +622,8 @@ export default function App() {
           memoryId,
           pieces,
           purchasedAt,
-          cutSeed
+          cutSeed,
+          cutStyle
         );
         if (!safe.ok) return prev;
         return {

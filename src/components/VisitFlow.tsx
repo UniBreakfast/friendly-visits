@@ -292,7 +292,10 @@ export function VisitFlow({
     () => initialDraft?.doorOpened ?? false
   );
   const [knockPulse, setKnockPulse] = React.useState<boolean>(false);
+  const [knockCooldown, setKnockCooldown] = React.useState<boolean>(false);
   const knockPulseTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const knockSettleTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const knockCooldownTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mistakesCount, setMistakesCount] = React.useState<number>(
     () => initialDraft?.mistakesCount ?? 0
   );
@@ -629,9 +632,18 @@ export function VisitFlow({
     setKnockCount(0);
     setDoorOpened(false);
     setKnockPulse(false);
+    setKnockCooldown(false);
     if (knockPulseTimerRef.current) {
       clearTimeout(knockPulseTimerRef.current);
       knockPulseTimerRef.current = null;
+    }
+    if (knockSettleTimerRef.current) {
+      clearTimeout(knockSettleTimerRef.current);
+      knockSettleTimerRef.current = null;
+    }
+    if (knockCooldownTimerRef.current) {
+      clearTimeout(knockCooldownTimerRef.current);
+      knockCooldownTimerRef.current = null;
     }
     setMistakesCount(0);
     setStoryChooserOpen(false);
@@ -642,6 +654,14 @@ export function VisitFlow({
     return () => {
       pendingTransitionRef.current = null;
       clearTransitionTimer();
+      if (knockSettleTimerRef.current) {
+        clearTimeout(knockSettleTimerRef.current);
+        knockSettleTimerRef.current = null;
+      }
+      if (knockCooldownTimerRef.current) {
+        clearTimeout(knockCooldownTimerRef.current);
+        knockCooldownTimerRef.current = null;
+      }
     };
   }, [mission]);
 
@@ -1187,7 +1207,7 @@ export function VisitFlow({
   }, [step, doorOpened, mission, newlyUnlockedAnimalId, host]);
 
   const handleDoorKnockTap = () => {
-    if (doorOpened) return;
+    if (doorOpened || knockCooldown) return;
     const next = knockCount + 1;
     setKnockCount(next);
     setKnockPulse(true);
@@ -1198,11 +1218,51 @@ export function VisitFlow({
     }, 500);
     soundEngine.playWoodKnock(next);
 
-    const res = evaluateDoorKnock(mission, next);
-    setFeedback(res.message);
-    if (res.status === 'opened') {
-      finishVisit();
+    if (!mission.strictDoorKnocks) {
+      const res = evaluateDoorKnock(mission, next);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      if (res.status === 'opened') {
+        finishVisit();
+      }
+      return;
     }
+
+    if (knockSettleTimerRef.current) {
+      clearTimeout(knockSettleTimerRef.current);
+      knockSettleTimerRef.current = null;
+    }
+
+    const immediate = evaluateDoorKnock(mission, next, { strict: true, settled: false });
+    if (immediate.status === 'too_many') {
+      setMistakesCount((prev) => prev + 1);
+      setFeedbackTone('hint');
+      setFeedback(immediate.message);
+      setKnockCooldown(true);
+      setKnockCount(0);
+      setWiggleKey('door-knock');
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(immediate.message);
+      if (knockCooldownTimerRef.current) clearTimeout(knockCooldownTimerRef.current);
+      knockCooldownTimerRef.current = setTimeout(() => {
+        setKnockCooldown(false);
+        setWiggleKey((prev) => (prev === 'door-knock' ? null : prev));
+        knockCooldownTimerRef.current = null;
+      }, 1800);
+      return;
+    }
+
+    setFeedbackTone('good');
+    setFeedback(immediate.message);
+    knockSettleTimerRef.current = setTimeout(() => {
+      knockSettleTimerRef.current = null;
+      const settled = evaluateDoorKnock(mission, next, { strict: true, settled: true });
+      setFeedbackTone(settled.status === 'opened' ? 'good' : 'hint');
+      setFeedback(settled.message);
+      if (settled.status === 'opened') {
+        finishVisit();
+      }
+    }, 1100);
   };
 
   const handleDoorNumberChoice = (digit: number) => {
@@ -2736,7 +2796,9 @@ export function VisitFlow({
               </h2>
               <p className="text-base font-bold text-[#5D473A]">
                 {mission.doorChallengeType === 'knocks'
-                  ? 'Постукай у двері стільки разів, яке число було на листівочці!'
+                  ? mission.strictDoorKnocks
+                    ? 'Постукай у двері рівно стільки разів і зачекай!'
+                    : 'Постукай у двері стільки разів, яке число було на листівочці!'
                   : 'Натисни на табличку з числом, яке було на листівочці!'}
               </p>
             </div>
@@ -2746,14 +2808,18 @@ export function VisitFlow({
             <div className="flex flex-col items-center gap-4">
               <button
                 type="button"
-                disabled={doorOpened}
+                disabled={doorOpened || knockCooldown}
                 onClick={handleDoorKnockTap}
                 aria-label="Постукати у двері"
                 data-testid="door-knock-button"
-                className={`group relative w-60 sm:w-68 aspect-[3/4] rounded-3xl overflow-hidden bg-[#FFF9EE] border-3 border-[#3B281E]/25 shadow-lg transition-transform ${
-                  doorOpened
-                    ? 'opacity-65 scale-95 cursor-default'
-                    : 'hover:-translate-y-0.5 active:scale-95 cursor-pointer'
+                className={`group relative w-60 sm:w-68 aspect-[3/4] rounded-3xl overflow-hidden bg-[#FFF9EE] border-3 shadow-lg transition-transform ${
+                  doorOpened || knockCooldown
+                    ? `opacity-65 scale-95 cursor-default ${
+                        wiggleKey === 'door-knock'
+                          ? 'animate-wiggle-soft border-[#D95D39]'
+                          : 'border-[#3B281E]/25'
+                      }`
+                    : 'border-[#3B281E]/25 hover:-translate-y-0.5 active:scale-95 cursor-pointer'
                 }`}
               >
                 <img
@@ -2812,7 +2878,13 @@ export function VisitFlow({
           )}
 
           {feedback && (
-            <p className="text-lg font-extrabold text-[#2D6A4F] min-h-7">{feedback}</p>
+            <p
+              className={`text-lg font-extrabold min-h-7 ${
+                feedbackTone === 'hint' ? 'text-[#C2410C]' : 'text-[#2D6A4F]'
+              }`}
+            >
+              {feedback}
+            </p>
           )}
         </section>
       )}

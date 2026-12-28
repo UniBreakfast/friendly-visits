@@ -81,12 +81,14 @@ function ToggleRow({
   label,
   hint,
   enabled,
+  disabled,
   onToggle,
 }: {
   testId: string;
   label: string;
   hint?: string;
   enabled: boolean;
+  disabled?: boolean;
   onToggle: () => void;
 }) {
   return (
@@ -94,11 +96,14 @@ function ToggleRow({
       type="button"
       data-testid={testId}
       aria-pressed={enabled}
-      onClick={onToggle}
-      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border-2 transition-colors cursor-pointer text-left ${
-        enabled
-          ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#1B4332]'
-          : 'bg-white border-[#3B281E]/18 text-[#5D473A] hover:bg-[#F7EFE0]'
+      disabled={disabled}
+      onClick={disabled ? undefined : onToggle}
+      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border-2 transition-colors text-left ${
+        disabled
+          ? 'bg-[#F5EFE2] border-[#3B281E]/10 text-[#8B7565] opacity-60 cursor-not-allowed'
+          : enabled
+            ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#1B4332] cursor-pointer'
+            : 'bg-white border-[#3B281E]/18 text-[#5D473A] hover:bg-[#F7EFE0] cursor-pointer'
       }`}
     >
       <div className="min-w-0">
@@ -107,7 +112,11 @@ function ToggleRow({
       </div>
       <span
         className={`shrink-0 px-2.5 py-1 rounded-xl text-xs font-black ${
-          enabled ? 'bg-[#2D6A4F] text-white' : 'bg-[#EFE6D2] text-[#6E5849]'
+          disabled
+            ? 'bg-[#E6DCC8] text-[#8B7565]'
+            : enabled
+              ? 'bg-[#2D6A4F] text-white'
+              : 'bg-[#EFE6D2] text-[#6E5849]'
         }`}
       >
         {enabled ? 'Увімк.' : 'Вимк.'}
@@ -1822,6 +1831,7 @@ export function ControlPanelModal({
                         />
                         <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
                           label="Кількість варіантів"
+                          hint="Авто: 3 варіанти для 3+, 4 варіанти для 4+"
                           value={settings.missingLetter.choiceCount}
                           disabled={!settings.missingLetter.enabled}
                           testIdPrefix="missing-letter-choices"
@@ -1841,6 +1851,7 @@ export function ControlPanelModal({
                         />
                         <SegmentedChoice<LetterPoolMode>
                           label="Набір літер"
+                          hint="Авто: базові для 3+, усі 33 для 4+"
                           value={settings.missingLetter.pool}
                           disabled={!settings.missingLetter.enabled}
                           testIdPrefix="missing-letter-pool"
@@ -1894,6 +1905,7 @@ export function ControlPanelModal({
                         />
                         <SegmentedChoice<LetterCaseDirectionSetting>
                           label="Напрям"
+                          hint="Авто: випадково А → а або а → А"
                           value={settings.letterCase.direction}
                           disabled={!settings.letterCase.enabled}
                           testIdPrefix="letter-case-direction"
@@ -1912,6 +1924,7 @@ export function ControlPanelModal({
                         />
                         <SegmentedChoice<LetterCaseModeSetting>
                           label="Режим"
+                          hint="Авто: одна картка для 3+; чергує одну й пари для 4+"
                           value={settings.letterCase.mode}
                           disabled={!settings.letterCase.enabled}
                           testIdPrefix="letter-case-mode"
@@ -1929,6 +1942,7 @@ export function ControlPanelModal({
                         />
                         <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
                           label="Кількість варіантів"
+                          hint="Авто: 3 варіанти для 3+, 4 варіанти для 4+"
                           value={settings.letterCase.choiceCount}
                           disabled={!settings.letterCase.enabled}
                           testIdPrefix="letter-case-choices"
@@ -1978,6 +1992,7 @@ export function ControlPanelModal({
                         />
                         <SegmentedChoice<LetterPoolMode>
                           label="Набір літер"
+                          hint="Авто: базові для 3+, усі 33 для 4+"
                           value={settings.letterCase.pool}
                           disabled={!settings.letterCase.enabled}
                           testIdPrefix="letter-case-pool"
@@ -2031,6 +2046,7 @@ export function ControlPanelModal({
                         />
                         <SegmentedChoice<HearLetterModeSetting>
                           label="Режим"
+                          hint="Авто: чергує літери (65%) і слова (35%)"
                           value={settings.hearLetter.mode}
                           disabled={!settings.hearLetter.enabled}
                           testIdPrefix="hear-letter-mode"
@@ -2048,6 +2064,7 @@ export function ControlPanelModal({
                         />
                         <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
                           label="Кількість варіантів"
+                          hint="Авто: 3 варіанти для 3+, 4 варіанти для 4+"
                           value={settings.hearLetter.choiceCount}
                           disabled={!settings.hearLetter.enabled}
                           testIdPrefix="hear-letter-choices"
@@ -2067,6 +2084,7 @@ export function ControlPanelModal({
                         />
                         <SegmentedChoice<LetterPoolMode>
                           label="Набір літер"
+                          hint="Авто: базові для 3+, усі 33 для 4+"
                           value={settings.hearLetter.pool}
                           disabled={!settings.hearLetter.enabled}
                           testIdPrefix="hear-letter-pool"
@@ -2289,6 +2307,22 @@ export function ControlPanelModal({
                                 door: {
                                   ...settings.door,
                                   knocksEnabled: !settings.door.knocksEnabled,
+                                },
+                              })
+                            }
+                          />
+                          <ToggleRow
+                            testId="toggle-door-strict-knocks"
+                            label="Точний підрахунок стуків"
+                            hint="Якщо постукати забагато разів — помилка, коротка пауза й спроба з нуля"
+                            enabled={settings.door.strictKnockCount}
+                            disabled={!settings.door.knocksEnabled}
+                            onToggle={() =>
+                              applyChange({
+                                ...settings,
+                                door: {
+                                  ...settings.door,
+                                  strictKnockCount: !settings.door.strictKnockCount,
                                 },
                               })
                             }

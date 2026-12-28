@@ -6,6 +6,7 @@ import {
   RETURN_GIFT_NAMES,
   TREATS,
   UKRAINIAN_ALPHABET,
+  getLetterVariants,
   getTreatById,
   inflectByGender,
 } from '../src/game/data';
@@ -102,6 +103,8 @@ for (const msg of [
   'Ой, це інша літера! Поглянь, на яку літеру починається частування!',
   'Ой, це інше число! Порахуй частування для гостя!',
   'Тук-тук! Двері відчиняються!',
+  'Ой, забагато стуків! Трошки почекай і постукай знову.',
+  'Постукай у двері рівно стільки разів і зачекай!',
 ]) {
   addSplitString(msg, 'ui_fixed');
 }
@@ -109,9 +112,7 @@ for (const msg of [
 // 2. All 33 Ukrainian letters & 99 alphabet words
 for (const info of UKRAINIAN_ALPHABET) {
   const spokenLetter = spokenLetterLabel(info.letter);
-  const words = [info.word];
-  if (info.secondWord) words.push(info.secondWord.word);
-  if (info.thirdWord) words.push(info.thirdWord.word);
+  const words = getLetterVariants(info).map((v) => v.word);
 
   if (info.letter === 'Ь') {
     add('М’який знак.', 'letter');
@@ -298,6 +299,25 @@ addAll(
   ],
   'literacy'
 );
+
+// 10. A1, A2, A9: Missing letter, letter case, hear letter (+ standalone letter names)
+addAll(
+  [
+    'Яка літера сховалася у слові?',
+    'Збери всі пари великих і малих літер відповідно!',
+    'Збери всі пари малих і великих літер відповідно!',
+    'Знайди малу сестричку для цієї великої літери!',
+    'Знайди велику сестричку для цієї малої літери!',
+    'Усі пари знайдено!',
+    'Послухай слово і знайди потрібну картинку!',
+    'Послухай і знайди потрібну літеру!',
+  ],
+  'literacy_v2'
+);
+for (const info of UKRAINIAN_ALPHABET) {
+  add(spokenLetterLabel(info.letter), 'letter_solo');
+}
+
 for (const animal of ANIMALS) {
   add(animal.shortName, 'animal');
 }

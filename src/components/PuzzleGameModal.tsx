@@ -1,6 +1,7 @@
 import React from 'react';
 import { Eye, EyeOff, RotateCcw, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import {
+  CircleSeamDef,
   JigsawEdges,
   MemoryItem,
   PiecePosition,
@@ -10,11 +11,17 @@ import {
   centerPositionsInTable,
   countUniqueGroups,
   createInitialScatteredPositions,
+  createInitialScatteredPositionsForSpecs,
   findTopPieceAtPoint,
+  generateCirclePuzzleLayout,
   generateJigsawEdges,
+  generateTrianglePuzzleLayout,
+  getTriangleLineCountForPieces,
   keepLastSinglePiecesOnTop,
   snapAndMergeGroup,
+  snapAndMergeGroupByNeighbors,
   snapGroupToBoardOrigin,
+  snapGroupToBoardOriginBySpecs,
 } from '../game/puzzles';
 import {
   clearPuzzleDraft,
@@ -44,13 +51,21 @@ interface PieceGeometry {
   col: number;
   origX: number;
   origY: number;
+  w: number;
+  h: number;
+  neighbors: number[];
   edges: JigsawEdges;
   path: string;
+  outerBorderPath2d: Path2D | null;
   rightSeamPath: string | null;
   bottomSeamPath: string | null;
   path2d: Path2D | null;
   rightSeamPath2d: Path2D | null;
   bottomSeamPath2d: Path2D | null;
+}
+
+interface CircleSeamGeometry extends CircleSeamDef {
+  path2d: Path2D | null;
 }
 
 interface GroupBounds {
@@ -60,11 +75,29 @@ interface GroupBounds {
   boxH: number;
 }
 
+interface SeamSparkle {
+  x: number;
+  y: number;
+  size: number;
+  angleDeg: number;
+  delayMs: number;
+}
+
 interface GoldenSeam {
   key: string;
   anchorPieceId: number;
   path: string;
   token: number;
+  sparkles?: readonly SeamSparkle[];
+  isSeat?: boolean;
+}
+
+interface CompletionSweepState {
+  token: number;
+  angleDeg: number;
+  startDelayMs: number;
+  durationMs: number;
+  sparkles: readonly SeamSparkle[];
 }
 
 interface ActiveDrag {
@@ -90,6 +123,103 @@ interface ActiveDrag {
 function makePath2D(d: string): Path2D | null {
   if (typeof Path2D === 'undefined') return null;
   return new Path2D(d);
+}
+
+let cachedMeasurePathEl: SVGPathElement | null = null;
+function sampleSeamSparkles(
+  pathD: string,
+  count: number,
+  seedOffset: number = 0
+): SeamSparkle[] {
+  if (typeof document === 'undefined' || count <= 0) return [];
+  try {
+    if (!cachedMeasurePathEl) {
+      cachedMeasurePathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    }
+    cachedMeasurePathEl.setAttribute('d', pathD);
+    const len = cachedMeasurePathEl.getTotalLength();
+    if (!Number.isFinite(len) || len < 14) return [];
+    const results: SeamSparkle[] = [];
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 0.5 : (i + 1) / (count + 1);
+      const dist = len * t;
+      const p = cachedMeasurePathEl.getPointAtLength(dist);
+      const p2 = cachedMeasurePathEl.getPointAtLength(Math.min(len, dist + 2));
+      const p1 = cachedMeasurePathEl.getPointAtLength(Math.max(0, dist - 2));
+      const angleDeg = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI;
+      results.push({
+        x: p.x,
+        y: p.y,
+        size: count === 1 ? 15 : i % 2 === 0 ? 14 : 11,
+        angleDeg,
+        delayMs: ((i + seedOffset) % 4) * 55,
+      });
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+
+function computeLockedGroupIds(
+  showHint: boolean,
+  completed: boolean,
+  positions: readonly PiecePosition[],
+  groupIds: readonly number[],
+  pieceGeoms: readonly PieceGeometry[],
+  isCircles: boolean,
+  cols: number,
+  cellW: number,
+  cellH: number,
+  solvedOriginX: number,
+  solvedOriginY: number
+): Set<number> {
+  const locked = new Set<number>();
+  if (!showHint || completed || positions.length === 0 || pieceGeoms.length === 0) {
+    return locked;
+  }
+  const tol = 3.5;
+  const aligned = new Map<number, boolean>();
+  for (let id = 0; id < groupIds.length; id++) {
+    const gId = groupIds[id];
+    if (aligned.get(gId) === false) continue;
+    const pos = positions[id];
+    if (!pos) continue;
+    const g = pieceGeoms[id];
+    const expectedX = isCircles
+      ? solvedOriginX + (g ? g.origX : 0)
+      : solvedOriginX + (id % cols) * cellW;
+    const expectedY = isCircles
+      ? solvedOriginY + (g ? g.origY : 0)
+      : solvedOriginY + Math.floor(id / cols) * cellH;
+    const ok = Math.hypot(pos.x - expectedX, pos.y - expectedY) <= tol;
+    aligned.set(gId, ok);
+  }
+  for (const [gId, ok] of aligned.entries()) {
+    if (ok) locked.add(gId);
+  }
+  return locked;
+}
+
+function orderGroupsWithLockedBottom(
+  groupOrder: readonly number[],
+  groupIds: readonly number[],
+  lockedGroupIds: ReadonlySet<number>,
+  maxSingles: number = 3
+): number[] {
+  if (lockedGroupIds.size === 0) {
+    return keepLastSinglePiecesOnTop(groupOrder, groupIds, maxSingles);
+  }
+  const locked: number[] = [];
+  const unlocked: number[] = [];
+  for (let i = 0; i < groupOrder.length; i++) {
+    const gId = groupOrder[i];
+    if (lockedGroupIds.has(gId)) locked.push(gId);
+    else unlocked.push(gId);
+  }
+  const unlockedIds = groupIds.filter((gId) => !lockedGroupIds.has(gId));
+  const orderedUnlocked = keepLastSinglePiecesOnTop(unlocked, unlockedIds, maxSingles);
+  return [...locked, ...orderedUnlocked];
 }
 
 function getFallbackNativeSize(
@@ -145,6 +275,7 @@ function computeBoardSize(
 function computeGroupBounds(
   memberIds: readonly number[],
   positions: readonly PiecePosition[],
+  pieceGeoms: readonly PieceGeometry[],
   cellW: number,
   cellH: number,
   groupPad: number
@@ -154,11 +285,15 @@ function computeGroupBounds(
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (let i = 0; i < memberIds.length; i++) {
-    const p = positions[memberIds[i]];
+    const id = memberIds[i];
+    const p = positions[id];
+    const g = pieceGeoms[id];
+    const pw = g ? g.w : cellW;
+    const ph = g ? g.h : cellH;
     if (p.x < minX) minX = p.x;
     if (p.y < minY) minY = p.y;
-    if (p.x + cellW > maxX) maxX = p.x + cellW;
-    if (p.y + cellH > maxY) maxY = p.y + cellH;
+    if (p.x + pw > maxX) maxX = p.x + pw;
+    if (p.y + ph > maxY) maxY = p.y + ph;
   }
   const boxX = Math.floor(minX - groupPad);
   const boxY = Math.floor(minY - groupPad);
@@ -183,6 +318,8 @@ function paintGroupCanvas(params: {
   groupIds: readonly number[];
   groupId: number;
   pieceGeoms: readonly PieceGeometry[];
+  isCircles: boolean;
+  circleSeams: readonly CircleSeamGeometry[] | null;
   bounds: GroupBounds;
   lifted: boolean;
 }) {
@@ -202,6 +339,8 @@ function paintGroupCanvas(params: {
     groupIds,
     groupId,
     pieceGeoms,
+    isCircles,
+    circleSeams,
     bounds,
     lifted,
   } = params;
@@ -243,16 +382,32 @@ function paintGroupCanvas(params: {
     sCtx.save();
     sCtx.translate(tx, ty);
     if (g.path2d) {
-      sCtx.fill(g.path2d);
+      if (isCircles) sCtx.fill(g.path2d, 'evenodd');
+      else sCtx.fill(g.path2d);
     }
-    // Bridge merged interior seams solidly so no 0.5px anti-alias hairlines ever appear
-    if (g.col + 1 < cols && groupIds[id + 1] === groupId && g.rightSeamPath2d) {
-      sCtx.stroke(g.rightSeamPath2d);
-    }
-    if (g.row + 1 < rows && groupIds[id + cols] === groupId && g.bottomSeamPath2d) {
-      sCtx.stroke(g.bottomSeamPath2d);
+    if (!isCircles) {
+      // Bridge merged interior seams solidly so no 0.5px anti-alias hairlines ever appear
+      if (g.col + 1 < cols && groupIds[id + 1] === groupId && g.rightSeamPath2d) {
+        sCtx.stroke(g.rightSeamPath2d);
+      }
+      if (g.row + 1 < rows && groupIds[id + cols] === groupId && g.bottomSeamPath2d) {
+        sCtx.stroke(g.bottomSeamPath2d);
+      }
     }
     sCtx.restore();
+  }
+
+  if (isCircles && circleSeams) {
+    for (let i = 0; i < circleSeams.length; i++) {
+      const s = circleSeams[i];
+      if (!s.path2d || groupIds[s.a] !== groupId || groupIds[s.b] !== groupId) continue;
+      const g = pieceGeoms[s.a];
+      const pos = positions[s.a];
+      sCtx.save();
+      sCtx.translate(pos.x - boxX - g.origX, pos.y - boxY - g.origY);
+      sCtx.stroke(s.path2d);
+      sCtx.restore();
+    }
   }
 
   // Fill the entire merged silhouette with one aligned blit of the pre-scaled board image
@@ -301,82 +456,126 @@ function paintGroupCanvas(params: {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Interior merged seams
-  ctx.strokeStyle = 'rgba(59, 40, 30, 0.14)';
-  ctx.lineWidth = 1.05;
-  for (let i = 0; i < memberIds.length; i++) {
-    const id = memberIds[i];
-    const g = pieceGeoms[id];
-    const pos = positions[id];
-    const tx = pos.x - boxX - g.origX;
-    const ty = pos.y - boxY - g.origY;
-    const mergedRight = g.col + 1 < cols && groupIds[id + 1] === groupId;
-    const mergedBottom = g.row + 1 < rows && groupIds[id + cols] === groupId;
-    if (!mergedRight && !mergedBottom) continue;
-
-    ctx.save();
-    ctx.translate(tx, ty);
-    if (mergedRight && g.rightSeamPath2d) ctx.stroke(g.rightSeamPath2d);
-    if (mergedBottom && g.bottomSeamPath2d) ctx.stroke(g.bottomSeamPath2d);
-    ctx.restore();
-  }
-
-  // Outer perimeter edges
-  ctx.strokeStyle = lifted ? '#E9961A' : 'rgba(59, 40, 30, 0.44)';
-  ctx.lineWidth = lifted ? 2.4 : 1.7;
-  for (let i = 0; i < memberIds.length; i++) {
-    const id = memberIds[i];
-    const g = pieceGeoms[id];
-    const pos = positions[id];
-    const tx = pos.x - boxX - g.origX;
-    const ty = pos.y - boxY - g.origY;
-
-    ctx.save();
-    ctx.translate(tx, ty);
-
-    // Right edge (if not merged with right neighbor)
-    if (g.col === cols - 1) {
-      ctx.beginPath();
-      ctx.moveTo(g.origX + cellW, g.origY);
-      ctx.lineTo(g.origX + cellW, g.origY + cellH);
-      ctx.stroke();
-    } else if (groupIds[id + 1] !== groupId && g.rightSeamPath2d) {
-      ctx.stroke(g.rightSeamPath2d);
+  if (isCircles && circleSeams) {
+    // Interior merged seams
+    ctx.strokeStyle = 'rgba(59, 40, 30, 0.14)';
+    ctx.lineWidth = 1.05;
+    for (let i = 0; i < circleSeams.length; i++) {
+      const s = circleSeams[i];
+      if (!s.path2d || groupIds[s.a] !== groupId || groupIds[s.b] !== groupId) continue;
+      const g = pieceGeoms[s.a];
+      const pos = positions[s.a];
+      ctx.save();
+      ctx.translate(pos.x - boxX - g.origX, pos.y - boxY - g.origY);
+      ctx.stroke(s.path2d);
+      ctx.restore();
     }
 
-    // Bottom edge (if not merged with bottom neighbor)
-    if (g.row === rows - 1) {
-      ctx.beginPath();
-      ctx.moveTo(g.origX, g.origY + cellH);
-      ctx.lineTo(g.origX + cellW, g.origY + cellH);
-      ctx.stroke();
-    } else if (groupIds[id + cols] !== groupId && g.bottomSeamPath2d) {
-      ctx.stroke(g.bottomSeamPath2d);
+    // Outer perimeter edges (unmerged interior seams + outer board border edges)
+    ctx.strokeStyle = lifted ? '#E9961A' : 'rgba(59, 40, 30, 0.44)';
+    ctx.lineWidth = lifted ? 2.4 : 1.7;
+    for (let i = 0; i < circleSeams.length; i++) {
+      const s = circleSeams[i];
+      if (!s.path2d) continue;
+      const aIn = groupIds[s.a] === groupId;
+      const bIn = groupIds[s.b] === groupId;
+      if (aIn === bIn) continue;
+      const anchor = aIn ? s.a : s.b;
+      const g = pieceGeoms[anchor];
+      const pos = positions[anchor];
+      ctx.save();
+      ctx.translate(pos.x - boxX - g.origX, pos.y - boxY - g.origY);
+      ctx.stroke(s.path2d);
+      ctx.restore();
+    }
+    for (let i = 0; i < memberIds.length; i++) {
+      const id = memberIds[i];
+      const g = pieceGeoms[id];
+      if (!g.outerBorderPath2d) continue;
+      const pos = positions[id];
+      ctx.save();
+      ctx.translate(pos.x - boxX - g.origX, pos.y - boxY - g.origY);
+      ctx.stroke(g.outerBorderPath2d);
+      ctx.restore();
+    }
+  } else {
+    // Interior merged seams
+    ctx.strokeStyle = 'rgba(59, 40, 30, 0.14)';
+    ctx.lineWidth = 1.05;
+    for (let i = 0; i < memberIds.length; i++) {
+      const id = memberIds[i];
+      const g = pieceGeoms[id];
+      const pos = positions[id];
+      const tx = pos.x - boxX - g.origX;
+      const ty = pos.y - boxY - g.origY;
+      const mergedRight = g.col + 1 < cols && groupIds[id + 1] === groupId;
+      const mergedBottom = g.row + 1 < rows && groupIds[id + cols] === groupId;
+      if (!mergedRight && !mergedBottom) continue;
+
+      ctx.save();
+      ctx.translate(tx, ty);
+      if (mergedRight && g.rightSeamPath2d) ctx.stroke(g.rightSeamPath2d);
+      if (mergedBottom && g.bottomSeamPath2d) ctx.stroke(g.bottomSeamPath2d);
+      ctx.restore();
     }
 
-    // Left edge (only draw if border or left neighbor is in another group)
-    if (g.col === 0) {
-      ctx.beginPath();
-      ctx.moveTo(g.origX, g.origY);
-      ctx.lineTo(g.origX, g.origY + cellH);
-      ctx.stroke();
-    } else if (groupIds[id - 1] !== groupId) {
-      const leftSeam = pieceGeoms[id - 1].rightSeamPath2d;
-      if (leftSeam) ctx.stroke(leftSeam);
-    }
+    // Outer perimeter edges
+    ctx.strokeStyle = lifted ? '#E9961A' : 'rgba(59, 40, 30, 0.44)';
+    ctx.lineWidth = lifted ? 2.4 : 1.7;
+    for (let i = 0; i < memberIds.length; i++) {
+      const id = memberIds[i];
+      const g = pieceGeoms[id];
+      const pos = positions[id];
+      const tx = pos.x - boxX - g.origX;
+      const ty = pos.y - boxY - g.origY;
 
-    // Top edge (only draw if border or top neighbor is in another group)
-    if (g.row === 0) {
-      ctx.beginPath();
-      ctx.moveTo(g.origX, g.origY);
-      ctx.lineTo(g.origX + cellW, g.origY);
-      ctx.stroke();
-    } else if (groupIds[id - cols] !== groupId) {
-      const topSeam = pieceGeoms[id - cols].bottomSeamPath2d;
-      if (topSeam) ctx.stroke(topSeam);
-    }
+      ctx.save();
+      ctx.translate(tx, ty);
 
-    ctx.restore();
+      // Right edge (if not merged with right neighbor)
+      if (g.col === cols - 1) {
+        ctx.beginPath();
+        ctx.moveTo(g.origX + cellW, g.origY);
+        ctx.lineTo(g.origX + cellW, g.origY + cellH);
+        ctx.stroke();
+      } else if (groupIds[id + 1] !== groupId && g.rightSeamPath2d) {
+        ctx.stroke(g.rightSeamPath2d);
+      }
+
+      // Bottom edge (if not merged with bottom neighbor)
+      if (g.row === rows - 1) {
+        ctx.beginPath();
+        ctx.moveTo(g.origX, g.origY + cellH);
+        ctx.lineTo(g.origX + cellW, g.origY + cellH);
+        ctx.stroke();
+      } else if (groupIds[id + cols] !== groupId && g.bottomSeamPath2d) {
+        ctx.stroke(g.bottomSeamPath2d);
+      }
+
+      // Left edge (only draw if border or left neighbor is in another group)
+      if (g.col === 0) {
+        ctx.beginPath();
+        ctx.moveTo(g.origX, g.origY);
+        ctx.lineTo(g.origX, g.origY + cellH);
+        ctx.stroke();
+      } else if (groupIds[id - 1] !== groupId) {
+        const leftSeam = pieceGeoms[id - 1].rightSeamPath2d;
+        if (leftSeam) ctx.stroke(leftSeam);
+      }
+
+      // Top edge (only draw if border or top neighbor is in another group)
+      if (g.row === 0) {
+        ctx.beginPath();
+        ctx.moveTo(g.origX, g.origY);
+        ctx.lineTo(g.origX + cellW, g.origY);
+        ctx.stroke();
+      } else if (groupIds[id - cols] !== groupId) {
+        const topSeam = pieceGeoms[id - cols].bottomSeamPath2d;
+        if (topSeam) ctx.stroke(topSeam);
+      }
+
+      ctx.restore();
+    }
   }
 
   ctx.restore();
@@ -384,9 +583,15 @@ function paintGroupCanvas(params: {
 
 interface GoldenSeamPathsProps {
   paths: readonly string[];
+  sparkles?: readonly SeamSparkle[];
+  subtle?: boolean;
 }
 
-const GoldenSeamPaths = React.memo(function GoldenSeamPaths({ paths }: GoldenSeamPathsProps) {
+const GoldenSeamPaths = React.memo(function GoldenSeamPaths({
+  paths,
+  sparkles,
+  subtle = false,
+}: GoldenSeamPathsProps) {
   return (
     <>
       {paths.map((d, idx) => (
@@ -394,29 +599,273 @@ const GoldenSeamPaths = React.memo(function GoldenSeamPaths({ paths }: GoldenSea
           <path
             d={d}
             fill="none"
-            stroke="#FFB300"
-            strokeOpacity={0.28}
-            strokeWidth={14}
+            stroke="#FF9800"
+            strokeOpacity={subtle ? 0.16 : 0.24}
+            strokeWidth={subtle ? 16 : 22}
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
           <path
             d={d}
             fill="none"
             stroke="#FFD54F"
-            strokeOpacity={0.74}
-            strokeWidth={6.5}
+            strokeOpacity={subtle ? 0.48 : 0.64}
+            strokeWidth={subtle ? 8 : 11}
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
           <path
             d={d}
             fill="none"
-            stroke="#FFF8D6"
-            strokeWidth={2.4}
+            stroke="#FFE57F"
+            strokeOpacity={subtle ? 0.78 : 0.92}
+            strokeWidth={subtle ? 3.8 : 5.2}
             strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d={d}
+            pathLength={100}
+            fill="none"
+            stroke="#FFFDF2"
+            strokeWidth={subtle ? 2.2 : 2.9}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={subtle ? '26 150' : '36 140'}
+            className="animate-gold-seam-shimmer"
           />
         </React.Fragment>
       ))}
+      {sparkles &&
+        sparkles.map((sp, idx) => {
+          const r = sp.size;
+          const inner = r * 0.22;
+          const rayLen = r * 1.45;
+          const rayStart = r * 0.42;
+          return (
+            <g key={`sp-${idx}`} transform={`translate(${sp.x.toFixed(1)}, ${sp.y.toFixed(1)}) rotate(${sp.angleDeg.toFixed(1)})`}>
+              <g
+                className="animate-gold-ray-burst"
+                style={{ animationDelay: `${sp.delayMs}ms` }}
+              >
+                {[0, 45, 90, 135, 180, 225, 270, 315].map((deg, rIdx) => {
+                  const rad = (deg * Math.PI) / 180;
+                  const mult = rIdx % 2 === 0 ? 1 : 0.72;
+                  const x1 = Math.cos(rad) * rayStart;
+                  const y1 = Math.sin(rad) * rayStart;
+                  const x2 = Math.cos(rad) * (rayLen * mult);
+                  const y2 = Math.sin(rad) * (rayLen * mult);
+                  return (
+                    <line
+                      key={deg}
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={rIdx % 2 === 0 ? '#FFF6C2' : '#FFD54F'}
+                      strokeOpacity={rIdx % 2 === 0 ? 0.92 : 0.75}
+                      strokeWidth={rIdx % 2 === 0 ? 2.2 : 1.6}
+                      strokeLinecap="round"
+                    />
+                  );
+                })}
+              </g>
+              <g
+                className="animate-gold-sparkle"
+                style={{ animationDelay: `${sp.delayMs}ms` }}
+              >
+                <path
+                  d={`M 0 ${-r} L ${inner} ${-inner} L ${r} 0 L ${inner} ${inner} L 0 ${r} L ${-inner} ${inner} L ${-r} 0 L ${-inner} ${-inner} Z`}
+                  fill="#FFFDF0"
+                  stroke="#FFD54F"
+                  strokeWidth={0.9}
+                  strokeLinejoin="round"
+                />
+              </g>
+            </g>
+          );
+        })}
     </>
+  );
+});
+
+interface CompletionSeamSweepProps {
+  paths: readonly string[];
+  boardW: number;
+  boardH: number;
+  sweep: CompletionSweepState;
+}
+
+const CompletionSeamSweep = React.memo(function CompletionSeamSweep({
+  paths,
+  boardW,
+  boardH,
+  sweep,
+}: CompletionSeamSweepProps) {
+  const cx = boardW / 2;
+  const cy = boardH / 2;
+  const diag = Math.hypot(boardW, boardH);
+  const bandW = Math.max(150, diag * 0.36);
+  const bandH = diag + 160;
+  const xStart = -(diag / 2 + bandW * 0.65);
+  const xEnd = diag / 2 + bandW * 0.65;
+  const maskId = `puzzle-sweep-mask-${sweep.token}`;
+  const gradId = `puzzle-sweep-grad-${sweep.token}`;
+  const beginRef = React.useRef<SVGGElement | null>(null);
+
+  React.useEffect(() => {
+    const el = beginRef.current;
+    if (!el) return;
+    let rafId = 0;
+    const startAt = performance.now() + sweep.startDelayMs;
+    const easeInOut = (t: number) =>
+      t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+    const tick = (now: number) => {
+      const raw = (now - startAt) / sweep.durationMs;
+      if (raw <= 0) {
+        el.setAttribute('transform', `translate(${xStart.toFixed(1)}, 0)`);
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      const eased = easeInOut(Math.min(1, raw));
+      const tx = xStart + (xEnd - xStart) * eased;
+      el.setAttribute('transform', `translate(${tx.toFixed(1)}, 0)`);
+      if (raw < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    el.setAttribute('transform', `translate(${xStart.toFixed(1)}, 0)`);
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [sweep.startDelayMs, sweep.durationMs, xStart, xEnd]);
+
+  return (
+    <svg
+      width={boardW}
+      height={boardH}
+      viewBox={`0 0 ${boardW} ${boardH}`}
+      data-testid="completion-seam-sweep"
+      className="absolute inset-0 w-full h-full overflow-hidden rounded-[14px] pointer-events-none"
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#000000" />
+          <stop offset="22%" stopColor="#555555" />
+          <stop offset="44%" stopColor="#FFFFFF" />
+          <stop offset="56%" stopColor="#FFFFFF" />
+          <stop offset="78%" stopColor="#555555" />
+          <stop offset="100%" stopColor="#000000" />
+        </linearGradient>
+        <mask
+          id={maskId}
+          maskUnits="userSpaceOnUse"
+          x={0}
+          y={0}
+          width={boardW}
+          height={boardH}
+        >
+          <g transform={`translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${sweep.angleDeg.toFixed(2)})`}>
+            <g ref={beginRef} transform={`translate(${xStart.toFixed(1)}, 0)`}>
+              <rect
+                x={(-bandW / 2).toFixed(1)}
+                y={(-bandH / 2).toFixed(1)}
+                width={bandW.toFixed(1)}
+                height={bandH.toFixed(1)}
+                fill={`url(#${gradId})`}
+              />
+            </g>
+          </g>
+        </mask>
+      </defs>
+
+      <g mask={`url(#${maskId})`}>
+        {paths.map((d, idx) => (
+          <path
+            key={`aura-${idx}`}
+            d={d}
+            fill="none"
+            stroke="#FF9800"
+            strokeOpacity={0.34}
+            strokeWidth={18}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
+        {paths.map((d, idx) => (
+          <path
+            key={`mid-${idx}`}
+            d={d}
+            fill="none"
+            stroke="#FFD54F"
+            strokeOpacity={0.82}
+            strokeWidth={8.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
+        {paths.map((d, idx) => (
+          <path
+            key={`core-${idx}`}
+            d={d}
+            fill="none"
+            stroke="#FFFDF2"
+            strokeOpacity={0.98}
+            strokeWidth={3.1}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
+      </g>
+
+      {sweep.sparkles.map((sp, idx) => {
+        const r = sp.size;
+        const inner = r * 0.22;
+        const rayLen = r * 1.38;
+        const rayStart = r * 0.42;
+        return (
+          <g
+            key={`sw-sp-${idx}`}
+            transform={`translate(${sp.x.toFixed(1)}, ${sp.y.toFixed(1)}) rotate(${sp.angleDeg.toFixed(1)})`}
+          >
+            <g
+              className="animate-gold-ray-burst"
+              style={{ animationDelay: `${sp.delayMs}ms` }}
+            >
+              {[0, 45, 90, 135, 180, 225, 270, 315].map((deg, rIdx) => {
+                const rad = (deg * Math.PI) / 180;
+                const mult = rIdx % 2 === 0 ? 1 : 0.72;
+                return (
+                  <line
+                    key={deg}
+                    x1={Math.cos(rad) * rayStart}
+                    y1={Math.sin(rad) * rayStart}
+                    x2={Math.cos(rad) * (rayLen * mult)}
+                    y2={Math.sin(rad) * (rayLen * mult)}
+                    stroke={rIdx % 2 === 0 ? '#FFF6C2' : '#FFD54F'}
+                    strokeOpacity={rIdx % 2 === 0 ? 0.9 : 0.72}
+                    strokeWidth={rIdx % 2 === 0 ? 2 : 1.4}
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+            </g>
+            <g
+              className="animate-gold-sparkle"
+              style={{ animationDelay: `${sp.delayMs}ms` }}
+            >
+              <path
+                d={`M 0 ${-r} L ${inner} ${-inner} L ${r} 0 L ${inner} ${inner} L 0 ${r} L ${-inner} ${inner} L ${-r} 0 L ${-inner} ${-inner} Z`}
+                fill="#FFFDF0"
+                stroke="#FFD54F"
+                strokeWidth={0.85}
+                strokeLinejoin="round"
+              />
+            </g>
+          </g>
+        );
+      })}
+    </svg>
   );
 });
 
@@ -426,6 +875,8 @@ interface PuzzleGroupLayerProps {
   positions: readonly PiecePosition[];
   groupIds: readonly number[];
   pieceGeoms: readonly PieceGeometry[];
+  isCircles: boolean;
+  circleSeams: readonly CircleSeamGeometry[] | null;
   boardCanvas: HTMLCanvasElement | null;
   scratchCanvas: HTMLCanvasElement | null;
   boardW: number;
@@ -437,6 +888,7 @@ interface PuzzleGroupLayerProps {
   dpr: number;
   groupPad: number;
   zIndex: number;
+  locked?: boolean;
   registerGroupEl: (groupId: number, el: HTMLDivElement | null) => void;
   registerCanvasEl: (groupId: number, el: HTMLCanvasElement | null) => void;
 }
@@ -447,6 +899,8 @@ const PuzzleGroupLayer = React.memo(function PuzzleGroupLayer({
   positions,
   groupIds,
   pieceGeoms,
+  isCircles,
+  circleSeams,
   boardCanvas,
   scratchCanvas,
   boardW,
@@ -458,11 +912,12 @@ const PuzzleGroupLayer = React.memo(function PuzzleGroupLayer({
   dpr,
   groupPad,
   zIndex,
+  locked = false,
   registerGroupEl,
   registerCanvasEl,
 }: PuzzleGroupLayerProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
-  const bounds = computeGroupBounds(memberIds, positions, cellW, cellH, groupPad);
+  const bounds = computeGroupBounds(memberIds, positions, pieceGeoms, cellW, cellH, groupPad);
   const memberSig = memberIds.join(',');
 
   React.useLayoutEffect(() => {
@@ -484,6 +939,8 @@ const PuzzleGroupLayer = React.memo(function PuzzleGroupLayer({
       groupIds,
       groupId,
       pieceGeoms,
+      isCircles,
+      circleSeams,
       bounds,
       lifted: false,
     });
@@ -509,6 +966,7 @@ const PuzzleGroupLayer = React.memo(function PuzzleGroupLayer({
     <div
       ref={(el) => registerGroupEl(groupId, el)}
       data-group-id={groupId}
+      data-locked={locked ? 'true' : undefined}
       className="pointer-events-none"
       style={{
         position: 'absolute',
@@ -533,6 +991,7 @@ const PuzzleGroupLayer = React.memo(function PuzzleGroupLayer({
       />
       {memberIds.map((id) => {
         const pos = positions[id];
+        const g = pieceGeoms[id];
         return (
           <div
             key={id}
@@ -543,8 +1002,8 @@ const PuzzleGroupLayer = React.memo(function PuzzleGroupLayer({
               position: 'absolute',
               left: pos.x - bounds.boxX,
               top: pos.y - bounds.boxY,
-              width: cellW,
-              height: cellH,
+              width: g ? g.w : cellW,
+              height: g ? g.h : cellH,
             }}
           />
         );
@@ -559,12 +1018,12 @@ export function PuzzleGameModal({
   onComplete,
   onClose,
 }: PuzzleGameModalProps) {
-  const { cols, rows, pieces } = puzzle;
+  const { cols, rows } = puzzle;
+  const isCircles = puzzle.cutStyle === 'circles' || puzzle.cutStyle === 'triangles';
   const tableRef = React.useRef<HTMLDivElement | null>(null);
-  const [initialDraft] = React.useState(() => loadPuzzleDraft(puzzle.id, pieces));
   const hasReportedCompleteRef = React.useRef<boolean>(false);
-  const hasInitializedScatterRef = React.useRef<boolean>(initialDraft !== null);
-  const hasRestoredDraftRef = React.useRef<boolean>(initialDraft !== null);
+  const hasInitializedScatterRef = React.useRef<boolean>(false);
+  const hasRestoredDraftRef = React.useRef<boolean>(false);
   const scratchCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const hitCtxRef = React.useRef<CanvasRenderingContext2D | null>(null);
   const groupElMapRef = React.useRef<Map<number, HTMLDivElement>>(new Map());
@@ -639,8 +1098,8 @@ export function PuzzleGameModal({
   const dpr = React.useMemo(() => {
     if (typeof window === 'undefined') return 1;
     const raw = window.devicePixelRatio || 1;
-    return pieces >= 25 ? Math.min(raw, 1.5) : Math.min(raw, 2);
-  }, [pieces]);
+    return puzzle.pieces >= 25 ? Math.min(raw, 1.5) : Math.min(raw, 2);
+  }, [puzzle.pieces]);
 
   const snapRadius = React.useMemo(
     () => Math.max(16, Math.min(cellW, cellH) * 0.34),
@@ -648,22 +1107,65 @@ export function PuzzleGameModal({
   );
 
   const tabPadding = React.useMemo(
-    () => Math.max(14, Math.min(cellW, cellH) * 0.21 + 8),
-    [cellW, cellH]
+    () => (isCircles ? 12 : Math.max(14, Math.min(cellW, cellH) * 0.21 + 8)),
+    [isCircles, cellW, cellH]
   );
 
   // Tighter per-group canvas padding covering max tab protrusion (0.187 * minCell) + lifted shadow
   const groupPad = React.useMemo(
-    () => Math.ceil(Math.min(cellW, cellH) * 0.21 + 16),
-    [cellW, cellH]
+    () => (isCircles ? 14 : Math.ceil(Math.min(cellW, cellH) * 0.21 + 16)),
+    [isCircles, cellW, cellH]
   );
 
   const edgeList = React.useMemo(
-    () => generateJigsawEdges(cols, rows, puzzle.cutSeed ?? puzzle.id),
-    [cols, rows, puzzle.cutSeed, puzzle.id]
+    () => (isCircles ? [] : generateJigsawEdges(cols, rows, puzzle.cutSeed ?? puzzle.id)),
+    [isCircles, cols, rows, puzzle.cutSeed, puzzle.id]
+  );
+
+  const circleLayout = React.useMemo(
+    () =>
+      puzzle.cutStyle === 'circles'
+        ? generateCirclePuzzleLayout(boardW, boardH, puzzle.pieces, puzzle.cutSeed ?? puzzle.id)
+        : puzzle.cutStyle === 'triangles'
+          ? generateTrianglePuzzleLayout(
+              boardW,
+              boardH,
+              getTriangleLineCountForPieces(puzzle.pieces),
+              puzzle.cutSeed ?? puzzle.id
+            )
+          : null,
+    [puzzle.cutStyle, boardW, boardH, puzzle.pieces, puzzle.cutSeed, puzzle.id]
+  );
+
+  const circleSeams = React.useMemo<CircleSeamGeometry[] | null>(
+    () =>
+      circleLayout
+        ? circleLayout.seamPaths.map((s) => ({ ...s, path2d: makePath2D(s.path) }))
+        : null,
+    [circleLayout]
   );
 
   const pieceGeoms = React.useMemo<PieceGeometry[]>(() => {
+    if (isCircles && circleLayout) {
+      return circleLayout.pieces.map((p) => ({
+        id: p.id,
+        row: 0,
+        col: p.id,
+        origX: p.origX,
+        origY: p.origY,
+        w: p.w,
+        h: p.h,
+        neighbors: p.neighbors,
+        edges: { top: 0, right: 0, bottom: 0, left: 0 },
+        path: p.path,
+        outerBorderPath2d: p.outerBorderPath ? makePath2D(p.outerBorderPath) : null,
+        rightSeamPath: null,
+        bottomSeamPath: null,
+        path2d: makePath2D(p.path),
+        rightSeamPath2d: null,
+        bottomSeamPath2d: null,
+      }));
+    }
     const list: PieceGeometry[] = [];
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
@@ -680,14 +1182,23 @@ export function PuzzleGameModal({
           r + 1 < rows
             ? buildJigsawSeamPath(origX, origY, cellW, cellH, 'bottom', edges.bottom, edges.profiles?.bottom)
             : null;
+        const neighbors: number[] = [];
+        if (c > 0) neighbors.push(id - 1);
+        if (c + 1 < cols) neighbors.push(id + 1);
+        if (r > 0) neighbors.push(id - cols);
+        if (r + 1 < rows) neighbors.push(id + cols);
         list.push({
           id,
           row: r,
           col: c,
           origX,
           origY,
+          w: cellW,
+          h: cellH,
+          neighbors,
           edges,
           path,
+          outerBorderPath2d: null,
           rightSeamPath,
           bottomSeamPath,
           path2d: makePath2D(path),
@@ -697,7 +1208,14 @@ export function PuzzleGameModal({
       }
     }
     return list;
-  }, [cols, rows, cellW, cellH, edgeList]);
+  }, [isCircles, circleLayout, cols, rows, cellW, cellH, edgeList]);
+
+  const pieces = isCircles ? pieceGeoms.length : puzzle.pieces;
+  const [initialDraft] = React.useState(() => loadPuzzleDraft(puzzle.id, pieces));
+  if (!hasInitializedScatterRef.current && initialDraft !== null) {
+    hasInitializedScatterRef.current = true;
+    hasRestoredDraftRef.current = true;
+  }
 
   // Load source image once per puzzle and smart-crop blank borders/frames for story illustrations
   const [loadedImage, setLoadedImage] = React.useState<LoadedPuzzleImage | null>(null);
@@ -816,15 +1334,22 @@ export function PuzzleGameModal({
   const [positions, setPositions] = React.useState<PiecePosition[]>(() =>
     initialDraft
       ? initialDraft.positions
-      : createInitialScatteredPositions(
-          cols,
-          rows,
-          tableSize.width,
-          tableSize.height,
-          cellW,
-          cellH,
-          tabPadding
-        )
+      : isCircles
+        ? createInitialScatteredPositionsForSpecs(
+            pieceGeoms,
+            tableSize.width,
+            tableSize.height,
+            tabPadding
+          )
+        : createInitialScatteredPositions(
+            cols,
+            rows,
+            tableSize.width,
+            tableSize.height,
+            cellW,
+            cellH,
+            tabPadding
+          )
   );
   const [groupIds, setGroupIds] = React.useState<number[]>(() =>
     initialDraft ? initialDraft.groupIds : Array.from({ length: pieces }, (_, i) => i)
@@ -843,6 +1368,7 @@ export function PuzzleGameModal({
   const [completedOrigin, setCompletedOrigin] = React.useState<PiecePosition | null>(null);
   const [centerArrived, setCenterArrived] = React.useState<boolean>(false);
   const [showCompleteBanner, setShowCompleteBanner] = React.useState<boolean>(false);
+  const [completionSweep, setCompletionSweep] = React.useState<CompletionSweepState | null>(null);
 
   const prevSizeRef = React.useRef<{ w: number; h: number; cellW: number; cellH: number }>({
     w: initialDraft ? initialDraft.tableW : tableSize.width,
@@ -864,8 +1390,10 @@ export function PuzzleGameModal({
       return;
     }
 
-    const noPiecesMergedYet = !completed && countUniqueGroups(groupIds) === pieces;
+    const sizeMismatch = positions.length !== pieces;
+    const noPiecesMergedYet = !completed && (sizeMismatch || countUniqueGroups(groupIds) === pieces);
     if (
+      sizeMismatch ||
       !hasInitializedScatterRef.current ||
       (!hasRestoredDraftRef.current &&
         cellChanged &&
@@ -875,16 +1403,27 @@ export function PuzzleGameModal({
     ) {
       hasInitializedScatterRef.current = true;
       prevSizeRef.current = { w: tableSize.width, h: tableSize.height, cellW, cellH };
+      if (sizeMismatch) {
+        setGroupIds(Array.from({ length: pieces }, (_, i) => i));
+        setGroupOrder(Array.from({ length: pieces }, (_, i) => i));
+      }
       setPositions(
-        createInitialScatteredPositions(
-          cols,
-          rows,
-          tableSize.width,
-          tableSize.height,
-          cellW,
-          cellH,
-          tabPadding
-        )
+        isCircles
+          ? createInitialScatteredPositionsForSpecs(
+              pieceGeoms,
+              tableSize.width,
+              tableSize.height,
+              tabPadding
+            )
+          : createInitialScatteredPositions(
+              cols,
+              rows,
+              tableSize.width,
+              tableSize.height,
+              cellW,
+              cellH,
+              tabPadding
+            )
       );
       return;
     }
@@ -899,23 +1438,34 @@ export function PuzzleGameModal({
           pieceGeoms.map((g) => ({ x: g.origX, y: g.origY })),
           tableSize.width,
           tableSize.height,
-          cellW,
-          cellH
+          isCircles ? boardW : cellW,
+          isCircles ? boardH : cellH
         );
       }
       const anchorByGroup = new Map<number, { pieceId: number; x: number; y: number }>();
       cur.forEach((p, idx) => {
         const gId = groupIds[idx];
+        const g = pieceGeoms[idx];
+        const pw = g ? g.w : cellW;
+        const ph = g ? g.h : cellH;
         if (!anchorByGroup.has(gId)) {
           anchorByGroup.set(gId, {
             pieceId: idx,
-            x: Math.min(Math.max(tabPadding, p.x * scaleX), Math.max(tabPadding, tableSize.width - tabPadding - cellW)),
-            y: Math.min(Math.max(tabPadding, p.y * scaleY), Math.max(tabPadding, tableSize.height - tabPadding - cellH)),
+            x: Math.min(Math.max(tabPadding, p.x * scaleX), Math.max(tabPadding, tableSize.width - tabPadding - pw)),
+            y: Math.min(Math.max(tabPadding, p.y * scaleY), Math.max(tabPadding, tableSize.height - tabPadding - ph)),
           });
         }
       });
       return cur.map((_, idx) => {
         const anchor = anchorByGroup.get(groupIds[idx])!;
+        if (isCircles) {
+          const aGeom = pieceGeoms[anchor.pieceId];
+          const g = pieceGeoms[idx];
+          return {
+            x: anchor.x + (g.origX - aGeom.origX),
+            y: anchor.y + (g.origY - aGeom.origY),
+          };
+        }
         const aRow = Math.floor(anchor.pieceId / cols);
         const aCol = anchor.pieceId % cols;
         const r = Math.floor(idx / cols);
@@ -926,7 +1476,7 @@ export function PuzzleGameModal({
         };
       });
     });
-  }, [tableSize.width, tableSize.height, cellW, cellH, cols, rows, pieces, tabPadding, completed, groupIds, pieceGeoms]);
+  }, [tableSize.width, tableSize.height, cellW, cellH, boardW, boardH, cols, rows, pieces, isCircles, tabPadding, completed, groupIds, positions.length, pieceGeoms]);
 
   // Escape closes the puzzle cleanly; block context menu & text selection while playing
   React.useEffect(() => {
@@ -1082,6 +1632,47 @@ export function PuzzleGameModal({
     }
   }, [completed, onComplete, puzzle.id, puzzle.pieces]);
 
+  const allSeamPaths = React.useMemo(() => {
+    if (isCircles && circleSeams) {
+      return circleSeams.map((s) => s.path);
+    }
+    const paths: string[] = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const id = r * cols + c;
+        const g = pieceGeoms[id];
+        if (!g) continue;
+        if (c + 1 < cols) {
+          paths.push(
+            buildJigsawSeamPath(
+              g.origX,
+              g.origY,
+              cellW,
+              cellH,
+              'right',
+              g.edges.right,
+              g.edges.profiles?.right
+            )
+          );
+        }
+        if (r + 1 < rows) {
+          paths.push(
+            buildJigsawSeamPath(
+              g.origX,
+              g.origY,
+              cellW,
+              cellH,
+              'bottom',
+              g.edges.bottom,
+              g.edges.profiles?.bottom
+            )
+          );
+        }
+      }
+    }
+    return paths;
+  }, [isCircles, circleSeams, rows, cols, pieceGeoms, cellW, cellH]);
+
   // Trigger smooth glide to center and wait 5 seconds before revealing the completion banner
   React.useEffect(() => {
     if (!completed) return;
@@ -1100,13 +1691,89 @@ export function PuzzleGameModal({
     };
   }, [completed]);
 
+  // Run full-puzzle golden seam glint sweep (1.5x slower) and repeat in a new random direction every 5s
+  React.useEffect(() => {
+    if (!completed || allSeamPaths.length === 0) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    if (prefersReduced) return;
+
+    let sweepClearTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastAngleDeg: number | null = null;
+    const durationMs = 3150;
+
+    const launchSweep = (startDelayMs: number) => {
+      let angleDeg = Math.random() * 360;
+      if (lastAngleDeg !== null) {
+        const diff = Math.abs(((angleDeg - lastAngleDeg + 540) % 360) - 180);
+        if (diff < 45) {
+          angleDeg = (lastAngleDeg + 75 + Math.random() * 210) % 360;
+        }
+      }
+      lastAngleDeg = angleDeg;
+
+      const rad = (angleDeg * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const cx = boardW / 2;
+      const cy = boardH / 2;
+      const diag = Math.hypot(boardW, boardH);
+      const bandW = Math.max(150, diag * 0.36);
+      const xStart = -(diag / 2 + bandW * 0.65);
+      const xEnd = diag / 2 + bandW * 0.65;
+
+      // Sample up to 10 twinkling seam sparkles timed to the passing golden wave crest
+      const maxSparkles = Math.min(10, Math.max(4, Math.round(allSeamPaths.length * 0.35)));
+      const stride = Math.max(1, Math.floor(allSeamPaths.length / maxSparkles));
+      const sparkles: SeamSparkle[] = [];
+      for (let i = 0; i < allSeamPaths.length && sparkles.length < maxSparkles; i += stride) {
+        const sampled = sampleSeamSparkles(allSeamPaths[i], 1, sparkles.length);
+        if (sampled.length === 0) continue;
+        const sp = sampled[0];
+        const proj = (sp.x - cx) * cos + (sp.y - cy) * sin;
+        const tNorm = Math.min(1, Math.max(0, (proj - xStart) / Math.max(1, xEnd - xStart)));
+        const uEase = tNorm < 0.5 ? Math.sqrt(tNorm / 2) : 1 - Math.sqrt((1 - tNorm) / 2);
+        sparkles.push({
+          ...sp,
+          size: sparkles.length % 2 === 0 ? 13 : 10,
+          delayMs: Math.max(0, Math.round(startDelayMs + uEase * durationMs - 140)),
+        });
+      }
+
+      seamTokenRef.current += 1;
+      const sweepToken = seamTokenRef.current;
+      setCompletionSweep({
+        token: sweepToken,
+        angleDeg,
+        startDelayMs,
+        durationMs,
+        sparkles,
+      });
+      if (sweepClearTimer) clearTimeout(sweepClearTimer);
+      sweepClearTimer = setTimeout(() => {
+        setCompletionSweep((prev) => (prev && prev.token === sweepToken ? null : prev));
+      }, startDelayMs + durationMs + 1350);
+    };
+
+    launchSweep(480);
+    const repeatInterval = setInterval(() => {
+      launchSweep(0);
+    }, 5000);
+
+    return () => {
+      clearInterval(repeatInterval);
+      if (sweepClearTimer) clearTimeout(sweepClearTimer);
+    };
+  }, [completed, allSeamPaths, boardW, boardH]);
+
   // Clear expired golden seam glow pulses
   React.useEffect(() => {
     if (goldenSeams.length === 0) return;
     const latestToken = goldenSeams[goldenSeams.length - 1].token;
     const t = setTimeout(() => {
       setGoldenSeams((prev) => prev.filter((s) => s.token > latestToken));
-    }, 950);
+    }, 1480);
     return () => clearTimeout(t);
   }, [goldenSeams]);
 
@@ -1123,12 +1790,57 @@ export function PuzzleGameModal({
     return map;
   }, [groupIds]);
 
+  const solvedOriginX = (tableSize.width - boardW) / 2;
+  const solvedOriginY = (tableSize.height - boardH) / 2;
+
+  const lockedGroupIds = React.useMemo(
+    () =>
+      computeLockedGroupIds(
+        showHint,
+        completed,
+        positions,
+        groupIds,
+        pieceGeoms,
+        isCircles,
+        cols,
+        cellW,
+        cellH,
+        solvedOriginX,
+        solvedOriginY
+      ),
+    [
+      showHint,
+      completed,
+      positions,
+      groupIds,
+      pieceGeoms,
+      isCircles,
+      cols,
+      cellW,
+      cellH,
+      solvedOriginX,
+      solvedOriginY,
+    ]
+  );
+
+  // Move any groups already aligned with the hint guide to the back layer when hint turns ON
+  React.useEffect(() => {
+    if (!showHint || completed || lockedGroupIds.size === 0) return;
+    setGroupOrder((prev) => {
+      const next = orderGroupsWithLockedBottom(prev, groupIds, lockedGroupIds, 3);
+      const unchanged =
+        next.length === prev.length && next.every((id, idx) => id === prev[idx]);
+      return unchanged ? prev : next;
+    });
+  }, [showHint, completed, lockedGroupIds, groupIds]);
+
   // Keep latest values in a ref so drag handlers never re-attach or trigger React re-renders
   const latestRef = React.useRef({
     positions,
     groupIds,
     groupOrder,
     groupedPieces,
+    lockedGroupIds,
     cols,
     rows,
     boardW,
@@ -1138,6 +1850,8 @@ export function PuzzleGameModal({
     snapRadius,
     pieces,
     pieceGeoms,
+    isCircles,
+    circleSeams,
     tableSize,
     groupPad,
     dpr,
@@ -1150,6 +1864,7 @@ export function PuzzleGameModal({
     groupIds,
     groupOrder,
     groupedPieces,
+    lockedGroupIds,
     cols,
     rows,
     boardW,
@@ -1159,6 +1874,8 @@ export function PuzzleGameModal({
     snapRadius,
     pieces,
     pieceGeoms,
+    isCircles,
+    circleSeams,
     tableSize,
     groupPad,
     dpr,
@@ -1185,7 +1902,14 @@ export function PuzzleGameModal({
     if (!canvas || !scratchCanvas || !st.boardCanvas || !memberIds || memberIds.length === 0) {
       return;
     }
-    const bounds = computeGroupBounds(memberIds, st.positions, st.cellW, st.cellH, st.groupPad);
+    const bounds = computeGroupBounds(
+      memberIds,
+      st.positions,
+      st.pieceGeoms,
+      st.cellW,
+      st.cellH,
+      st.groupPad
+    );
     paintGroupCanvas({
       canvas,
       scratchCanvas,
@@ -1202,6 +1926,8 @@ export function PuzzleGameModal({
       groupIds: st.groupIds,
       groupId: gId,
       pieceGeoms: st.pieceGeoms,
+      isCircles: st.isCircles,
+      circleSeams: st.circleSeams,
       bounds,
       lifted,
     });
@@ -1236,11 +1962,38 @@ export function PuzzleGameModal({
       }
 
       const candidateOrder =
-        excludedGroupIds && excludedGroupIds.size > 0
-          ? st.groupOrder.filter((id) => !excludedGroupIds.has(id))
+        (excludedGroupIds && excludedGroupIds.size > 0) || st.lockedGroupIds.size > 0
+          ? st.groupOrder.filter(
+              (id) => !excludedGroupIds?.has(id) && !st.lockedGroupIds.has(id)
+            )
           : st.groupOrder;
 
       hitCtx.lineWidth = 2;
+      if (st.isCircles) {
+        for (let i = candidateOrder.length - 1; i >= 0; i--) {
+          const gId = candidateOrder[i];
+          const members = st.groupedPieces.get(gId);
+          if (!members) continue;
+          for (let j = members.length - 1; j >= 0; j--) {
+            const id = members[j];
+            const g = st.pieceGeoms[id];
+            const pos = st.positions[id];
+            if (!g?.path2d || !pos) continue;
+            if (px < pos.x - 4 || px > pos.x + g.w + 4 || py < pos.y - 4 || py > pos.y + g.h + 4) {
+              continue;
+            }
+            const localX = px - (pos.x - g.origX);
+            const localY = py - (pos.y - g.origY);
+            if (
+              hitCtx.isPointInPath(g.path2d, localX, localY, 'evenodd') ||
+              hitCtx.isPointInStroke(g.path2d, localX, localY)
+            ) {
+              return gId;
+            }
+          }
+        }
+        return null;
+      }
       return findTopPieceAtPoint(
         px,
         py,
@@ -1360,33 +2113,53 @@ export function PuzzleGameModal({
             prevGroupIds[idx] === groupId ? { x: p.x + dx, y: p.y + dy } : p
           );
 
-    let result = snapAndMergeGroup(
-      movedPositions,
-      prevGroupIds,
-      groupId,
-      st.cols,
-      st.rows,
-      st.cellW,
-      st.cellH,
-      st.snapRadius,
-      otherDraggedGroupIds
-    );
+    let result = st.isCircles
+      ? snapAndMergeGroupByNeighbors(
+          movedPositions,
+          prevGroupIds,
+          groupId,
+          st.pieceGeoms,
+          st.snapRadius,
+          otherDraggedGroupIds
+        )
+      : snapAndMergeGroup(
+          movedPositions,
+          prevGroupIds,
+          groupId,
+          st.cols,
+          st.rows,
+          st.cellW,
+          st.cellH,
+          st.snapRadius,
+          otherDraggedGroupIds
+        );
     if (!result.snapped && st.showHint) {
       const originX = (st.tableSize.width - st.boardW) / 2;
       const originY = (st.tableSize.height - st.boardH) / 2;
-      result = snapGroupToBoardOrigin(
-        movedPositions,
-        prevGroupIds,
-        groupId,
-        st.cols,
-        st.rows,
-        st.cellW,
-        st.cellH,
-        originX,
-        originY,
-        st.snapRadius,
-        otherDraggedGroupIds
-      );
+      result = st.isCircles
+        ? snapGroupToBoardOriginBySpecs(
+            movedPositions,
+            prevGroupIds,
+            groupId,
+            st.pieceGeoms,
+            originX,
+            originY,
+            st.snapRadius,
+            otherDraggedGroupIds
+          )
+        : snapGroupToBoardOrigin(
+            movedPositions,
+            prevGroupIds,
+            groupId,
+            st.cols,
+            st.rows,
+            st.cellW,
+            st.cellH,
+            originX,
+            originY,
+            st.snapRadius,
+            otherDraggedGroupIds
+          );
     }
 
     const rebuildGroupedPieces = (ids: readonly number[]) => {
@@ -1402,7 +2175,22 @@ export function PuzzleGameModal({
 
     if (result.snapped) {
       const remaining = countUniqueGroups(result.groupIds);
-      soundEngine.playWoodKnock(st.pieces - remaining + 1);
+      const originX = (st.tableSize.width - st.boardW) / 2;
+      const originY = (st.tableSize.height - st.boardH) / 2;
+      const nextLocked = computeLockedGroupIds(
+        st.showHint,
+        remaining === 1,
+        result.positions,
+        result.groupIds,
+        st.pieceGeoms,
+        st.isCircles,
+        st.cols,
+        st.cellW,
+        st.cellH,
+        originX,
+        originY
+      );
+      st.lockedGroupIds = nextLocked;
 
       if (result.mergedGroupCount > 0) {
         st.groupIds = result.groupIds;
@@ -1413,78 +2201,140 @@ export function PuzzleGameModal({
         seamTokenRef.current += 1;
         const currentToken = seamTokenRef.current;
         const newSeams: GoldenSeam[] = [];
-        for (let r = 0; r < st.rows; r++) {
-          for (let c = 0; c < st.cols; c++) {
-            const id = r * st.cols + c;
-            if (c + 1 < st.cols) {
-              const rightId = r * st.cols + (c + 1);
-              if (
-                prevGroupIds[id] !== prevGroupIds[rightId] &&
-                result.groupIds[id] === result.groupIds[rightId]
-              ) {
-                const g = st.pieceGeoms[id];
-                newSeams.push({
-                  key: `${id}-r-${currentToken}`,
-                  anchorPieceId: id,
-                  path: buildJigsawSeamPath(
-                    g.origX,
-                    g.origY,
-                    st.cellW,
-                    st.cellH,
-                    'right',
-                    g.edges.right,
-                    g.edges.profiles?.right
-                  ),
-                  token: currentToken,
-                });
-              }
+        if (st.isCircles && st.circleSeams) {
+          for (let i = 0; i < st.circleSeams.length; i++) {
+            const s = st.circleSeams[i];
+            if (
+              prevGroupIds[s.a] !== prevGroupIds[s.b] &&
+              result.groupIds[s.a] === result.groupIds[s.b]
+            ) {
+              newSeams.push({
+                key: `c-${s.a}-${s.b}-${i}-${currentToken}`,
+                anchorPieceId: s.a,
+                path: s.path,
+                token: currentToken,
+              });
             }
-            if (r + 1 < st.rows) {
-              const bottomId = (r + 1) * st.cols + c;
-              if (
-                prevGroupIds[id] !== prevGroupIds[bottomId] &&
-                result.groupIds[id] === result.groupIds[bottomId]
-              ) {
-                const g = st.pieceGeoms[id];
-                newSeams.push({
-                  key: `${id}-b-${currentToken}`,
-                  anchorPieceId: id,
-                  path: buildJigsawSeamPath(
-                    g.origX,
-                    g.origY,
-                    st.cellW,
-                    st.cellH,
-                    'bottom',
-                    g.edges.bottom,
-                    g.edges.profiles?.bottom
-                  ),
-                  token: currentToken,
-                });
+          }
+        } else {
+          for (let r = 0; r < st.rows; r++) {
+            for (let c = 0; c < st.cols; c++) {
+              const id = r * st.cols + c;
+              if (c + 1 < st.cols) {
+                const rightId = r * st.cols + (c + 1);
+                if (
+                  prevGroupIds[id] !== prevGroupIds[rightId] &&
+                  result.groupIds[id] === result.groupIds[rightId]
+                ) {
+                  const g = st.pieceGeoms[id];
+                  newSeams.push({
+                    key: `${id}-r-${currentToken}`,
+                    anchorPieceId: id,
+                    path: buildJigsawSeamPath(
+                      g.origX,
+                      g.origY,
+                      st.cellW,
+                      st.cellH,
+                      'right',
+                      g.edges.right,
+                      g.edges.profiles?.right
+                    ),
+                    token: currentToken,
+                  });
+                }
+              }
+              if (r + 1 < st.rows) {
+                const bottomId = (r + 1) * st.cols + c;
+                if (
+                  prevGroupIds[id] !== prevGroupIds[bottomId] &&
+                  result.groupIds[id] === result.groupIds[bottomId]
+                ) {
+                  const g = st.pieceGeoms[id];
+                  newSeams.push({
+                    key: `${id}-b-${currentToken}`,
+                    anchorPieceId: id,
+                    path: buildJigsawSeamPath(
+                      g.origX,
+                      g.origY,
+                      st.cellW,
+                      st.cellH,
+                      'bottom',
+                      g.edges.bottom,
+                      g.edges.profiles?.bottom
+                    ),
+                    token: currentToken,
+                  });
+                }
               }
             }
           }
         }
-        setGoldenSeams(newSeams);
+        // Attach radiating golden star sparkles along welded seams (capped so large merges stay tasteful)
+        const maxSparkleTotal = 8;
+        let usedSparkles = 0;
+        const step = Math.max(1, Math.floor(newSeams.length / maxSparkleTotal));
+        const enrichedSeams = newSeams.map((seam, idx) => {
+          if (usedSparkles >= maxSparkleTotal || idx % step !== 0) return seam;
+          const perSeam = newSeams.length <= 2 ? 2 : 1;
+          const sparkles = sampleSeamSparkles(
+            seam.path,
+            Math.min(perSeam, maxSparkleTotal - usedSparkles),
+            idx
+          );
+          usedSparkles += sparkles.length;
+          return { ...seam, sparkles };
+        });
+        soundEngine.playPuzzleSnapGlow(st.pieces - remaining + 1, enrichedSeams.length);
+        setGoldenSeams(enrichedSeams);
       } else {
         // Snapped solo onto its expected spot on the hint projection
         redrawSingleGroup(groupId, false);
+        soundEngine.playPuzzleSnapGlow(st.pieces - remaining + 1, 1);
+        const members = st.groupedPieces.get(groupId);
+        if (members && members.length > 0) {
+          seamTokenRef.current += 1;
+          const currentToken = seamTokenRef.current;
+          const maxSeatOutlines = Math.min(members.length, 4);
+          const seatSeams: GoldenSeam[] = [];
+          for (let i = 0; i < maxSeatOutlines; i++) {
+            const id = members[i];
+            const g = st.pieceGeoms[id];
+            if (!g) continue;
+            seatSeams.push({
+              key: `seat-${id}-${currentToken}`,
+              anchorPieceId: id,
+              path: g.path,
+              token: currentToken,
+              sparkles: i === 0 ? sampleSeamSparkles(g.path, 1, 0) : undefined,
+              isSeat: true,
+            });
+          }
+          if (seatSeams.length > 0) {
+            setGoldenSeams(seatSeams);
+          }
+        }
       }
 
       st.positions = result.positions;
       if (remaining === 1) {
         st.completed = true;
-        const dropOrigin = result.positions[0];
+        const firstGeom = st.pieceGeoms[0];
+        const dropOrigin = {
+          x: result.positions[0].x - (firstGeom ? firstGeom.origX : 0),
+          y: result.positions[0].y - (firstGeom ? firstGeom.origY : 0),
+        };
         setPositions(result.positions);
-        setCompletedOrigin({ x: dropOrigin.x, y: dropOrigin.y });
+        setCompletedOrigin(dropOrigin);
         setCenterArrived(false);
         setShowCompleteBanner(false);
         setCompleted(true);
       } else {
         setPositions(result.positions);
         const activeSet = new Set(result.groupIds);
-        const nextOrder = keepLastSinglePiecesOnTop(
+        const nextOrder = orderGroupsWithLockedBottom(
           [...st.groupOrder.filter((id) => activeSet.has(id) && id !== groupId), groupId],
           result.groupIds,
+          nextLocked,
           3
         );
         st.groupOrder = nextOrder;
@@ -1497,9 +2347,10 @@ export function PuzzleGameModal({
         st.positions = movedPositions;
         setPositions(movedPositions);
       }
-      const nextOrder = keepLastSinglePiecesOnTop(
+      const nextOrder = orderGroupsWithLockedBottom(
         [...st.groupOrder.filter((id) => id !== groupId), groupId],
         prevGroupIds,
+        st.lockedGroupIds,
         3
       );
       const unchanged =
@@ -1538,7 +2389,7 @@ export function PuzzleGameModal({
       if (pieceId === null) return;
 
       const gId = st.groupIds[pieceId];
-      if (currentlyDraggedGroupIds.has(gId)) return;
+      if (currentlyDraggedGroupIds.has(gId) || st.lockedGroupIds.has(gId)) return;
 
       const groupEl = groupElMapRef.current.get(gId);
       const memberIds = st.groupedPieces.get(gId);
@@ -1548,17 +2399,28 @@ export function PuzzleGameModal({
       e.stopPropagation();
 
       // Precompute group bounds & clamping limits once on pointerdown
-      const bounds = computeGroupBounds(memberIds, st.positions, st.cellW, st.cellH, st.groupPad);
+      const bounds = computeGroupBounds(
+        memberIds,
+        st.positions,
+        st.pieceGeoms,
+        st.cellW,
+        st.cellH,
+        st.groupPad
+      );
       let minX = Infinity;
       let minY = Infinity;
       let maxX = -Infinity;
       let maxY = -Infinity;
       for (let i = 0; i < memberIds.length; i++) {
-        const p = st.positions[memberIds[i]];
+        const id = memberIds[i];
+        const p = st.positions[id];
+        const g = st.pieceGeoms[id];
+        const pw = g ? g.w : st.cellW;
+        const ph = g ? g.h : st.cellH;
         if (p.x < minX) minX = p.x;
         if (p.y < minY) minY = p.y;
-        if (p.x + st.cellW > maxX) maxX = p.x + st.cellW;
-        if (p.y + st.cellH > maxY) maxY = p.y + st.cellH;
+        if (p.x + pw > maxX) maxX = p.x + pw;
+        if (p.y + ph > maxY) maxY = p.y + ph;
       }
       const pad = 8;
 
@@ -1635,6 +2497,7 @@ export function PuzzleGameModal({
     soundEngine.playPageFlip();
     cancelAllActiveDrags();
     setGoldenSeams([]);
+    setCompletionSweep(null);
     setCompleted(false);
     setCompletedOrigin(null);
     setCenterArrived(false);
@@ -1645,22 +2508,35 @@ export function PuzzleGameModal({
     setGroupIds(Array.from({ length: pieces }, (_, i) => i));
     setGroupOrder(Array.from({ length: pieces }, (_, i) => i));
     setPositions(
-      createInitialScatteredPositions(
-        cols,
-        rows,
-        tableSize.width,
-        tableSize.height,
-        cellW,
-        cellH,
-        tabPadding
-      )
+      isCircles
+        ? createInitialScatteredPositionsForSpecs(
+            pieceGeoms,
+            tableSize.width,
+            tableSize.height,
+            tabPadding
+          )
+        : createInitialScatteredPositions(
+            cols,
+            rows,
+            tableSize.width,
+            tableSize.height,
+            cellW,
+            cellH,
+            tabPadding
+          )
     );
   };
 
   // Group golden seams by owning groupId so they follow dragged groups smoothly in rAF
   const goldenSeamsByGroup = React.useMemo(() => {
     if (goldenSeams.length === 0) return [];
-    const map = new Map<number, { token: number; paths: string[] }>();
+    const map = new Map<
+      number,
+      {
+        token: number;
+        items: { d: string; translate: string; sparkles?: readonly SeamSparkle[]; subtle?: boolean }[];
+      }
+    >();
     for (const seam of goldenSeams) {
       const g = pieceGeoms[seam.anchorPieceId];
       const pos = positions[seam.anchorPieceId];
@@ -1668,19 +2544,20 @@ export function PuzzleGameModal({
       if (!g || !pos) continue;
       const tx = pos.x - g.origX;
       const ty = pos.y - g.origY;
-      // Translate seam path directly via nested <g transform>
+      const entryItem = {
+        d: seam.path,
+        translate: `${tx.toFixed(2)},${ty.toFixed(2)}`,
+        sparkles: seam.sparkles,
+        subtle: seam.isSeat,
+      };
       const entry = map.get(gId);
-      const wrapped = `${seam.path}|${tx.toFixed(2)},${ty.toFixed(2)}`;
-      if (entry) entry.paths.push(wrapped);
-      else map.set(gId, { token: seam.token, paths: [wrapped] });
+      if (entry) entry.items.push(entryItem);
+      else map.set(gId, { token: seam.token, items: [entryItem] });
     }
     return Array.from(map.entries()).map(([gId, val]) => ({
       gId,
       token: val.token,
-      items: val.paths.map((w) => {
-        const sep = w.lastIndexOf('|');
-        return { d: w.slice(0, sep), translate: w.slice(sep + 1) };
-      }),
+      items: val.items,
     }));
   }, [goldenSeams, pieceGeoms, positions, groupIds]);
 
@@ -1689,8 +2566,10 @@ export function PuzzleGameModal({
     [goldenSeams]
   );
 
-  const solvedOriginX = (tableSize.width - boardW) / 2;
-  const solvedOriginY = (tableSize.height - boardH) / 2;
+  const solvedSeamSparkles = React.useMemo(
+    () => goldenSeams.flatMap((s) => (s.sparkles ? [...s.sparkles] : [])),
+    [goldenSeams]
+  );
 
   return (
     <div
@@ -1721,7 +2600,11 @@ export function PuzzleGameModal({
               ) : (
                 <>
                   Фрагментів: <span className="text-[#2D6A4F]">{uniqueGroupCount}</span> / {pieces} ·{' '}
-                  {cols}×{rows}
+                  {puzzle.cutStyle === 'circles'
+                    ? 'кола'
+                    : puzzle.cutStyle === 'triangles'
+                      ? 'трик.'
+                      : `${cols}×${rows}`}
                 </>
               )}
             </p>
@@ -1853,6 +2736,16 @@ export function PuzzleGameModal({
               />
             </div>
 
+            {completionSweep && allSeamPaths.length > 0 && (
+              <CompletionSeamSweep
+                key={`sweep-${completionSweep.token}`}
+                paths={allSeamPaths}
+                boardW={boardW}
+                boardH={boardH}
+                sweep={completionSweep}
+              />
+            )}
+
             {solvedSeamPaths.length > 0 && (
               <svg
                 width={boardW}
@@ -1865,7 +2758,7 @@ export function PuzzleGameModal({
                   data-testid="golden-seam-glow"
                   className="pointer-events-none animate-gold-seam-glow"
                 >
-                  <GoldenSeamPaths paths={solvedSeamPaths} />
+                  <GoldenSeamPaths paths={solvedSeamPaths} sparkles={solvedSeamSparkles} />
                 </g>
               </svg>
             )}
@@ -1883,6 +2776,8 @@ export function PuzzleGameModal({
                   positions={positions}
                   groupIds={groupIds}
                   pieceGeoms={pieceGeoms}
+                  isCircles={isCircles}
+                  circleSeams={circleSeams}
                   boardCanvas={boardCanvas}
                   scratchCanvas={scratchCanvasRef.current}
                   boardW={boardW}
@@ -1894,6 +2789,7 @@ export function PuzzleGameModal({
                   dpr={dpr}
                   groupPad={groupPad}
                   zIndex={orderIdx + 1}
+                  locked={lockedGroupIds.has(gId)}
                   registerGroupEl={registerGroupEl}
                   registerCanvasEl={registerCanvasEl}
                 />
@@ -1921,7 +2817,11 @@ export function PuzzleGameModal({
                   >
                     {grp.items.map((item, idx) => (
                       <g key={idx} transform={`translate(${item.translate})`}>
-                        <GoldenSeamPaths paths={[item.d]} />
+                        <GoldenSeamPaths
+                          paths={[item.d]}
+                          sparkles={item.sparkles}
+                          subtle={item.subtle}
+                        />
                       </g>
                     ))}
                   </g>
