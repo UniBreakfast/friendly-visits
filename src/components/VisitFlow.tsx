@@ -1728,6 +1728,14 @@ export function VisitFlow({
       {step !== 'celebrate' && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-2">
           <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base font-extrabold text-[#5D473A]">
+            {mission.isBlitz && (
+              <span
+                data-testid="blitz-visit-label"
+                className="text-[#C97B1A] mr-1"
+              >
+                Бліц:
+              </span>
+            )}
             {breadcrumbItems.map((item, idx) => (
               <React.Fragment key={item.key}>
                 {idx > 0 && <span aria-hidden="true">·</span>}
@@ -1782,7 +1790,11 @@ export function VisitFlow({
           <div className="flex items-center gap-4">
             <AnimalPortrait animal={host} className="w-24 h-24 sm:w-28 sm:h-28" />
             <div className="text-left">
-              <div className="text-sm font-extrabold text-[#6E5849]">Листівочка від друга</div>
+              <div className="text-sm font-extrabold text-[#6E5849]">
+                {mission.isBlitz
+                  ? `Бліц-похід · ${mission.stagePlan?.length ?? 0} завдань підряд`
+                  : 'Листівочка від друга'}
+              </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#3B281E]">
                 {host.shortName} запрошує {guest.accusativeName}!
               </h1>

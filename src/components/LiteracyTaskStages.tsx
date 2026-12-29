@@ -685,13 +685,15 @@ export function LetterCaseStage({
         <>
           {/* Featured specimen card */}
           <div className="relative rounded-3xl bg-white border-3 border-[#E9961A]/60 w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center shadow-sm">
-            <span
-              data-testid="letter-case-prompt"
-              data-font-id={challenge.promptStyle.fontId}
-              data-italic={challenge.promptStyle.isItalic ? 'true' : 'false'}
-              className={`text-6xl sm:text-7xl font-bold text-[#3B281E] select-none ${getSpecimenFontClass(challenge.promptStyle)}`}
-            >
-              {challenge.promptDisplay}
+            <span className="text-6xl sm:text-7xl font-bold text-[#3B281E] select-none leading-none flex items-center justify-center">
+              <span
+                data-testid="letter-case-prompt"
+                data-font-id={challenge.promptStyle.fontId}
+                data-italic={challenge.promptStyle.isItalic ? 'true' : 'false'}
+                className={getSpecimenFontClass(challenge.promptStyle)}
+              >
+                {challenge.promptDisplay}
+              </span>
             </span>
             <button
               type="button"

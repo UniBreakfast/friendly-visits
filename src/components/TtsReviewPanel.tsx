@@ -567,6 +567,22 @@ export function TtsReviewPanel({ onBeforePlay, stopSignal = 0 }: TtsReviewPanelP
     ? catalog.items.reduce((sum, it) => sum + (review.reviewedKeys[it.key] ? 1 : 0), 0)
     : 0;
   const totalCount = catalog?.items.length ?? 0;
+  const uniqueAudioFileCount = React.useMemo(() => {
+    if (!catalog) return 0;
+    const files = new Set<string>();
+    for (const item of catalog.items) {
+      if (item.parts && item.parts.length > 0) {
+        for (const part of item.parts) {
+          const clean = part.file.split('?')[0];
+          if (clean) files.add(clean);
+        }
+      } else if (item.file) {
+        const clean = item.file.split('?')[0];
+        if (clean) files.add(clean);
+      }
+    }
+    return files.size;
+  }, [catalog]);
   const flaggedCount = flaggedList.length;
 
   const pageStart = page * PAGE_SIZE;
@@ -598,6 +614,9 @@ export function TtsReviewPanel({ onBeforePlay, stopSignal = 0 }: TtsReviewPanelP
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-1 rounded-lg bg-[#EEF7EE] text-[#2D6A4F] tabular-nums">
               Прослухано: {reviewedCount} / {totalCount}
+              {uniqueAudioFileCount > 0 && uniqueAudioFileCount < totalCount
+                ? ` · ${uniqueAudioFileCount} аудіофайлів`
+                : ''}
             </span>
             <span
               className={`px-2.5 py-1 rounded-lg tabular-nums ${

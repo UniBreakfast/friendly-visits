@@ -92,8 +92,8 @@
 }
 .font-letter-script {
   font-family: "Caveat", "Lora", cursive;
-  font-size: 1.24em;
-  line-height: 0.9;
+  font-size: 1.32em;
+  line-height: 0.92;
 }
 
 @layer components {

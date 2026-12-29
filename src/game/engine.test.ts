@@ -22,6 +22,7 @@ import {
 import { prepareSpeechText, spokenLetterLabel, spokenNumberLabel } from '../utils/sound';
 import { TtsCatalog, TtsManifest, normalizeTtsKey, resolveTtsAudioUrl } from '../utils/ttsManifest';
 import { applyWordMarkToComment, extractWordSelection } from '../utils/ttsMarkup';
+import { COLORING_PAGES, countColoredRegions } from './coloringPages';
 import {
   clearAllPuzzleDrafts,
   clearPuzzleDraft,
@@ -3892,6 +3893,10 @@ test('prepareSpeechText fixes "між числами 1 і 3" declension and stre
   assert.equal(prepareSpeechText('запашний сирок!'), 'запашний сиро\u0301к!');
   assert.equal(prepareSpeechText('Це дракончик!'), 'Це драко\u0301нчик!');
   assert.equal(prepareSpeechText('Для дракончика'), 'Для драко\u0301нчика');
+  assert.equal(prepareSpeechText('редиска'), 'реди\u0301ска');
+  assert.equal(prepareSpeechText('Редиска та редиски!'), 'Реди\u0301ска та реди\u0301ски!');
+  assert.equal(prepareSpeechText('срібляста'), 'срібля\u0301ста');
+  assert.equal(prepareSpeechText('Срібляста зірка і сріблястий дзвінок'), 'Срібля\u0301ста зірка і срібля\u0301стий дзвінок');
 });
 
 test('evaluateDoorKnock supports strict mode waiting, too_few, opened, and too_many', () => {
@@ -3996,3 +4001,96 @@ test('generateTrianglePuzzleLayout creates deterministic mirrored equilateral tr
   assert.equal(norm[0].cutStyle, 'triangles');
   assert.equal(norm[0].id, tri.puzzle!.id);
 });
+
+test('blitzEveryNVisits creates doubled single-kind non-recall blitz visits without duplicate tasks', () => {
+  assert.equal(createDefaultTaskSettings().blitzEveryNVisits, 5);
+  assert.equal(normalizeTaskSettings({ blitzEveryNVisits: 0 }).blitzEveryNVisits, 0);
+  assert.equal(normalizeTaskSettings({ blitzEveryNVisits: 99 }).blitzEveryNVisits, 5);
+  assert.equal(normalizeTaskSettings({ blitzEveryNVisits: 4 }).blitzEveryNVisits, 4);
+
+  let seed = 42;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+
+  // Off -> never blitz even on 5th visit
+  const disabledSettings = createDefaultTaskSettings();
+  disabledSettings.blitzEveryNVisits = 0;
+  const normalOnFifth = createVisitMission('bunny', 'bear', 'explorer', 4, rng, 0, 0, [], disabledSettings);
+  assert.equal(normalOnFifth.isBlitz, undefined);
+
+  // Explicit stagesPerVisit = 3 & blitzEveryNVisits = 5 -> 5th visit (visitsCompleted = 4) has 6 stages of ONE non-recall kind
+  const blitzSettings = createDefaultTaskSettings();
+  blitzSettings.stagesPerVisit = 3;
+  blitzSettings.blitzEveryNVisits = 5;
+
+  const nonBlitz = createVisitMission('bunny', 'bear', 'explorer', 3, rng, 0, 0, [], blitzSettings);
+  assert.equal(nonBlitz.isBlitz, undefined);
+  assert.equal(nonBlitz.stagePlan?.length, 3);
+
+  const blitz = createVisitMission('bunny', 'bear', 'explorer', 4, rng, 0, 0, [], blitzSettings);
+  assert.equal(blitz.isBlitz, true);
+  assert.ok(blitz.stagePlan && blitz.stagePlan.length === 6, `expected 6 blitz stages, got ${blitz.stagePlan?.length}`);
+  const uniqueKinds = new Set(blitz.stagePlan.map((s) => s.kind));
+  assert.equal(uniqueKinds.size, 1, 'all blitz stages must share one task kind');
+  const kind = blitz.stagePlan[0].kind;
+  assert.equal(
+    ['pack_letter', 'pack_count', 'knock_door', 'host_prep', 'syllables'].includes(kind),
+    false,
+    `blitz must exclude recall/fixed kind ${kind}`
+  );
+
+  // Auto mode -> explorer defaults to 4*2 = 8, toddler defaults to 3*2 = 6
+  const autoBlitz = createDefaultTaskSettings();
+  autoBlitz.blitzEveryNVisits = 3;
+  const explorerAutoBlitz = createVisitMission('bunny', 'bear', 'explorer', 2, rng, 0, 0, [], autoBlitz);
+  assert.equal(explorerAutoBlitz.isBlitz, true);
+  assert.equal(explorerAutoBlitz.stagePlan?.length, 8);
+  const toddlerAutoBlitz = createVisitMission('bunny', 'bear', 'toddler', 2, rng, 0, 0, [], autoBlitz);
+  assert.equal(toddlerAutoBlitz.isBlitz, true);
+  assert.equal(toddlerAutoBlitz.stagePlan?.length, 6);
+
+  // Exhaustive uniqueness check on a constrained pool (missingLetter -> verify distinct (word, missingIndex))
+  const mlOnly = createDefaultTaskSettings();
+  mlOnly.stagesPerVisit = 4;
+  mlOnly.blitzEveryNVisits = 3;
+  mlOnly.compare.enabled = false;
+  mlOnly.missingNumber.enabled = false;
+  mlOnly.fairShare.enabled = false;
+  mlOnly.letterCase.enabled = false;
+  mlOnly.hearLetter.enabled = false;
+  mlOnly.syllableCount.enabled = false;
+  mlOnly.wordAnagram.enabled = false;
+  mlOnly.readMatch.enabled = false;
+  mlOnly.missingLetter.enabled = true;
+  mlOnly.missingLetter.availability = 'always';
+  const mlBlitz = createVisitMission('bunny', 'bear', 'explorer', 2, rng, 0, 0, [], mlOnly);
+  assert.equal(mlBlitz.isBlitz, true);
+  assert.equal(mlBlitz.blitzKind, 'missing_letter');
+  assert.equal(mlBlitz.stagePlan?.length, 8);
+  const mlSigs = new Set(
+    mlBlitz.stagePlan!.map((s) => `${s.missingLetterChallenge!.word}:${s.missingLetterChallenge!.missingIndex}`)
+  );
+  assert.equal(mlSigs.size, mlBlitz.stagePlan!.length, 'blitz tasks must not repeat identical data');
+});
+
+test('COLORING_PAGES covers all 9 animals with unique fillable regions and valid assets', () => {
+  assert.equal(COLORING_PAGES.length, ANIMALS.length);
+  const animalIds = new Set(ANIMALS.map((a) => a.id));
+  const covered = new Set<AnimalId>();
+
+  for (const page of COLORING_PAGES) {
+    assert.ok(animalIds.has(page.animalId), `unexpected coloring animal ${page.animalId}`);
+    assert.ok(!covered.has(page.animalId), `duplicate coloring page ${page.animalId}`);
+    covered.add(page.animalId);
+    assert.ok(page.regions.length >= 16, `${page.animalId} should have rich fillable regions`);
+    const ids = new Set(page.regions.map((r) => r.id));
+    assert.equal(ids.size, page.regions.length, `duplicate region id in ${page.animalId}`);
+    const refDisk = path.join(process.cwd(), page.referenceImageUrl.replace(/^\//, ''));
+    assert.ok(fs.existsSync(refDisk), `missing reference image ${refDisk}`);
+    assert.equal(countColoredRegions(page, { [page.regions[0].id]: '#D94B43' }), 1);
+    assert.equal(countColoredRegions(page, { [page.regions[0].id]: '#FFFFFF' }), 0);
+  }
+});
+

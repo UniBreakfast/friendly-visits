@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Check, Image as ImageIcon, Play, Puzzle, Sparkles, Star, X } from 'lucide-react';
+import { ArrowLeft, Check, Image as ImageIcon, Palette, Play, Puzzle, Sparkles, Star, X } from 'lucide-react';
 import {
   MemoryCategory,
   MemoryItem,
@@ -19,6 +19,7 @@ import { musicPreviewEngine } from '../utils/musicPreviewSynth';
 import { useBackHandler } from '../utils/backNavigation';
 import { soundEngine } from '../utils/sound';
 import { useLongPressZoom } from './ImageZoomModal';
+import { ColoringModal } from './ColoringModal';
 
 const CATEGORY_ORDER: readonly MemoryCategory[] = ['cottage', 'visit', 'story', 'meeting', 'other'];
 const INITIAL_SELECTED_CATEGORIES: readonly MemoryCategory[] = ['cottage', 'visit', 'story', 'meeting'];
@@ -83,6 +84,7 @@ export function MemoriesGallery({
   const [previewMemory, setPreviewMemory] = React.useState<MemoryItem | null>(null);
   const [selectedPieces, setSelectedPieces] = React.useState<number | null>(null);
   const [selectedCutStyle, setSelectedCutStyle] = React.useState<PuzzleCutStyle>('classic');
+  const [showColoring, setShowColoring] = React.useState<boolean>(false);
 
   const allMemories = React.useMemo(() => getAllMemoryItems(), []);
   const unlockedSet = React.useMemo(
@@ -191,6 +193,66 @@ export function MemoriesGallery({
     });
   };
 
+  const handleSoloCategory = (cat: MemoryCategory) => {
+    soundEngine.playPop();
+    setSelectedCategories(new Set([cat]));
+  };
+
+  const filterHoldTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const filterHoldStartRef = React.useRef<{ x: number; y: number } | null>(null);
+  const filterLongPressedRef = React.useRef<MemoryCategory | null>(null);
+
+  const clearFilterHold = React.useCallback(() => {
+    if (filterHoldTimerRef.current !== null) {
+      clearTimeout(filterHoldTimerRef.current);
+      filterHoldTimerRef.current = null;
+    }
+    filterHoldStartRef.current = null;
+  }, []);
+
+  React.useEffect(() => () => clearFilterHold(), [clearFilterHold]);
+
+  const makeFilterChipHandlers = (cat: MemoryCategory) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      clearFilterHold();
+      filterLongPressedRef.current = null;
+      filterHoldStartRef.current = { x: e.clientX, y: e.clientY };
+      filterHoldTimerRef.current = setTimeout(() => {
+        filterHoldTimerRef.current = null;
+        filterLongPressedRef.current = cat;
+        handleSoloCategory(cat);
+      }, 450);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => {
+      const start = filterHoldStartRef.current;
+      if (!start) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
+        clearFilterHold();
+      }
+    },
+    onPointerUp: () => {
+      clearFilterHold();
+    },
+    onPointerCancel: () => {
+      clearFilterHold();
+    },
+    onPointerLeave: () => {
+      clearFilterHold();
+    },
+    onContextMenu: (e: React.MouseEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+    },
+    onClick: () => {
+      if (filterLongPressedRef.current === cat) {
+        filterLongPressedRef.current = null;
+        return;
+      }
+      filterLongPressedRef.current = null;
+      handleToggleCategory(cat);
+    },
+  });
+
   const categoryLabelsPlural: Record<MemoryCategory, string> = {
     cottage: 'Хатинки',
     visit: 'Візити',
@@ -294,14 +356,29 @@ export function MemoriesGallery({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white border-2 border-[#3B281E]/15 shadow-xs">
-          <Star className="w-5 h-5 text-[#E9961A] fill-[#F7C234]" />
-          <span
-            data-testid="gallery-stars-count"
-            className="font-display font-bold text-xl text-[#3B281E] tabular-nums"
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="open-coloring-btn"
+            onClick={() => {
+              soundEngine.playPageFlip();
+              setShowColoring(true);
+            }}
+            className="px-3.5 py-2 rounded-2xl bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/60 text-[#3B281E] font-extrabold text-sm flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap"
           >
-            {progress.stars}
-          </span>
+            <Palette className="w-4 h-4 text-[#C97B1A]" />
+            <span>Розмальовки</span>
+          </button>
+
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white border-2 border-[#3B281E]/15 shadow-xs">
+            <Star className="w-5 h-5 text-[#E9961A] fill-[#F7C234]" />
+            <span
+              data-testid="gallery-stars-count"
+              className="font-display font-bold text-xl text-[#3B281E] tabular-nums"
+            >
+              {progress.stars}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -337,8 +414,9 @@ export function MemoriesGallery({
               role="checkbox"
               aria-checked={checked}
               data-testid={`gallery-tab-${cat}`}
-              onClick={() => handleToggleCategory(cat)}
-              className={`px-3.5 py-2 rounded-xl font-extrabold text-sm border-2 transition-colors cursor-pointer whitespace-nowrap flex items-center gap-2 ${
+              title="Довгий дотик — залишити тільки цю категорію"
+              {...makeFilterChipHandlers(cat)}
+              className={`px-3.5 py-2 rounded-xl font-extrabold text-sm border-2 transition-colors cursor-pointer whitespace-nowrap flex items-center gap-2 select-none touch-callout-none ${
                 checked
                   ? 'bg-[#FDF4E3] border-[#E9961A] text-[#3B281E]'
                   : 'bg-[#FFF9EE] border-[#3B281E]/15 text-[#6E5849] hover:bg-white'
@@ -697,6 +775,7 @@ export function MemoriesGallery({
           </div>
         </div>
       )}
+      {showColoring && <ColoringModal onClose={() => setShowColoring(false)} />}
     </main>
   );
 }

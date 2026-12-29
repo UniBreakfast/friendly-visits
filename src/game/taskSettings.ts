@@ -147,9 +147,11 @@ export interface HearLetterTaskSettings {
  * in TASK_GROUP_REGISTRY.
  */
 export type StagesPerVisitOption = AutoOption<1 | 2 | 3 | 4 | 5 | 6>;
+export type BlitzEveryNVisitsOption = 0 | 3 | 4 | 5 | 6 | 8 | 10;
 
 export interface TaskSettings {
   stagesPerVisit: StagesPerVisitOption;
+  blitzEveryNVisits: BlitzEveryNVisitsOption;
   letter: LetterTaskSettings;
   packCount: PackCountTaskSettings;
   compare: CompareTaskSettings;
@@ -166,7 +168,7 @@ export interface TaskSettings {
   door: DoorTaskSettings;
 }
 
-export type TaskGroupId = Exclude<keyof TaskSettings, 'stagesPerVisit'>;
+export type TaskGroupId = Exclude<keyof TaskSettings, 'stagesPerVisit' | 'blitzEveryNVisits'>;
 
 export interface TaskGroupDefinition {
   id: TaskGroupId;
@@ -303,9 +305,20 @@ export const STAGES_PER_VISIT_OPTIONS: ReadonlyArray<StagesPerVisitOption> = [
   6,
 ];
 
+export const BLITZ_INTERVAL_OPTIONS: ReadonlyArray<BlitzEveryNVisitsOption> = [
+  0,
+  3,
+  4,
+  5,
+  6,
+  8,
+  10,
+];
+
 export function createDefaultTaskSettings(): TaskSettings {
   return {
     stagesPerVisit: 'auto',
+    blitzEveryNVisits: 5,
     letter: {
       chooseLetterEnabled: true,
       pickPicturesEnabled: true,
@@ -476,6 +489,11 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
     1,
     6,
     defaults.stagesPerVisit
+  );
+  const blitzEveryNVisits = asAllowedInt<BlitzEveryNVisitsOption>(
+    rawRecord.blitzEveryNVisits,
+    BLITZ_INTERVAL_OPTIONS,
+    defaults.blitzEveryNVisits
   );
   const obj = raw as Partial<Record<TaskGroupId, Record<string, unknown>>>;
   const rawLetter = obj.letter ?? {};
@@ -854,6 +872,7 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
 
   const normalized: TaskSettings = {
     stagesPerVisit,
+    blitzEveryNVisits,
     letter,
     packCount,
     compare,

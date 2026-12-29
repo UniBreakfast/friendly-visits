@@ -25,6 +25,7 @@ import {
 import type { DifficultyLevel } from '../game/engine';
 import { SYLLABLE_TARGET_KINDS, type SyllableTargetKind } from '../game/syllables';
 import {
+  BLITZ_INTERVAL_OPTIONS,
   EXTRA_TREATS_OPTIONS,
   HOST_PREP_CARD_COUNT_OPTIONS,
   LETTER_CHOICE_COUNT_OPTIONS,
@@ -34,6 +35,7 @@ import {
   SYLLABLE_KIND_LABELS,
   TASK_GROUP_REGISTRY,
   type AutoOption,
+  type BlitzEveryNVisitsOption,
   type CompareModeSetting,
   type HearLetterModeSetting,
   type LetterCaseDirectionSetting,
@@ -761,6 +763,13 @@ export function ControlPanelModal({
                     · <span className="tabular-nums text-[#2D6A4F]">{settings.stagesPerVisit}</span> ет.
                   </>
                 )}
+                {settings.blitzEveryNVisits > 0 && (
+                  <>
+                    {' '}
+                    · бліц кож.{' '}
+                    <span className="tabular-nums text-[#2D6A4F]">{settings.blitzEveryNVisits}</span>-й
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -784,7 +793,7 @@ export function ControlPanelModal({
 
           <div
             data-testid="stages-per-visit-card"
-            className="shrink-0 rounded-2xl border-2 border-[#2D6A4F]/25 bg-[#FFFCF5] p-3.5 sm:p-4"
+            className="shrink-0 rounded-2xl border-2 border-[#2D6A4F]/25 bg-[#FFFCF5] p-3.5 sm:p-4 flex flex-col gap-3.5"
           >
             <SegmentedChoice<StagesPerVisitOption>
               label="Етапів за візит"
@@ -802,6 +811,24 @@ export function ControlPanelModal({
                 })
               }
             />
+            <div className="border-t border-[#3B281E]/10 pt-3">
+              <SegmentedChoice<BlitzEveryNVisitsOption>
+                label="Бліц-похід (кожен N-й візит)"
+                hint="Удвічі більше етапів одного випадкового типу завдань (без повторів і без завдань на запам’ятовування)."
+                value={settings.blitzEveryNVisits}
+                testIdPrefix="blitz-interval"
+                options={BLITZ_INTERVAL_OPTIONS.map((v) => ({
+                  value: v,
+                  label: v === 0 ? 'Вимк.' : String(v),
+                }))}
+                onSelect={(blitzEveryNVisits) =>
+                  applyChange({
+                    ...settings,
+                    blitzEveryNVisits,
+                  })
+                }
+              />
+            </div>
           </div>
 
           {TASK_GROUP_REGISTRY.map((group) => {

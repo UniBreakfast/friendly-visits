@@ -187,6 +187,8 @@ export interface VisitMission {
   wordAnagramChallenge?: WordAnagramChallenge | null;
   readMatchChallenge?: ReadMatchChallenge | null;
   stagePlan?: VisitStageSlot[];
+  isBlitz?: boolean;
+  blitzKind?: VisitStageKind;
 }
 
 export type VisitStageKind =
@@ -235,6 +237,14 @@ const RANDOMIZABLE_STAGE_KINDS = new Set<VisitStageKind>([
   'syllables',
 ]);
 
+const BLITZ_EXCLUDED_KINDS = new Set<VisitStageKind>([
+  'pack_letter',
+  'pack_count',
+  'knock_door',
+  'host_prep',
+  'syllables',
+]);
+
 function getSlotChallengeSignature(slot: VisitStageSlot): string {
   switch (slot.kind) {
     case 'compare': {
@@ -255,7 +265,12 @@ function getSlotChallengeSignature(slot: VisitStageSlot): string {
     }
     case 'letter_case': {
       const lc = slot.letterCaseChallenge;
-      return lc ? `letcase|${lc.mode}|${lc.direction}|${lc.targetLetter}` : 'letcase';
+      if (!lc) return 'letcase';
+      if (lc.mode === 'pairs') {
+        const pairLetters = lc.pairs.map((p) => p.letter).sort().join(',');
+        return `letcase|pairs|${lc.direction}|${pairLetters}`;
+      }
+      return `letcase|single|${lc.direction}|${lc.targetLetter}`;
     }
     case 'hear_letter': {
       const hl = slot.hearLetterChallenge;
@@ -1072,25 +1087,41 @@ export function createVisitMission(
     readMatchChallenge = createConfiguredReadMatch();
   }
 
-  // Dynamic randomized stage plan when stagesPerVisit is explicitly configured (1..6)
+  // Determine whether this visit is a Blitz visit (every Nth visit: doubled stages of one random non-recall task kind)
+  const isBlitzScheduled =
+    settings.blitzEveryNVisits > 0 &&
+    (visitsCompleted + 1) % settings.blitzEveryNVisits === 0;
+
+  const eligibleNonDoor: VisitStageKind[] = [];
+  if (!skipLetterStep) eligibleNonDoor.push('pack_letter');
+  if (!skipPackCountStep) eligibleNonDoor.push('pack_count');
+  if (isCompareActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('compare');
+  if (isMissingNumberActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('missing_number');
+  if (isFairShareActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('fair_share');
+  if (isMissingLetterActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('missing_letter');
+  if (isLetterCaseActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('letter_case');
+  if (isHearLetterActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('hear_letter');
+  if (isSyllableCountActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('syllable_count');
+  if (isWordAnagramActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('word_anagram');
+  if (isReadMatchActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('read_match');
+  if (hostPrepAllowed) eligibleNonDoor.push('host_prep');
+  if (syllablesAllowed) eligibleNonDoor.push('syllables');
+
+  const blitzCandidates = eligibleNonDoor.filter((k) => !BLITZ_EXCLUDED_KINDS.has(k));
+  const shouldBuildBlitz = isBlitzScheduled && blitzCandidates.length > 0;
+
+  // Dynamic randomized stage plan when stagesPerVisit is explicitly configured (1..6) OR on a Blitz visit
   let stagePlan: VisitStageSlot[] | undefined;
-  if (settings.stagesPerVisit !== 'auto') {
-    const requestedCount = settings.stagesPerVisit;
+  let isBlitz = false;
+  let blitzKind: VisitStageKind | undefined;
+  if (settings.stagesPerVisit !== 'auto' || shouldBuildBlitz) {
+    const requestedCount =
+      settings.stagesPerVisit !== 'auto'
+        ? settings.stagesPerVisit
+        : difficulty === 'explorer'
+          ? 4
+          : 3;
     const includeDoor = !skipDoorStep;
-    const eligibleNonDoor: VisitStageKind[] = [];
-    if (!skipLetterStep) eligibleNonDoor.push('pack_letter');
-    if (!skipPackCountStep) eligibleNonDoor.push('pack_count');
-    if (isCompareActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('compare');
-    if (isMissingNumberActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('missing_number');
-    if (isFairShareActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('fair_share');
-    if (isMissingLetterActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('missing_letter');
-    if (isLetterCaseActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('letter_case');
-    if (isHearLetterActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('hear_letter');
-    if (isSyllableCountActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('syllable_count');
-    if (isWordAnagramActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('word_anagram');
-    if (isReadMatchActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('read_match');
-    if (hostPrepAllowed) eligibleNonDoor.push('host_prep');
-    if (syllablesAllowed) eligibleNonDoor.push('syllables');
 
     const buildCompareSlot = (id: string): VisitStageSlot => {
       const resolvedMode =
@@ -1250,7 +1281,37 @@ export function createVisitMission(
 
     const plan: VisitStageSlot[] = [];
 
-    if (includeDoor && eligibleNonDoor.length === 0) {
+    if (shouldBuildBlitz) {
+      isBlitz = true;
+      const chosenKind =
+        blitzCandidates[Math.floor(rng() * blitzCandidates.length)] ?? blitzCandidates[0];
+      blitzKind = chosenKind;
+      const targetBlitzCount = Math.max(2, requestedCount * 2);
+      const usedSignatures = new Set<string>();
+
+      for (let slotIdx = 0; slotIdx < targetBlitzCount; slotIdx++) {
+        let candidate: VisitStageSlot | null = null;
+        for (let attempt = 0; attempt < 28; attempt++) {
+          const built = buildSlot(chosenKind, `blitz-${slotIdx}`);
+          const sig = getSlotChallengeSignature(built);
+          if (!usedSignatures.has(sig)) {
+            usedSignatures.add(sig);
+            candidate = built;
+            break;
+          }
+        }
+        if (!candidate) {
+          // Pool of unique variations exhausted for this task type
+          break;
+        }
+        plan.push(candidate);
+      }
+
+      // Safety net if pool somehow returned nothing
+      if (plan.length === 0) {
+        plan.push(buildSlot(chosenKind, 'blitz-0'));
+      }
+    } else if (includeDoor && eligibleNonDoor.length === 0) {
       // Never repeat identical door knocks multiple times in a row
       plan.push({ id: 'slot-0', kind: 'knock_door' });
     } else {
@@ -1406,6 +1467,7 @@ export function createVisitMission(
     ...(stagePlan
       ? {
           stagePlan,
+          ...(isBlitz ? { isBlitz: true, blitzKind } : {}),
           ...(firstPlanMathKind
             ? {
                 mathTaskType: firstPlanMathKind,

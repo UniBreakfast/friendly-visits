@@ -142,6 +142,11 @@ export function prepareSpeechText(text: string): string {
   );
   cleaned = cleaned.replace(/(сиро)(к)(?=$|[^\u0301а-яіїєґА-ЯІЇЄҐ])/gi, '$1\u0301$2');
   cleaned = cleaned.replace(/(драко)(нчик)/gi, '$1\u0301$2');
+  cleaned = cleaned.replace(/(реди)(ск[аиуою]?|сц[і]?|сок)/gi, '$1\u0301$2');
+  cleaned = cleaned.replace(
+    /(срібля)(ст(?:а|ий|е|і|ої|ій|у|ою|ого|ому|их|им|ими|іш[аиеіоу]?))(?=$|[^\u0301а-яіїєґА-ЯІЇЄҐ])/gi,
+    '$1\u0301$2'
+  );
   return cleaned;
 }
 
