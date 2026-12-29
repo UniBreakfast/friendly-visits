@@ -6,29 +6,55 @@ import {
   Eye,
   EyeOff,
   Palette,
+  Pipette,
   RotateCcw,
   Undo2,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import type { AnimalId } from '../game/data';
 import {
+  COLORING_CANVAS_ID,
   COLORING_DEFAULT_FILL,
   COLORING_OUTLINE_HEX,
   COLORING_PAGES,
   COLORING_PALETTE,
+  MAX_CUSTOM_COLORS,
   ColoringDetail,
   ColoringPageDefinition,
   ColoringPrimitive,
   ColoringStateMap,
   countColoredRegions,
   loadColoringState,
+  loadCustomColors,
   saveColoringState,
+  saveCustomColors,
 } from '../game/coloringPages';
 import { useBackHandler } from '../utils/backNavigation';
 import { soundEngine } from '../utils/sound';
 
 interface ColoringModalProps {
   onClose: () => void;
+}
+
+function rgbToHex(r: number, g: number, b: number, a: number): string {
+  const alpha = a / 255;
+  const br = Math.round(r * alpha + 255 * (1 - alpha));
+  const bg = Math.round(g * alpha + 255 * (1 - alpha));
+  const bb = Math.round(b * alpha + 255 * (1 - alpha));
+  const toHex = (v: number) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0');
+  return `#${toHex(br)}${toHex(bg)}${toHex(bb)}`.toUpperCase();
+}
+
+function mixWithWhite(hex: string, whiteRatio = 0.85): string {
+  const clean = hex.trim().replace(/^#/, '');
+  if (!/^[0-9A-Fa-f]{6}$/.test(clean)) return COLORING_DEFAULT_FILL;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const mix = (channel: number) => Math.round(channel * (1 - whiteRatio) + 255 * whiteRatio);
+  const toHex = (v: number) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0');
+  return `#${toHex(mix(r))}${toHex(mix(g))}${toHex(mix(b))}`.toUpperCase();
 }
 
 function renderPrimitive(
@@ -77,6 +103,7 @@ function ColoringSvg({
   page,
   fills,
   interactive = false,
+  hoverFill,
   svgRef,
   onFillRegion,
   className = 'w-full h-full',
@@ -84,10 +111,18 @@ function ColoringSvg({
   page: ColoringPageDefinition;
   fills: Record<string, string>;
   interactive?: boolean;
+  hoverFill?: string;
   svgRef?: React.Ref<SVGSVGElement>;
   onFillRegion?: (regionId: string) => void;
   className?: string;
 }) {
+  const [hoveredRegionId, setHoveredRegionId] = React.useState<string | null>(null);
+  const canvasBaseFill = fills[COLORING_CANVAS_ID] ?? COLORING_DEFAULT_FILL;
+  const canvasFill =
+    interactive && hoverFill && hoveredRegionId === COLORING_CANVAS_ID
+      ? hoverFill
+      : canvasBaseFill;
+
   return (
     <svg
       ref={svgRef}
@@ -97,11 +132,50 @@ function ColoringSvg({
       role={interactive ? 'img' : undefined}
       aria-label={interactive ? `Розмальовка: ${page.title}` : undefined}
       aria-hidden={interactive ? undefined : true}
+      onPointerLeave={interactive ? () => setHoveredRegionId(null) : undefined}
     >
-      <rect x="0" y="0" width="400" height="400" fill="#FFFFFF" />
+      <rect
+        x="0"
+        y="0"
+        width="400"
+        height="400"
+        fill={canvasFill}
+        role={interactive ? 'button' : undefined}
+        aria-label={interactive ? 'Фон малюнка' : undefined}
+        data-region-id={interactive ? COLORING_CANVAS_ID : undefined}
+        className={
+          interactive ? 'cursor-pointer transition-[fill] duration-150 focus:outline-none' : undefined
+        }
+        onPointerEnter={
+          interactive
+            ? (e) => {
+                if (e.pointerType === 'mouse') setHoveredRegionId(COLORING_CANVAS_ID);
+              }
+            : undefined
+        }
+        onPointerLeave={
+          interactive
+            ? (e) => {
+                if (e.pointerType === 'mouse') {
+                  setHoveredRegionId((prev) => (prev === COLORING_CANVAS_ID ? null : prev));
+                }
+              }
+            : undefined
+        }
+        onClick={
+          interactive && onFillRegion
+            ? () => {
+                setHoveredRegionId(null);
+                onFillRegion(COLORING_CANVAS_ID);
+              }
+            : undefined
+        }
+      />
       <g strokeLinecap="round" strokeLinejoin="round">
         {page.regions.map((region) => {
-          const fill = fills[region.id] ?? COLORING_DEFAULT_FILL;
+          const baseFill = fills[region.id] ?? COLORING_DEFAULT_FILL;
+          const fill =
+            interactive && hoverFill && hoveredRegionId === region.id ? hoverFill : baseFill;
           const strokeWidth = region.strokeWidth ?? 3.8;
           return (
             <React.Fragment key={region.id}>
@@ -113,9 +187,27 @@ function ColoringSvg({
                 'aria-label': interactive ? region.label : undefined,
                 'data-region-id': interactive ? region.id : undefined,
                 className: interactive
-                  ? 'cursor-pointer transition-[fill,opacity] duration-150 hover:opacity-90 focus:outline-none'
+                  ? 'cursor-pointer transition-[fill] duration-150 focus:outline-none'
                   : undefined,
-                onClick: interactive && onFillRegion ? () => onFillRegion(region.id) : undefined,
+                onPointerEnter: interactive
+                  ? (e) => {
+                      if (e.pointerType === 'mouse') setHoveredRegionId(region.id);
+                    }
+                  : undefined,
+                onPointerLeave: interactive
+                  ? (e) => {
+                      if (e.pointerType === 'mouse') {
+                        setHoveredRegionId((prev) => (prev === region.id ? null : prev));
+                      }
+                    }
+                  : undefined,
+                onClick:
+                  interactive && onFillRegion
+                    ? () => {
+                        setHoveredRegionId(null);
+                        onFillRegion(region.id);
+                      }
+                    : undefined,
               })}
             </React.Fragment>
           );
@@ -138,28 +230,377 @@ function ColoringSvg({
   );
 }
 
+interface LoupeSample {
+  hex: string;
+  /** CSS position relative to canvas wrapper */
+  x: number;
+  y: number;
+  /** Box size of rendered canvas */
+  boxW: number;
+  boxH: number;
+  /** Native pixel coordinate in image canvas */
+  px: number;
+  py: number;
+  isTouch: boolean;
+}
+
+function EyedropperOverlay({
+  page,
+  onPickColor,
+  onCancel,
+}: {
+  page: ColoringPageDefinition;
+  onPickColor: (hex: string) => void;
+  onCancel: () => void;
+}) {
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const loupeCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const isPointerDownRef = React.useRef(false);
+  const [status, setStatus] = React.useState<'loading' | 'ready' | 'error'>('loading');
+  const [sample, setSample] = React.useState<LoupeSample | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    setSample(null);
+
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled) return;
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      canvas.width = img.naturalWidth || 1024;
+      canvas.height = img.naturalHeight || 1024;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) {
+        setStatus('error');
+        return;
+      }
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      setStatus('ready');
+    };
+    img.onerror = () => {
+      if (!cancelled) setStatus('error');
+    };
+    img.src = page.referenceImageUrl;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [page.referenceImageUrl]);
+
+  React.useEffect(() => {
+    if (!sample) return;
+    const srcCanvas = canvasRef.current;
+    const loupeCanvas = loupeCanvasRef.current;
+    if (!srcCanvas || !loupeCanvas) return;
+    const lCtx = loupeCanvas.getContext('2d');
+    if (!lCtx) return;
+
+    const zoomCells = 17;
+    const half = Math.floor(zoomCells / 2);
+    const size = loupeCanvas.width;
+    lCtx.fillStyle = '#FFFFFF';
+    lCtx.fillRect(0, 0, size, size);
+    lCtx.imageSmoothingEnabled = false;
+    lCtx.drawImage(
+      srcCanvas,
+      sample.px - half,
+      sample.py - half,
+      zoomCells,
+      zoomCells,
+      0,
+      0,
+      size,
+      size
+    );
+  }, [sample]);
+
+  const readSampleAtEvent = React.useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>): LoupeSample | null => {
+      const canvas = canvasRef.current;
+      if (!canvas || status !== 'ready') return null;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+      const y = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+      const px = Math.max(
+        0,
+        Math.min(canvas.width - 1, Math.floor((x / rect.width) * canvas.width))
+      );
+      const py = Math.max(
+        0,
+        Math.min(canvas.height - 1, Math.floor((y / rect.height) * canvas.height))
+      );
+
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      try {
+        const data = ctx.getImageData(px, py, 1, 1).data;
+        const hex = rgbToHex(data[0], data[1], data[2], data[3]);
+        return {
+          hex,
+          x,
+          y,
+          boxW: rect.width,
+          boxH: rect.height,
+          px,
+          py,
+          isTouch: e.pointerType === 'touch',
+        };
+      } catch {
+        setStatus('error');
+        return null;
+      }
+    },
+    [status]
+  );
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    isPointerDownRef.current = true;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if capture unavailable
+    }
+    const next = readSampleAtEvent(e);
+    if (next) setSample(next);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isPointerDownRef.current && e.pointerType !== 'mouse') return;
+    const next = readSampleAtEvent(e);
+    if (next) setSample(next);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isPointerDownRef.current) return;
+    isPointerDownRef.current = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    const finalSample = readSampleAtEvent(e) ?? sample;
+    if (finalSample) {
+      onPickColor(finalSample.hex);
+    }
+  };
+
+  const handlePointerCancel = () => {
+    isPointerDownRef.current = false;
+    setSample(null);
+  };
+
+  const handlePointerLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isPointerDownRef.current && e.pointerType === 'mouse') {
+      setSample(null);
+    }
+  };
+
+  // Compute safe clamped loupe position so it never clips off edges
+  let loupeLeft = 0;
+  let loupeTop = 0;
+  if (sample) {
+    const loupeRadius = 46;
+    const margin = 10;
+    const verticalOffset = sample.isTouch ? 104 : 88;
+    loupeLeft = Math.max(
+      loupeRadius + margin,
+      Math.min(sample.boxW - loupeRadius - margin, sample.x)
+    );
+    const placeAbove = sample.y - verticalOffset - loupeRadius >= margin;
+    loupeTop = placeAbove
+      ? sample.y - verticalOffset
+      : Math.min(sample.boxH - loupeRadius - margin, sample.y + verticalOffset);
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Піпетка: ${page.title}`}
+      data-testid="coloring-eyedropper"
+      className="fixed inset-0 z-[85] flex flex-col bg-[#FFF9EE] h-[100dvh] w-screen overflow-hidden overscroll-contain"
+    >
+      {/* Top header */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3 border-b border-[#3B281E]/12 bg-[#FFF9EE] shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-[#FDF4E3] border-2 border-[#E9961A]/70 flex items-center justify-center shrink-0">
+            <Pipette className="w-5 h-5 text-[#C97B1A]" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="font-display text-lg sm:text-2xl font-bold text-[#3B281E] leading-tight truncate">
+              Піпетка: {page.title}
+            </h2>
+            <p className="text-xs font-bold text-[#6E5849] leading-tight truncate">
+              Торкнися або потягни по зображенню, щоб взяти колір
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {sample && (
+            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border-2 border-[#3B281E]/15 shadow-xs">
+              <span
+                className="w-5 h-5 rounded-md border border-[#3B281E]/25 shrink-0"
+                style={{ backgroundColor: sample.hex }}
+              />
+              <span className="text-xs font-extrabold text-[#3B281E] tabular-nums">
+                {sample.hex}
+              </span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playPop();
+              onCancel();
+            }}
+            aria-label="Закрити піпетку"
+            data-testid="coloring-eyedropper-close"
+            className="w-10 h-10 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Large original illustration stage */}
+      <div className="flex-1 min-h-0 min-w-0 flex items-center justify-center p-3 sm:p-5 bg-[#EFE6D4] [container-type:size]">
+        <div className="relative w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] rounded-2xl sm:rounded-3xl bg-white border-3 border-[#3B281E]/22 shadow-xl overflow-hidden select-none">
+          <canvas
+            ref={canvasRef}
+            data-testid="coloring-eyedropper-canvas"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
+            onPointerLeave={handlePointerLeave}
+            className={`w-full h-full block touch-none cursor-crosshair ${
+              status === 'ready' ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+
+          {status === 'loading' && (
+            <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-[#6E5849]">
+              Завантажую оригінал…
+            </div>
+          )}
+
+          {status === 'error' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center">
+              <p className="text-sm font-bold text-[#9B3418]">
+                Не вдалося прочитати кольори з цього зображення.
+              </p>
+              <button
+                type="button"
+                onClick={onCancel}
+                className="px-4 py-2 rounded-xl bg-white border-2 border-[#3B281E]/20 text-sm font-extrabold text-[#3B281E] cursor-pointer"
+              >
+                Повернутися
+              </button>
+            </div>
+          )}
+
+          {/* Tiny crosshair at exact sampled pixel */}
+          {sample && status === 'ready' && (
+            <div
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(43,33,24,0.85)]"
+              style={{ left: sample.x, top: sample.y }}
+            />
+          )}
+
+          {/* Magnifier loupe */}
+          {sample && status === 'ready' && (
+            <div
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1"
+              style={{ left: loupeLeft, top: loupeTop }}
+            >
+              <div
+                className="relative w-[88px] h-[88px] rounded-full overflow-hidden border-[6px] shadow-xl ring-2 ring-[#2B2118]/75 bg-white"
+                style={{ borderColor: sample.hex }}
+              >
+                <canvas
+                  ref={loupeCanvasRef}
+                  width={85}
+                  height={85}
+                  className="w-full h-full block"
+                />
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <div className="w-2.5 h-2.5 border-2 border-white shadow-[0_0_0_1px_rgba(43,33,24,0.85)]" />
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-lg bg-[#2B2118]/88 text-white text-[11px] font-extrabold tabular-nums shadow-sm">
+                {sample.hex}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom hint bar */}
+      <div className="shrink-0 px-4 py-2.5 border-t border-[#3B281E]/12 bg-[#FFF9EE] flex items-center justify-between gap-3">
+        <span className="text-xs sm:text-sm font-bold text-[#6E5849]">
+          {sample ? `Вибрано: ${sample.hex}` : 'Відпусти палець або натисни мишею на потрібний відтінок'}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playPop();
+            onCancel();
+          }}
+          className="px-4 py-2 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 text-sm font-extrabold text-[#3B281E] shrink-0 cursor-pointer"
+        >
+          Скасувати
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ColoringModal({ onClose }: ColoringModalProps) {
   const [savedStates, setSavedStates] = React.useState<ColoringStateMap>(() => loadColoringState());
+  const [customColors, setCustomColors] = React.useState<string[]>(() => loadCustomColors());
   const [selectedAnimalId, setSelectedAnimalId] = React.useState<AnimalId | null>(null);
   const [activeColor, setActiveColor] = React.useState<string>(COLORING_PALETTE[0].hex);
   const [isEraser, setIsEraser] = React.useState<boolean>(false);
-  const [showReference, setShowReference] = React.useState<boolean>(true);
+  const [referenceMode, setReferenceMode] = React.useState<'hidden' | 'small' | 'large'>('small');
+  const [isEyedropperOpen, setIsEyedropperOpen] = React.useState<boolean>(false);
   const [confirmClear, setConfirmClear] = React.useState<boolean>(false);
-  const [undoStacks, setUndoStacks] = React.useState<Partial<Record<AnimalId, Array<Record<string, string>>>>>(
-    {}
-  );
+  const [undoStacks, setUndoStacks] = React.useState<
+    Partial<Record<AnimalId, Array<Record<string, string>>>>
+  >({});
   const svgRef = React.useRef<SVGSVGElement | null>(null);
 
   const activePage = React.useMemo(
-    () => (selectedAnimalId ? COLORING_PAGES.find((p) => p.animalId === selectedAnimalId) ?? null : null),
+    () =>
+      selectedAnimalId
+        ? COLORING_PAGES.find((p) => p.animalId === selectedAnimalId) ?? null
+        : null,
     [selectedAnimalId]
   );
 
   const activeFills = activePage ? (savedStates[activePage.animalId] ?? {}) : {};
   const activeUndoStack = activePage ? (undoStacks[activePage.animalId] ?? []) : [];
 
+  const activeColorLabel = React.useMemo(() => {
+    const upper = activeColor.toUpperCase();
+    const match = COLORING_PALETTE.find((s) => s.hex.toUpperCase() === upper);
+    return match ? match.label : upper;
+  }, [activeColor]);
+
   const handleBackOrClose = React.useCallback(() => {
-    if (selectedAnimalId) {
+    if (isEyedropperOpen) {
+      soundEngine.playPop();
+      setIsEyedropperOpen(false);
+    } else if (selectedAnimalId) {
       soundEngine.playPop();
       setSelectedAnimalId(null);
       setConfirmClear(false);
@@ -167,7 +608,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
       soundEngine.playPop();
       onClose();
     }
-  }, [selectedAnimalId, onClose]);
+  }, [isEyedropperOpen, selectedAnimalId, onClose]);
 
   useBackHandler(true, handleBackOrClose);
 
@@ -209,7 +650,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
       setConfirmClear(false);
       soundEngine.playPop();
       const nextFills = { ...activeFills };
-      if (targetColor === COLORING_DEFAULT_FILL) {
+      if (targetColor.toUpperCase() === COLORING_DEFAULT_FILL) {
         delete nextFills[regionId];
       } else {
         nextFills[regionId] = targetColor;
@@ -218,6 +659,22 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
     },
     [activePage, activeFills, activeColor, isEraser, updateAnimalFills]
   );
+
+  const handlePickEyedropperColor = React.useCallback((hex: string) => {
+    const upper = hex.toUpperCase();
+    soundEngine.playPop();
+    setIsEraser(false);
+    setActiveColor(upper);
+    setIsEyedropperOpen(false);
+    const inPalette = COLORING_PALETTE.some((s) => s.hex.toUpperCase() === upper);
+    if (!inPalette && upper !== COLORING_DEFAULT_FILL) {
+      setCustomColors((prev) => {
+        const next = [upper, ...prev.filter((c) => c !== upper)].slice(0, MAX_CUSTOM_COLORS);
+        saveCustomColors(next);
+        return next;
+      });
+    }
+  }, []);
 
   const handleUndo = () => {
     if (!activePage || activeUndoStack.length === 0) return;
@@ -261,7 +718,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
       canvas.height = 1024;
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = activeFills[COLORING_CANVAS_ID] ?? COLORING_DEFAULT_FILL;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const link = document.createElement('a');
@@ -283,229 +740,340 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
       aria-modal="true"
       aria-label="Векторні розмальовки"
       data-testid="coloring-modal"
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-[#3B281E]/55 p-2.5 sm:p-4 overscroll-contain"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleBackOrClose();
-      }}
+      className="fixed inset-0 z-[75] flex flex-col bg-[#FFF9EE] h-[100dvh] w-screen overflow-hidden overscroll-contain"
     >
-      <div className="w-full max-w-4xl max-h-[94dvh] flex flex-col rounded-3xl bg-[#FFF9EE] border-4 border-[#3B281E] shadow-xl overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4 border-b border-[#3B281E]/12 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {activePage && (
-              <button
-                type="button"
-                onClick={handleBackOrClose}
-                aria-label="До списку розмальовок"
-                className="w-10 h-10 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-            )}
-            <div className="w-10 h-10 rounded-2xl bg-[#FDF4E3] border-2 border-[#E9961A]/60 flex items-center justify-center shrink-0">
-              <Palette className="w-5 h-5 text-[#C97B1A]" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#3B281E] leading-tight truncate">
-                {activePage ? `Розмальовка: ${activePage.title}` : 'Розмальовки друзів'}
-              </h2>
-              <p className="text-xs font-bold text-[#6E5849] leading-tight truncate">
-                {activePage
-                  ? 'Обери колір унизу і торкайся частин малюнка.'
-                  : 'Обери звірятко — усі кольори зберігаються автоматично.'}
-              </p>
-            </div>
+      {/* Fullscreen Header */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3 border-b border-[#3B281E]/12 bg-[#FFF9EE] shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {activePage && (
+            <button
+              type="button"
+              onClick={handleBackOrClose}
+              aria-label="До списку розмальовок"
+              className="w-10 h-10 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+          )}
+          <div className="w-10 h-10 rounded-2xl bg-[#FDF4E3] border-2 border-[#E9961A]/60 flex items-center justify-center shrink-0">
+            <Palette className="w-5 h-5 text-[#C97B1A]" />
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playPop();
-              onClose();
-            }}
-            aria-label="Закрити розмальовки"
-            className="w-10 h-10 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shrink-0 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="min-w-0">
+            <h2 className="font-display text-lg sm:text-2xl font-bold text-[#3B281E] leading-tight truncate">
+              {activePage ? `Розмальовка: ${activePage.title}` : 'Розмальовки друзів'}
+            </h2>
+            <p className="text-xs font-bold text-[#6E5849] leading-tight truncate">
+              {activePage
+                ? `Зафарбовано: ${countColoredRegions(activePage, activeFills)} / ${activePage.regions.length} · торкнися за контуром, щоб залити фон`
+                : 'Обери звірятко — усі кольори зберігаються автоматично.'}
+            </p>
+          </div>
         </div>
 
-        {/* Body */}
-        {!activePage ? (
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
-            <div
-              data-testid="coloring-grid"
-              className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4"
-            >
-              {COLORING_PAGES.map((page) => {
-                const fills = savedStates[page.animalId] ?? {};
-                const coloredCount = countColoredRegions(page, fills);
-                return (
-                  <button
-                    key={page.animalId}
-                    type="button"
-                    data-testid={`coloring-card-${page.animalId}`}
-                    onClick={() => {
-                      soundEngine.playPageFlip();
-                      setSelectedAnimalId(page.animalId);
-                      setConfirmClear(false);
-                    }}
-                    className="group rounded-2xl bg-white border-3 border-[#3B281E]/18 hover:border-[#E9961A] p-2.5 sm:p-3 flex flex-col gap-2 text-left transition-all shadow-xs hover:shadow-md cursor-pointer"
-                  >
-                    <div className="aspect-square w-full rounded-xl overflow-hidden bg-white border-2 border-[#3B281E]/10">
-                      <ColoringSvg
-                        page={page}
-                        fills={fills}
-                        className="w-full h-full group-hover:scale-[1.03] transition-transform"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 px-0.5">
-                      <span className="font-display text-base sm:text-lg font-bold text-[#3B281E] truncate">
-                        {page.title}
-                      </span>
-                      <span className="text-xs font-extrabold text-[#6E5849] tabular-nums shrink-0">
-                        {coloredCount}/{page.regions.length}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playPop();
+            onClose();
+          }}
+          aria-label="Закрити розмальовки"
+          className="w-10 h-10 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shrink-0 cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Body */}
+      {!activePage ? (
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
+          <div
+            data-testid="coloring-grid"
+            className="max-w-6xl mx-auto w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4"
+          >
+            {COLORING_PAGES.map((page) => {
+              const fills = savedStates[page.animalId] ?? {};
+              const coloredCount = countColoredRegions(page, fills);
+              return (
+                <button
+                  key={page.animalId}
+                  type="button"
+                  data-testid={`coloring-card-${page.animalId}`}
+                  onClick={() => {
+                    soundEngine.playPageFlip();
+                    setSelectedAnimalId(page.animalId);
+                    setConfirmClear(false);
+                  }}
+                  className="group rounded-2xl bg-white border-3 border-[#3B281E]/18 hover:border-[#E9961A] p-2.5 sm:p-3 flex flex-col gap-2 text-left transition-all shadow-xs hover:shadow-md cursor-pointer"
+                >
+                  <div className="aspect-square w-full rounded-xl overflow-hidden bg-white border-2 border-[#3B281E]/10">
+                    <ColoringSvg
+                      page={page}
+                      fills={fills}
+                      className="w-full h-full group-hover:scale-[1.03] transition-transform"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <span className="font-display text-base sm:text-lg font-bold text-[#3B281E] truncate">
+                      {page.title}
+                    </span>
+                    <span className="text-xs font-extrabold text-[#6E5849] tabular-nums shrink-0">
+                      {coloredCount}/{page.regions.length}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
-        ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5 flex flex-col md:flex-row gap-4 items-center md:items-stretch">
-            {/* Drawing canvas */}
-            <div className="relative w-full max-w-[430px] aspect-square shrink-0 rounded-3xl bg-white border-3 border-[#3B281E]/22 shadow-sm overflow-hidden">
+        </div>
+      ) : (
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+          {/* Full-bleed Canvas Stage */}
+          <div className="flex-1 min-h-0 min-w-0 flex items-center justify-center p-2 sm:p-4 lg:p-6 bg-[#F4ECDC] [container-type:size]">
+            <div className="relative w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] rounded-2xl sm:rounded-3xl bg-white border-2 sm:border-3 border-[#3B281E]/20 shadow-md overflow-hidden">
               <ColoringSvg
                 page={activePage}
                 fills={activeFills}
                 interactive
+                hoverFill={isEraser ? COLORING_DEFAULT_FILL : mixWithWhite(activeColor, 0.85)}
                 svgRef={svgRef}
                 onFillRegion={handleFillRegion}
-                className="w-full h-full select-none"
+                className="w-full h-full select-none block"
               />
-              {showReference && (
-                <div className="absolute top-2.5 right-2.5 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#FFF9EE] border-2 border-[#3B281E]/25 overflow-hidden shadow-md pointer-events-none">
+
+              {referenceMode !== 'hidden' && (
+                <button
+                  type="button"
+                  data-reference-mode={referenceMode}
+                  onClick={() => {
+                    soundEngine.playPop();
+                    setIsEyedropperOpen(true);
+                  }}
+                  aria-label="Відкрити зразок, щоб обрати колір піпеткою"
+                  title="Торкнися, щоб обрати колір піпеткою"
+                  className={`group absolute top-2.5 right-2.5 aspect-square rounded-2xl bg-[#FFF9EE] border-2 border-[#3B281E]/25 hover:border-[#E9961A] overflow-hidden shadow-md cursor-pointer transition-all hover:scale-[1.03] ${
+                    referenceMode === 'large'
+                      ? 'w-[40%] min-w-[7.5rem] max-w-[12.5rem] shadow-xl'
+                      : 'w-[19%] min-w-[4rem] max-w-[5.25rem]'
+                  }`}
+                >
                   <img
                     src={activePage.referenceImageUrl}
                     alt={`Зразок: ${activePage.title}`}
                     draggable={false}
                     className="w-full h-full object-cover"
                   />
+                  <span
+                    className={`absolute rounded-lg bg-[#FFF9EE]/92 border border-[#3B281E]/20 flex items-center justify-center text-[#C97B1A] shadow-xs group-hover:bg-[#FDF4E3] ${
+                      referenceMode === 'large'
+                        ? 'bottom-1.5 right-1.5 w-7 h-7'
+                        : 'bottom-1 right-1 w-6 h-6'
+                    }`}
+                  >
+                    <Pipette className={referenceMode === 'large' ? 'w-4 h-4' : 'w-3.5 h-3.5'} />
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Side / Bottom Palette & Tools Dock */}
+          <div className="shrink-0 bg-[#FFF9EE] border-t lg:border-t-0 lg:border-l border-[#3B281E]/12 px-3 py-2.5 sm:p-4 lg:w-80 xl:w-[22rem] flex flex-col gap-2.5 lg:gap-4 lg:justify-between overflow-y-auto max-h-[40dvh] lg:max-h-none">
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-5 h-5 rounded-md border-2 border-[#3B281E]/25 shrink-0"
+                    style={{
+                      backgroundColor: isEraser ? COLORING_DEFAULT_FILL : activeColor,
+                    }}
+                  />
+                  <span className="text-sm font-extrabold text-[#3B281E] truncate">
+                    {isEraser ? 'Гумка' : activeColorLabel}
+                  </span>
+                </div>
+                <span className="text-xs font-bold text-[#6E5849] tabular-nums shrink-0 lg:hidden">
+                  {countColoredRegions(activePage, activeFills)}/{activePage.regions.length}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-8 lg:grid-cols-4 gap-1.5 sm:gap-2">
+                {COLORING_PALETTE.map((swatch) => {
+                  const selected =
+                    !isEraser && activeColor.toUpperCase() === swatch.hex.toUpperCase();
+                  return (
+                    <button
+                      key={swatch.id}
+                      type="button"
+                      aria-label={swatch.label}
+                      title={swatch.label}
+                      aria-pressed={selected}
+                      data-testid={`coloring-swatch-${swatch.id}`}
+                      onClick={() => {
+                        soundEngine.playPop();
+                        setIsEraser(false);
+                        setActiveColor(swatch.hex);
+                      }}
+                      style={{ backgroundColor: swatch.hex }}
+                      className={`h-8 sm:h-10 lg:h-11 rounded-lg sm:rounded-xl border-2 sm:border-3 transition-transform cursor-pointer ${
+                        selected
+                          ? 'border-[#2B2118] scale-105 shadow-md ring-2 ring-[#E9961A]'
+                          : 'border-[#3B281E]/20 hover:scale-105'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+
+              {customColors.length > 0 && (
+                <div className="flex flex-col gap-1.5 pt-0.5">
+                  <span className="text-[11px] font-extrabold text-[#6E5849] uppercase tracking-wide">
+                    З малюнка
+                  </span>
+                  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    {customColors.map((hex) => {
+                      const selected = !isEraser && activeColor.toUpperCase() === hex;
+                      return (
+                        <button
+                          key={hex}
+                          type="button"
+                          aria-label={`Колір ${hex}`}
+                          title={hex}
+                          aria-pressed={selected}
+                          onClick={() => {
+                            soundEngine.playPop();
+                            setIsEraser(false);
+                            setActiveColor(hex);
+                          }}
+                          style={{ backgroundColor: hex }}
+                          className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl border-2 sm:border-3 transition-transform cursor-pointer ${
+                            selected
+                              ? 'border-[#2B2118] scale-105 shadow-md ring-2 ring-[#E9961A]'
+                              : 'border-[#3B281E]/20 hover:scale-105'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* Palette & tools */}
-            <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
-              <div className="flex flex-col gap-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-extrabold text-[#3B281E]">Палітра кольорів</span>
-                  <span className="text-xs font-bold text-[#6E5849] tabular-nums">
-                    Зафарбовано: {countColoredRegions(activePage, activeFills)} / {activePage.regions.length}
-                  </span>
-                </div>
+            {/* Action buttons */}
+            <div className="flex flex-wrap lg:grid lg:grid-cols-2 items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                data-testid="coloring-eyedropper-btn"
+                onClick={() => {
+                  soundEngine.playPop();
+                  setIsEyedropperOpen(true);
+                }}
+                className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border-2 bg-[#FDF4E3] hover:bg-[#F9E7C4] border-[#E9961A]/70 text-[#8A4F0B] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Pipette className="w-4 h-4 shrink-0" />
+                <span>Піпетка</span>
+              </button>
 
-                <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-4 gap-2">
-                  {COLORING_PALETTE.map((swatch) => {
-                    const selected = !isEraser && activeColor === swatch.hex;
-                    return (
-                      <button
-                        key={swatch.id}
-                        type="button"
-                        aria-label={swatch.label}
-                        title={swatch.label}
-                        aria-pressed={selected}
-                        data-testid={`coloring-swatch-${swatch.id}`}
-                        onClick={() => {
-                          soundEngine.playPop();
-                          setIsEraser(false);
-                          setActiveColor(swatch.hex);
-                        }}
-                        style={{ backgroundColor: swatch.hex }}
-                        className={`h-10 sm:h-11 rounded-xl border-3 transition-transform cursor-pointer ${
-                          selected
-                            ? 'border-[#2B2118] scale-105 shadow-md ring-2 ring-[#E9961A]'
-                            : 'border-[#3B281E]/20 hover:scale-105'
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
+              <button
+                type="button"
+                aria-pressed={isEraser}
+                data-testid="coloring-eraser"
+                onClick={() => {
+                  soundEngine.playPop();
+                  setIsEraser((prev) => !prev);
+                }}
+                className={`px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer ${
+                  isEraser
+                    ? 'bg-[#2B2118] border-[#2B2118] text-white'
+                    : 'bg-white border-[#3B281E]/20 text-[#3B281E] hover:bg-[#FDF4E3]'
+                }`}
+              >
+                <Eraser className="w-4 h-4 shrink-0" />
+                <span>Гумка</span>
+              </button>
 
-              {/* Action buttons */}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  aria-pressed={isEraser}
-                  data-testid="coloring-eraser"
-                  onClick={() => {
-                    soundEngine.playPop();
-                    setIsEraser((prev) => !prev);
-                  }}
-                  className={`px-3.5 py-2.5 rounded-xl border-2 font-extrabold text-sm flex items-center gap-1.5 cursor-pointer ${
-                    isEraser
-                      ? 'bg-[#2B2118] border-[#2B2118] text-white'
-                      : 'bg-white border-[#3B281E]/20 text-[#3B281E] hover:bg-[#FDF4E3]'
-                  }`}
-                >
-                  <Eraser className="w-4 h-4" />
-                  <span>Гумка</span>
-                </button>
+              <button
+                type="button"
+                disabled={activeUndoStack.length === 0}
+                data-testid="coloring-undo"
+                onClick={handleUndo}
+                className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border-2 bg-white hover:bg-[#FDF4E3] border-[#3B281E]/20 text-[#3B281E] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <Undo2 className="w-4 h-4 shrink-0" />
+                <span>Назад</span>
+              </button>
 
-                <button
-                  type="button"
-                  disabled={activeUndoStack.length === 0}
-                  data-testid="coloring-undo"
-                  onClick={handleUndo}
-                  className="px-3.5 py-2.5 rounded-xl border-2 bg-white hover:bg-[#FDF4E3] border-[#3B281E]/20 text-[#3B281E] font-extrabold text-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                >
-                  <Undo2 className="w-4 h-4" />
-                  <span>Крок назад</span>
-                </button>
+              <button
+                type="button"
+                aria-pressed={referenceMode !== 'hidden'}
+                data-testid="coloring-reference-toggle"
+                data-reference-mode={referenceMode}
+                aria-label={
+                  referenceMode === 'hidden'
+                    ? 'Зразок: приховано (натисни, щоб показати)'
+                    : referenceMode === 'small'
+                      ? 'Зразок: малий (натисни, щоб збільшити)'
+                      : 'Зразок: великий (натисни, щоб сховати)'
+                }
+                onClick={() => {
+                  soundEngine.playPop();
+                  setReferenceMode((prev) =>
+                    prev === 'hidden' ? 'small' : prev === 'small' ? 'large' : 'hidden'
+                  );
+                }}
+                className={`px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer ${
+                  referenceMode === 'large'
+                    ? 'bg-[#FDF4E3] border-[#E9961A]/75 text-[#8A4F0B]'
+                    : referenceMode === 'small'
+                      ? 'bg-[#FAF5EB] border-[#3B281E]/28 text-[#3B281E]'
+                      : 'bg-white border-[#3B281E]/20 text-[#6E5849] hover:bg-[#FDF4E3]'
+                }`}
+              >
+                {referenceMode === 'hidden' ? (
+                  <EyeOff className="w-4 h-4 shrink-0" />
+                ) : referenceMode === 'large' ? (
+                  <ZoomIn className="w-4 h-4 shrink-0" />
+                ) : (
+                  <Eye className="w-4 h-4 shrink-0" />
+                )}
+                <span>{referenceMode === 'large' ? 'Зразок+' : 'Зразок'}</span>
+              </button>
 
-                <button
-                  type="button"
-                  aria-pressed={showReference}
-                  onClick={() => {
-                    soundEngine.playPop();
-                    setShowReference((prev) => !prev);
-                  }}
-                  className="px-3.5 py-2.5 rounded-xl border-2 bg-white hover:bg-[#FDF4E3] border-[#3B281E]/20 text-[#3B281E] font-extrabold text-sm flex items-center gap-1.5 cursor-pointer"
-                >
-                  {showReference ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  <span>Зразок</span>
-                </button>
+              <button
+                type="button"
+                data-testid="coloring-clear"
+                onClick={handleClear}
+                className={`px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer lg:col-span-2 ${
+                  confirmClear
+                    ? 'bg-[#D95D39] border-[#9B3418] text-white'
+                    : 'bg-white hover:bg-[#FCEEE9] border-[#3B281E]/20 text-[#9B3418]'
+                }`}
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" />
+                <span>{confirmClear ? 'Точно очистити?' : 'Очистити'}</span>
+              </button>
 
-                <button
-                  type="button"
-                  data-testid="coloring-clear"
-                  onClick={handleClear}
-                  className={`px-3.5 py-2.5 rounded-xl border-2 font-extrabold text-sm flex items-center gap-1.5 cursor-pointer ${
-                    confirmClear
-                      ? 'bg-[#D95D39] border-[#9B3418] text-white'
-                      : 'bg-white hover:bg-[#FCEEE9] border-[#3B281E]/20 text-[#9B3418]'
-                  }`}
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>{confirmClear ? 'Точно очистити?' : 'Очистити'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="coloring-download"
-                  onClick={handleDownloadPng}
-                  className="px-3.5 py-2.5 rounded-xl border-2 bg-[#2D6A4F] hover:bg-[#245640] border-[#1B4332] text-white font-extrabold text-sm flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Зберегти PNG</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                data-testid="coloring-download"
+                onClick={handleDownloadPng}
+                className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border-2 bg-[#2D6A4F] hover:bg-[#245640] border-[#1B4332] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer lg:col-span-2"
+              >
+                <Download className="w-4 h-4 shrink-0" />
+                <span>Зберегти PNG</span>
+              </button>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Large Original Image Eyedropper Picker */}
+      {isEyedropperOpen && activePage && (
+        <EyedropperOverlay
+          page={activePage}
+          onPickColor={handlePickEyedropperColor}
+          onCancel={() => setIsEyedropperOpen(false)}
+        />
+      )}
     </div>
   );
 }

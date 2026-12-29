@@ -22,7 +22,7 @@ import {
 import { prepareSpeechText, spokenLetterLabel, spokenNumberLabel } from '../utils/sound';
 import { TtsCatalog, TtsManifest, normalizeTtsKey, resolveTtsAudioUrl } from '../utils/ttsManifest';
 import { applyWordMarkToComment, extractWordSelection } from '../utils/ttsMarkup';
-import { COLORING_PAGES, countColoredRegions } from './coloringPages';
+import { COLORING_CANVAS_ID, COLORING_PAGES, countColoredRegions } from './coloringPages';
 import {
   clearAllPuzzleDrafts,
   clearPuzzleDraft,
@@ -4089,7 +4089,9 @@ test('COLORING_PAGES covers all 9 animals with unique fillable regions and valid
     assert.equal(ids.size, page.regions.length, `duplicate region id in ${page.animalId}`);
     const refDisk = path.join(process.cwd(), page.referenceImageUrl.replace(/^\//, ''));
     assert.ok(fs.existsSync(refDisk), `missing reference image ${refDisk}`);
+    assert.ok(!ids.has(COLORING_CANVAS_ID), `canvas id collides with region in ${page.animalId}`);
     assert.equal(countColoredRegions(page, { [page.regions[0].id]: '#D94B43' }), 1);
+    assert.equal(countColoredRegions(page, { [COLORING_CANVAS_ID]: '#86BFE0' }), 0);
     assert.equal(countColoredRegions(page, { [page.regions[0].id]: '#FFFFFF' }), 0);
   }
 });

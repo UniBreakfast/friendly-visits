@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
+define(['./workbox-5d155c7a'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
   workbox.clientsClaim();
@@ -78,7 +78,7 @@ define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.tlof5702u"
+    "revision": "0.6jiov19eb68"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
@@ -97,14 +97,15 @@ define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
   workbox.registerRoute(/\/assets\/audio\/tts\/.*\.mp3(?:\?.*)?$/i, new workbox.CacheFirst({
     "cacheName": "tts-ostap-cache",
     plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 1500,
+      maxEntries: 3000,
       maxAgeSeconds: 15552000
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]
     })]
   }), 'GET');
-  workbox.registerRoute(/\/assets\/audio\/tts\/(?:manifest|catalog)\.json$/i, new workbox.StaleWhileRevalidate({
+  workbox.registerRoute(/\/assets\/audio\/tts\/(?:manifest|catalog)\.json(?:\?.*)?$/i, new workbox.NetworkFirst({
     "cacheName": "tts-ostap-manifest-cache",
+    "networkTimeoutSeconds": 4,
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 4,
       maxAgeSeconds: 2592000
