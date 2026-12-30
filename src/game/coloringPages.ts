@@ -36,6 +36,38 @@ export interface ColoringRegion {
   strokeWidth?: number;
 }
 
+export interface ColoringRegionShadeSpec {
+  dx: number;
+  dy: number;
+  opacity: number;
+}
+
+const SHADE_SKIP_RE =
+  /^(bg|ground|nose|tongue|cheek|cheeks-?dot|btn-|.*-button|.*-knot|.*-berry|berry-|hole-|.*-stem|mini-carrot|tag-carrot|tag-leaf|fringe-|lens-|jar-label|beak-mouth|book-star|book-pages|scarf-fringe|vest-placket)/;
+const SHADE_LARGE_RE =
+  /^(head|body|belly|chest|vest|tail|quills|basket|gift-box|jar-body|book-cover|cheese-front|face-disc)$/;
+const SHADE_SMALL_RE =
+  /(ear-.*-in|inner-ear|sleeve-|bow-l|bow-r|bow-tail|ribbon-|leaf-|hoof-|beak$|strap|basket-rim|basket-handle|gift-tag|jar-ribbon|cake-cream|cake-jam)/;
+
+/**
+ * Returns top-right-lit cel-shading parameters (shadow along left & bottom edges)
+ * clipped strictly to the region's own contour, or null for flat/micro shapes.
+ */
+export function getRegionShadeSpec(region: ColoringRegion): ColoringRegionShadeSpec | null {
+  const id = region.id;
+  if (SHADE_SKIP_RE.test(id)) return null;
+  if (SHADE_LARGE_RE.test(id)) {
+    return { dx: 11, dy: 9, opacity: 0.16 };
+  }
+  if (id === 'muzzle' || id === 'cheeks') {
+    return { dx: 6.5, dy: 5, opacity: 0.12 };
+  }
+  if (SHADE_SMALL_RE.test(id)) {
+    return { dx: 4.5, dy: 3.5, opacity: 0.14 };
+  }
+  return { dx: 7.5, dy: 6, opacity: 0.15 };
+}
+
 export interface ColoringDetail {
   shape: ColoringPrimitive;
   stroke?: string;
@@ -358,10 +390,7 @@ export const COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
       },
     ],
     details: [
-      // Soft warm-gray translucent volume shading (storybook depth, non-fillable)
-      { shape: p('M 140 202 Q 200 222 259 200 L 258 209 Q 200 230 141 212 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 142 232 Q 198 247 254 232 L 252 241 Q 198 256 144 242 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.12 },
-      { shape: p('M 164 291 L 236 291 C 234 299 166 299 164 291 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
+      // Soft warm-gray ground cast shadow under feet
       { shape: e(200, 361, 62, 6.5), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
 
       // Gentle expressive eyes matching bunny.webp proportions + delicate tucked eyelashes
@@ -664,11 +693,7 @@ export const COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
       },
     ],
     details: [
-      // Soft warm-gray translucent volume shading (storybook depth, non-fillable)
-      { shape: p('M 144 156 Q 198 176 254 156 L 254 166 Q 198 184 143 166 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 136 172 Q 194 202 255 174 L 254 184 Q 194 210 135 182 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.12 },
-      { shape: p('M 122 276 Q 200 291 274 274 L 272 285 Q 200 301 124 287 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 204 238 C 218 249 248 249 264 238 C 258 250 218 252 204 238 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
+      // Soft warm-gray ground cast shadow under feet
       { shape: e(200, 357, 72, 6.5), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
 
       // Gentle expressive eyes in 3/4 view + crisp catchlights + soft tucked lid arcs
@@ -1022,11 +1047,7 @@ export const COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
       },
     ],
     details: [
-      // Soft warm-gray translucent volume shading (storybook depth, non-fillable)
-      { shape: p('M 176 102 Q 214 118 256 128 L 253 135 Q 212 124 172 109 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.12 },
-      { shape: p('M 179 177 Q 208 186 233 176 L 231 186 Q 208 195 180 186 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 188 286 Q 221 299 254 286 C 248 299 194 300 188 286 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
-      { shape: p('M 98 228 C 96 258 112 280 144 284 C 156 284 164 278 166 271 C 142 276 112 264 98 228 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.12 },
+      // Soft warm-gray ground cast shadow under feet
       { shape: e(208, 343, 46, 5.5), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
 
       // Gentle expressive eyes + crisp catchlights + soft lash curves
@@ -1392,10 +1413,7 @@ export const COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
       },
     ],
     details: [
-      // Soft warm-gray translucent volume shading (storybook depth, non-fillable)
-      { shape: p('M 153 196 Q 204 212 252 194 L 250 202 Q 204 220 154 205 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 134 276 Q 202 292 269 275 L 267 285 Q 202 301 136 286 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 82 184 C 78 214 82 264 114 298 C 126 308 138 312 146 312 L 146 290 C 122 288 102 264 98 218 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.12 },
+      // Soft warm-gray ground cast shadow under feet
       { shape: e(216, 351, 68, 6.0), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
 
       // Gentle expressive eyes cleanly above the muzzle curve + crisp catchlights + soft lash arcs
@@ -1727,10 +1745,7 @@ export const COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
       },
     ],
     details: [
-      // Soft warm-gray translucent volume shading (storybook depth, non-fillable)
-      { shape: p('M 197 195 Q 236 216 274 203 L 271 213 Q 236 226 199 205 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 122 238 Q 145 245 170 232 L 168 242 Q 146 254 120 247 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
-      { shape: p('M 164 294 C 184 307 224 311 258 295 C 246 312 192 316 164 294 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.12 },
+      // Soft warm-gray ground cast shadow under feet
       { shape: e(214, 333, 68, 6.0), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
 
       // Eyes (large dark glossy with dual catchlights)
@@ -2014,10 +2029,7 @@ export const COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
       },
     ],
     details: [
-      // Soft warm-gray translucent volume shading (storybook depth, non-fillable)
-      { shape: p('M 122 178 Q 160 199 202 200 Q 244 199 280 178 L 278 188 Q 242 208 202 209 Q 162 208 124 188 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.12 },
-      { shape: p('M 128 218 Q 164 234 200 234 Q 238 234 274 218 L 271 228 Q 236 244 200 244 Q 164 244 130 229 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 218 308 L 273 285 L 271 294 L 216 317 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
+      // Soft warm-gray ground cast shadow under feet
       { shape: e(200, 356, 66, 6.0), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
 
       // Happy arched owl eyes with dual catchlights
@@ -2377,10 +2389,7 @@ export const COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
       },
     ],
     details: [
-      // Soft warm-gray translucent volume shading (storybook depth, non-fillable)
-      { shape: p('M 140 190 Q 174 212 206 212 Q 238 212 258 190 L 256 199 Q 236 221 206 221 Q 174 221 142 200 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.12 },
-      { shape: p('M 144 224 Q 172 238 200 240 Q 228 240 254 226 L 252 235 Q 226 248 200 248 Q 172 246 146 234 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 188 265 L 207 276 L 231 262 L 228 271 L 207 284 L 190 274 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
+      // Soft warm-gray ground cast shadow under feet
       { shape: e(200, 356, 62, 6.0), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
 
       // Glossy dark expressive eyes with dual catchlights
@@ -2669,10 +2678,7 @@ export const COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
       },
     ],
     details: [
-      // Soft warm-gray translucent volume shading (storybook depth, non-fillable)
-      { shape: p('M 144 162 Q 200 182 256 162 L 254 172 Q 200 191 146 172 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 154 246 Q 200 264 246 246 C 240 262 160 262 154 246 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
-      { shape: p('M 128 278 Q 200 295 272 278 L 270 288 Q 200 304 130 288 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
+      // Soft warm-gray ground cast shadow under feet
       { shape: e(200, 355, 68, 6.0), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
 
       // Warm expressive eyes with dual catchlights
@@ -2992,10 +2998,7 @@ export const COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
       },
     ],
     details: [
-      // Soft warm-gray translucent volume shading (storybook depth, non-fillable)
-      { shape: p('M 230 152 Q 252 164 266 156 L 265 166 Q 250 173 230 162 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
-      { shape: p('M 134 222 Q 178 238 228 233 Q 248 230 260 218 L 256 229 Q 242 240 220 241 Q 174 244 136 228 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.12 },
-      { shape: p('M 228 186 Q 248 197 268 189 L 267 196 Q 248 204 228 193 Z'), fill: '#6B594B', stroke: 'none', opacity: 0.13 },
+      // Soft warm-gray ground cast shadow under hooves
       { shape: e(194, 351, 80, 6.5), fill: '#6B594B', stroke: 'none', opacity: 0.14 },
 
       // Near eye with dual catchlights

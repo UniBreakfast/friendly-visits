@@ -11,7 +11,157 @@ import {
   getSpecimenFontClass,
 } from '../game/literacyTasks';
 import { soundEngine, spokenLetterLabel } from '../utils/sound';
+import { useLongPressZoom } from './ImageZoomModal';
 import { AnimalPortrait, TreatSvg } from './StoryIcons';
+
+function ZoomableWordPicture({
+  imageUrl,
+  alt,
+  title,
+  className = 'w-32 h-32 sm:w-36 sm:h-36 object-contain rounded-2xl mix-blend-multiply select-none',
+}: {
+  imageUrl: string;
+  alt: string;
+  title: string;
+  className?: string;
+}) {
+  const zoomProps = useLongPressZoom({
+    title,
+    imageUrl,
+    alt,
+    softBgHex: '#FFFFFF',
+  });
+  return (
+    <div
+      data-zoomable="true"
+      aria-label={`Збільшити: ${alt}`}
+      {...zoomProps}
+      className="cursor-zoom-in flex items-center justify-center touch-manipulation"
+    >
+      <img
+        src={imageUrl}
+        alt={alt}
+        draggable={false}
+        referrerPolicy="no-referrer"
+        className={className}
+      />
+    </div>
+  );
+}
+
+function ReadMatchOptionCard({
+  opt,
+  done,
+  isWiggling,
+  onChoose,
+}: {
+  opt: ReadMatchChallenge['options'][number];
+  done: boolean;
+  isWiggling: boolean;
+  onChoose: () => void;
+}) {
+  const isCorrect = done && opt.isTarget;
+  const zoomProps = useLongPressZoom(
+    {
+      title: done ? opt.word : 'Розглянь картинку',
+      imageUrl: opt.imageUrl,
+      alt: done ? opt.word : 'Варіант картинки',
+      softBgHex: '#FFFFFF',
+    },
+    { disableShortTap: true }
+  );
+  return (
+    <button
+      type="button"
+      data-testid={`read-match-option-${opt.id}`}
+      data-target={opt.isTarget ? 'true' : 'false'}
+      data-zoomable="true"
+      disabled={done}
+      {...zoomProps}
+      onClick={onChoose}
+      className={`rounded-3xl border-3 border-b-5 p-3.5 min-h-[9.5rem] flex flex-col items-center justify-center gap-2 transition-transform shadow-sm ${
+        isCorrect
+          ? 'bg-[#EEF6E6] border-[#2D6A4F] scale-[1.03]'
+          : isWiggling
+            ? 'bg-[#FCEEE9] border-[#D95D39] animate-wiggle-soft cursor-pointer'
+            : done
+              ? 'bg-white border-[#3B281E]/18 opacity-65 cursor-default'
+              : 'bg-white hover:bg-[#FDF4E3] border-[#3B281E]/22 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
+      }`}
+    >
+      <img
+        src={opt.imageUrl}
+        alt={done ? opt.word : 'Варіант картинки'}
+        draggable={false}
+        referrerPolicy="no-referrer"
+        className="w-24 h-24 sm:w-28 sm:h-28 object-contain rounded-2xl mix-blend-multiply select-none pointer-events-none"
+      />
+      {done && opt.isTarget && (
+        <span className="font-display text-base sm:text-lg font-bold text-[#2D6A4F]">
+          {opt.word}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function HearLetterWordOptionCard({
+  opt,
+  done,
+  isWiggling,
+  onChoose,
+}: {
+  opt: HearLetterChallenge['options'][number];
+  done: boolean;
+  isWiggling: boolean;
+  onChoose: () => void;
+}) {
+  const isCorrect = done && opt.isTarget;
+  const zoomProps = useLongPressZoom(
+    {
+      title: done ? opt.label : 'Розглянь картинку',
+      imageUrl: opt.imageUrl,
+      alt: done ? opt.label : 'Варіант картинки',
+      softBgHex: '#FFFFFF',
+    },
+    { disableShortTap: true }
+  );
+  return (
+    <button
+      type="button"
+      data-testid={`hear-letter-option-${opt.id}`}
+      data-target={opt.isTarget ? 'true' : 'false'}
+      data-zoomable={opt.imageUrl ? 'true' : undefined}
+      disabled={done}
+      {...(opt.imageUrl ? zoomProps : {})}
+      onClick={onChoose}
+      className={`rounded-3xl border-3 border-b-5 p-3.5 min-h-[9.5rem] flex flex-col items-center justify-center gap-2 transition-transform shadow-sm ${
+        isCorrect
+          ? 'bg-[#EEF6E6] border-[#2D6A4F] scale-[1.03]'
+          : isWiggling
+            ? 'bg-[#FCEEE9] border-[#D95D39] animate-wiggle-soft cursor-pointer'
+            : done
+              ? 'bg-white border-[#3B281E]/18 opacity-65 cursor-default'
+              : 'bg-white hover:bg-[#FDF4E3] border-[#3B281E]/22 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
+      }`}
+    >
+      {opt.imageUrl && (
+        <img
+          src={opt.imageUrl}
+          alt={done ? opt.label : 'Варіант картинки'}
+          draggable={false}
+          referrerPolicy="no-referrer"
+          className="w-24 h-24 sm:w-28 sm:h-28 object-contain rounded-2xl mix-blend-multiply select-none pointer-events-none"
+        />
+      )}
+      {done && opt.isTarget && (
+        <span className="font-display text-base sm:text-lg font-bold text-[#2D6A4F]">
+          {opt.label}
+        </span>
+      )}
+    </button>
+  );
+}
 
 interface CommonStageProps {
   done: boolean;
@@ -72,11 +222,10 @@ export function SyllableCountStage({
       <div className="rounded-3xl bg-white border-3 border-[#3B281E]/18 px-6 py-4 flex flex-col items-center gap-3 shadow-xs">
         <div className="w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center">
           {challenge.theme === 'alphabet' && challenge.imageUrl ? (
-            <img
-              src={challenge.imageUrl}
+            <ZoomableWordPicture
+              imageUrl={challenge.imageUrl}
               alt={challenge.word}
-              draggable={false}
-              referrerPolicy="no-referrer"
+              title={challenge.word}
               className="w-full h-full object-contain rounded-2xl mix-blend-multiply select-none"
             />
           ) : animal ? (
@@ -277,12 +426,10 @@ export function WordAnagramStage({
 
       {/* Picture + audio hint */}
       <div className="relative rounded-3xl bg-white border-3 border-[#3B281E]/18 p-4 shadow-xs flex items-center justify-center">
-        <img
-          src={challenge.imageUrl}
+        <ZoomableWordPicture
+          imageUrl={challenge.imageUrl}
           alt={done ? challenge.word : 'Зображення слова'}
-          draggable={false}
-          referrerPolicy="no-referrer"
-          className="w-32 h-32 sm:w-36 sm:h-36 object-contain rounded-2xl mix-blend-multiply select-none"
+          title={done ? challenge.word : 'Що це за слово?'}
         />
         <button
           type="button"
@@ -435,42 +582,15 @@ export function ReadMatchStage({
 
       {/* Picture options (no word captions until solved) */}
       <div className={`w-full max-w-3xl grid ${gridCols} gap-3 sm:gap-4`}>
-        {challenge.options.map((opt) => {
-          const isCorrect = done && opt.isTarget;
-          const isWiggling = wiggleKey === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              data-testid={`read-match-option-${opt.id}`}
-              data-target={opt.isTarget ? 'true' : 'false'}
-              disabled={done}
-              onClick={() => onChooseOption(opt.id)}
-              className={`rounded-3xl border-3 border-b-5 p-3.5 min-h-[9.5rem] flex flex-col items-center justify-center gap-2 transition-transform shadow-sm ${
-                isCorrect
-                  ? 'bg-[#EEF6E6] border-[#2D6A4F] scale-[1.03]'
-                  : isWiggling
-                    ? 'bg-[#FCEEE9] border-[#D95D39] animate-wiggle-soft cursor-pointer'
-                    : done
-                      ? 'bg-white border-[#3B281E]/18 opacity-65 cursor-default'
-                      : 'bg-white hover:bg-[#FDF4E3] border-[#3B281E]/22 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
-              }`}
-            >
-              <img
-                src={opt.imageUrl}
-                alt={done ? opt.word : 'Варіант картинки'}
-                draggable={false}
-                referrerPolicy="no-referrer"
-                className="w-24 h-24 sm:w-28 sm:h-28 object-contain rounded-2xl mix-blend-multiply select-none pointer-events-none"
-              />
-              {done && opt.isTarget && (
-                <span className="font-display text-base sm:text-lg font-bold text-[#2D6A4F]">
-                  {opt.word}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        {challenge.options.map((opt) => (
+          <ReadMatchOptionCard
+            key={opt.id}
+            opt={opt}
+            done={done}
+            isWiggling={wiggleKey === opt.id}
+            onChoose={() => onChooseOption(opt.id)}
+          />
+        ))}
       </div>
 
       {feedback && (
@@ -532,12 +652,10 @@ export function MissingLetterStage({
 
       {/* Picture + listen button */}
       <div className="relative rounded-3xl bg-white border-3 border-[#3B281E]/18 p-4 shadow-xs flex items-center justify-center">
-        <img
-          src={challenge.imageUrl}
-          alt={challenge.word}
-          draggable={false}
-          referrerPolicy="no-referrer"
-          className="w-32 h-32 sm:w-36 sm:h-36 object-contain rounded-2xl mix-blend-multiply select-none"
+        <ZoomableWordPicture
+          imageUrl={challenge.imageUrl}
+          alt={done ? challenge.word : 'Зображення слова'}
+          title={done ? challenge.word : 'Яка літера сховалася?'}
         />
         <button
           type="button"
@@ -889,44 +1007,15 @@ export function HearLetterStage({
 
       {isWordMode ? (
         <div className={`w-full max-w-3xl grid ${gridCols} gap-3 sm:gap-4`}>
-          {challenge.options.map((opt) => {
-            const isCorrect = done && opt.isTarget;
-            const isWiggling = wiggleKey === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                data-testid={`hear-letter-option-${opt.id}`}
-                data-target={opt.isTarget ? 'true' : 'false'}
-                disabled={done}
-                onClick={() => onChooseOption(opt.id)}
-                className={`rounded-3xl border-3 border-b-5 p-3.5 min-h-[9.5rem] flex flex-col items-center justify-center gap-2 transition-transform shadow-sm ${
-                  isCorrect
-                    ? 'bg-[#EEF6E6] border-[#2D6A4F] scale-[1.03]'
-                    : isWiggling
-                      ? 'bg-[#FCEEE9] border-[#D95D39] animate-wiggle-soft cursor-pointer'
-                      : done
-                        ? 'bg-white border-[#3B281E]/18 opacity-65 cursor-default'
-                        : 'bg-white hover:bg-[#FDF4E3] border-[#3B281E]/22 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
-                }`}
-              >
-                {opt.imageUrl && (
-                  <img
-                    src={opt.imageUrl}
-                    alt={done ? opt.label : 'Варіант картинки'}
-                    draggable={false}
-                    referrerPolicy="no-referrer"
-                    className="w-24 h-24 sm:w-28 sm:h-28 object-contain rounded-2xl mix-blend-multiply select-none pointer-events-none"
-                  />
-                )}
-                {done && opt.isTarget && (
-                  <span className="font-display text-base sm:text-lg font-bold text-[#2D6A4F]">
-                    {opt.label}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {challenge.options.map((opt) => (
+            <HearLetterWordOptionCard
+              key={opt.id}
+              opt={opt}
+              done={done}
+              isWiggling={wiggleKey === opt.id}
+              onChoose={() => onChooseOption(opt.id)}
+            />
+          ))}
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-3.5 max-w-xl">

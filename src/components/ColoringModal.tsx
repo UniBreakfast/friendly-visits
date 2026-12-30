@@ -25,6 +25,7 @@ import {
   ColoringPrimitive,
   ColoringStateMap,
   countColoredRegions,
+  getRegionShadeSpec,
   loadColoringState,
   loadCustomColors,
   saveColoringState,
@@ -46,15 +47,18 @@ function rgbToHex(r: number, g: number, b: number, a: number): string {
   return `#${toHex(br)}${toHex(bg)}${toHex(bb)}`.toUpperCase();
 }
 
-function mixWithWhite(hex: string, whiteRatio = 0.85): string {
-  const clean = hex.trim().replace(/^#/, '');
-  if (!/^[0-9A-Fa-f]{6}$/.test(clean)) return COLORING_DEFAULT_FILL;
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  const mix = (channel: number) => Math.round(channel * (1 - whiteRatio) + 255 * whiteRatio);
+function mixColors(baseHex: string, targetHex: string, targetRatio = 0.15): string {
+  const cleanBase = baseHex.trim().replace(/^#/, '');
+  const cleanTarget = targetHex.trim().replace(/^#/, '');
+  if (!/^[0-9A-Fa-f]{6}$/.test(cleanBase) || !/^[0-9A-Fa-f]{6}$/.test(cleanTarget)) {
+    return COLORING_DEFAULT_FILL;
+  }
+  const mix = (a: number, b: number) => Math.round(a * (1 - targetRatio) + b * targetRatio);
   const toHex = (v: number) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0');
-  return `#${toHex(mix(r))}${toHex(mix(g))}${toHex(mix(b))}`.toUpperCase();
+  const r = mix(parseInt(cleanBase.slice(0, 2), 16), parseInt(cleanTarget.slice(0, 2), 16));
+  const g = mix(parseInt(cleanBase.slice(2, 4), 16), parseInt(cleanTarget.slice(2, 4), 16));
+  const b = mix(parseInt(cleanBase.slice(4, 6), 16), parseInt(cleanTarget.slice(4, 6), 16));
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
 }
 
 function renderPrimitive(
@@ -103,7 +107,7 @@ function ColoringSvg({
   page,
   fills,
   interactive = false,
-  hoverFill,
+  hoverTargetColor,
   svgRef,
   onFillRegion,
   className = 'w-full h-full',
@@ -111,17 +115,33 @@ function ColoringSvg({
   page: ColoringPageDefinition;
   fills: Record<string, string>;
   interactive?: boolean;
-  hoverFill?: string;
+  hoverTargetColor?: string;
   svgRef?: React.Ref<SVGSVGElement>;
-  onFillRegion?: (regionId: string) => void;
+  onFillRegion?: (regionId: string, event?: React.MouseEvent<SVGElement>) => void;
   className?: string;
 }) {
+  const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [hoveredRegionId, setHoveredRegionId] = React.useState<string | null>(null);
   const canvasBaseFill = fills[COLORING_CANVAS_ID] ?? COLORING_DEFAULT_FILL;
   const canvasFill =
-    interactive && hoverFill && hoveredRegionId === COLORING_CANVAS_ID
-      ? hoverFill
+    interactive && hoverTargetColor && hoveredRegionId === COLORING_CANVAS_ID
+      ? mixColors(canvasBaseFill, hoverTargetColor, 0.15)
       : canvasBaseFill;
+
+  const shadedRegions = React.useMemo(
+    () =>
+      page.regions
+        .map((region) => ({ region, shade: getRegionShadeSpec(region) }))
+        .filter(
+          (
+            item
+          ): item is {
+            region: (typeof page.regions)[number];
+            shade: NonNullable<ReturnType<typeof getRegionShadeSpec>>;
+          } => item.shade !== null
+        ),
+    [page]
+  );
 
   return (
     <svg
@@ -134,6 +154,29 @@ function ColoringSvg({
       aria-hidden={interactive ? undefined : true}
       onPointerLeave={interactive ? () => setHoveredRegionId(null) : undefined}
     >
+      <defs>
+        {shadedRegions.map(({ region, shade }) => (
+          <React.Fragment key={`def-${region.id}`}>
+            <clipPath id={`${uid}-cp-${region.id}`}>
+              {renderPrimitive(region.shape, {})}
+            </clipPath>
+            <mask
+              id={`${uid}-mk-${region.id}`}
+              maskUnits="userSpaceOnUse"
+              x="0"
+              y="0"
+              width="400"
+              height="400"
+            >
+              <rect x="0" y="0" width="400" height="400" fill="#FFFFFF" />
+              <g transform={`translate(${shade.dx}, ${-shade.dy})`}>
+                {renderPrimitive(region.shape, { fill: '#000000' })}
+              </g>
+            </mask>
+          </React.Fragment>
+        ))}
+      </defs>
+
       <rect
         x="0"
         y="0"
@@ -144,7 +187,9 @@ function ColoringSvg({
         aria-label={interactive ? 'Фон малюнка' : undefined}
         data-region-id={interactive ? COLORING_CANVAS_ID : undefined}
         className={
-          interactive ? 'cursor-pointer transition-[fill] duration-150 focus:outline-none' : undefined
+          interactive
+            ? 'cursor-pointer transition-[fill] duration-300 ease-out focus:outline-none'
+            : undefined
         }
         onPointerEnter={
           interactive
@@ -164,9 +209,9 @@ function ColoringSvg({
         }
         onClick={
           interactive && onFillRegion
-            ? () => {
+            ? (e) => {
                 setHoveredRegionId(null);
-                onFillRegion(COLORING_CANVAS_ID);
+                onFillRegion(COLORING_CANVAS_ID, e);
               }
             : undefined
         }
@@ -175,19 +220,21 @@ function ColoringSvg({
         {page.regions.map((region) => {
           const baseFill = fills[region.id] ?? COLORING_DEFAULT_FILL;
           const fill =
-            interactive && hoverFill && hoveredRegionId === region.id ? hoverFill : baseFill;
+            interactive && hoverTargetColor && hoveredRegionId === region.id
+              ? mixColors(baseFill, hoverTargetColor, 0.15)
+              : baseFill;
           const strokeWidth = region.strokeWidth ?? 3.8;
+          const shade = getRegionShadeSpec(region);
           return (
             <React.Fragment key={region.id}>
               {renderPrimitive(region.shape, {
                 fill,
-                stroke: COLORING_OUTLINE_HEX,
-                strokeWidth,
+                stroke: 'none',
                 role: interactive ? 'button' : undefined,
                 'aria-label': interactive ? region.label : undefined,
                 'data-region-id': interactive ? region.id : undefined,
                 className: interactive
-                  ? 'cursor-pointer transition-[fill] duration-150 focus:outline-none'
+                  ? 'cursor-pointer transition-[fill] duration-300 ease-out focus:outline-none'
                   : undefined,
                 onPointerEnter: interactive
                   ? (e) => {
@@ -203,11 +250,30 @@ function ColoringSvg({
                   : undefined,
                 onClick:
                   interactive && onFillRegion
-                    ? () => {
+                    ? (e) => {
                         setHoveredRegionId(null);
-                        onFillRegion(region.id);
+                        onFillRegion(region.id, e);
                       }
                     : undefined,
+              })}
+              {shade && (
+                <rect
+                  x="0"
+                  y="0"
+                  width="400"
+                  height="400"
+                  fill="#5A4638"
+                  fillOpacity={shade.opacity}
+                  clipPath={`url(#${uid}-cp-${region.id})`}
+                  mask={`url(#${uid}-mk-${region.id})`}
+                  className="pointer-events-none"
+                />
+              )}
+              {renderPrimitive(region.shape, {
+                fill: 'none',
+                stroke: COLORING_OUTLINE_HEX,
+                strokeWidth,
+                className: 'pointer-events-none',
               })}
             </React.Fragment>
           );
@@ -427,6 +493,10 @@ function EyedropperOverlay({
       aria-modal="true"
       aria-label={`Піпетка: ${page.title}`}
       data-testid="coloring-eyedropper"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       className="fixed inset-0 z-[85] flex flex-col bg-[#FFF9EE] h-[100dvh] w-screen overflow-hidden overscroll-contain"
     >
       {/* Top header */}
@@ -483,6 +553,10 @@ function EyedropperOverlay({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerCancel}
             onPointerLeave={handlePointerLeave}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
             className={`w-full h-full block touch-none cursor-crosshair ${
               status === 'ready' ? 'opacity-100' : 'opacity-0'
             }`}
@@ -573,11 +647,57 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
   const [isEraser, setIsEraser] = React.useState<boolean>(false);
   const [referenceMode, setReferenceMode] = React.useState<'hidden' | 'small' | 'large'>('small');
   const [isEyedropperOpen, setIsEyedropperOpen] = React.useState<boolean>(false);
+  const [twoTapZoom, setTwoTapZoom] = React.useState<boolean>(false);
+  const [zoomView, setZoomView] = React.useState<{ tx: number; ty: number; scale: number } | null>(
+    null
+  );
   const [confirmClear, setConfirmClear] = React.useState<boolean>(false);
   const [undoStacks, setUndoStacks] = React.useState<
     Partial<Record<AnimalId, Array<Record<string, string>>>>
   >({});
   const svgRef = React.useRef<SVGSVGElement | null>(null);
+  const canvasBoxRef = React.useRef<HTMLDivElement | null>(null);
+  const zoomTimerRef = React.useRef<number | null>(null);
+  const blockCanvasClicksUntilRef = React.useRef<number>(0);
+
+  const clearZoom = React.useCallback(() => {
+    if (zoomTimerRef.current !== null) {
+      window.clearTimeout(zoomTimerRef.current);
+      zoomTimerRef.current = null;
+    }
+    setZoomView(null);
+  }, []);
+
+  React.useEffect(() => clearZoom, [clearZoom]);
+
+  const startZoomAtPoint = React.useCallback(
+    (clientX: number, clientY: number) => {
+      const box = canvasBoxRef.current;
+      if (!box) return;
+      const rect = box.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+      const scale = 2.4;
+      const minOffset = 100 - 100 * scale;
+      const tx = Math.max(minOffset, Math.min(0, 50 - nx * 100 * scale));
+      const ty = Math.max(minOffset, Math.min(0, 50 - ny * 100 * scale));
+      if (zoomTimerRef.current !== null) {
+        window.clearTimeout(zoomTimerRef.current);
+      }
+      setZoomView({ tx, ty, scale });
+      zoomTimerRef.current = window.setTimeout(() => {
+        zoomTimerRef.current = null;
+        setZoomView(null);
+      }, 3000);
+    },
+    []
+  );
+
+  const closeEyedropper = React.useCallback(() => {
+    blockCanvasClicksUntilRef.current = performance.now() + 500;
+    setIsEyedropperOpen(false);
+  }, []);
 
   const activePage = React.useMemo(
     () =>
@@ -599,16 +719,18 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
   const handleBackOrClose = React.useCallback(() => {
     if (isEyedropperOpen) {
       soundEngine.playPop();
-      setIsEyedropperOpen(false);
+      closeEyedropper();
     } else if (selectedAnimalId) {
       soundEngine.playPop();
+      clearZoom();
       setSelectedAnimalId(null);
       setConfirmClear(false);
     } else {
       soundEngine.playPop();
+      clearZoom();
       onClose();
     }
-  }, [isEyedropperOpen, selectedAnimalId, onClose]);
+  }, [isEyedropperOpen, closeEyedropper, selectedAnimalId, clearZoom, onClose]);
 
   useBackHandler(true, handleBackOrClose);
 
@@ -642,8 +764,20 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
   );
 
   const handleFillRegion = React.useCallback(
-    (regionId: string) => {
+    (regionId: string, event?: React.MouseEvent<SVGElement>) => {
       if (!activePage) return;
+      if (performance.now() < blockCanvasClicksUntilRef.current) return;
+
+      if (twoTapZoom && !zoomView && event && event.detail > 0) {
+        soundEngine.playPop();
+        startZoomAtPoint(event.clientX, event.clientY);
+        return;
+      }
+
+      if (zoomView) {
+        clearZoom();
+      }
+
       const targetColor = isEraser ? COLORING_DEFAULT_FILL : activeColor;
       const currentColor = activeFills[regionId] ?? COLORING_DEFAULT_FILL;
       if (currentColor.toUpperCase() === targetColor.toUpperCase()) return;
@@ -657,27 +791,42 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
       }
       updateAnimalFills(activePage.animalId, nextFills, activeFills);
     },
-    [activePage, activeFills, activeColor, isEraser, updateAnimalFills]
+    [
+      activePage,
+      activeFills,
+      activeColor,
+      isEraser,
+      twoTapZoom,
+      zoomView,
+      startZoomAtPoint,
+      clearZoom,
+      updateAnimalFills,
+    ]
   );
 
-  const handlePickEyedropperColor = React.useCallback((hex: string) => {
-    const upper = hex.toUpperCase();
-    soundEngine.playPop();
-    setIsEraser(false);
-    setActiveColor(upper);
-    setIsEyedropperOpen(false);
-    const inPalette = COLORING_PALETTE.some((s) => s.hex.toUpperCase() === upper);
-    if (!inPalette && upper !== COLORING_DEFAULT_FILL) {
-      setCustomColors((prev) => {
-        const next = [upper, ...prev.filter((c) => c !== upper)].slice(0, MAX_CUSTOM_COLORS);
-        saveCustomColors(next);
-        return next;
-      });
-    }
-  }, []);
+  const handlePickEyedropperColor = React.useCallback(
+    (hex: string) => {
+      const upper = hex.toUpperCase();
+      blockCanvasClicksUntilRef.current = performance.now() + 500;
+      soundEngine.playPop();
+      setIsEraser(false);
+      setActiveColor(upper);
+      setIsEyedropperOpen(false);
+      const inPalette = COLORING_PALETTE.some((s) => s.hex.toUpperCase() === upper);
+      if (!inPalette && upper !== COLORING_DEFAULT_FILL) {
+        setCustomColors((prev) => {
+          const next = [upper, ...prev.filter((c) => c !== upper)].slice(0, MAX_CUSTOM_COLORS);
+          saveCustomColors(next);
+          return next;
+        });
+      }
+    },
+    []
+  );
 
   const handleUndo = () => {
     if (!activePage || activeUndoStack.length === 0) return;
+    clearZoom();
     soundEngine.playPop();
     const prevSnapshot = activeUndoStack[activeUndoStack.length - 1];
     setUndoStacks((prev) => ({
@@ -694,6 +843,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
 
   const handleClear = () => {
     if (!activePage) return;
+    clearZoom();
     if (!confirmClear) {
       soundEngine.playPop();
       setConfirmClear(true);
@@ -772,11 +922,8 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
 
         <button
           type="button"
-          onClick={() => {
-            soundEngine.playPop();
-            onClose();
-          }}
-          aria-label="Закрити розмальовки"
+          onClick={handleBackOrClose}
+          aria-label={activePage ? 'Закрити картинку' : 'Закрити розмальовки'}
           className="w-10 h-10 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shrink-0 cursor-pointer"
         >
           <X className="w-5 h-5" />
@@ -829,28 +976,45 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
           {/* Full-bleed Canvas Stage */}
           <div className="flex-1 min-h-0 min-w-0 flex items-center justify-center p-2 sm:p-4 lg:p-6 bg-[#F4ECDC] [container-type:size]">
-            <div className="relative w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] rounded-2xl sm:rounded-3xl bg-white border-2 sm:border-3 border-[#3B281E]/20 shadow-md overflow-hidden">
-              <ColoringSvg
-                page={activePage}
-                fills={activeFills}
-                interactive
-                hoverFill={isEraser ? COLORING_DEFAULT_FILL : mixWithWhite(activeColor, 0.85)}
-                svgRef={svgRef}
-                onFillRegion={handleFillRegion}
-                className="w-full h-full select-none block"
-              />
+            <div
+              ref={canvasBoxRef}
+              className={`relative w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] rounded-2xl sm:rounded-3xl bg-white border-2 sm:border-3 shadow-md overflow-hidden transition-shadow duration-300 ${
+                zoomView ? 'border-[#E9961A] ring-4 ring-[#E9961A]/35' : 'border-[#3B281E]/20'
+              }`}
+            >
+              <div
+                className="w-full h-full transition-transform duration-300 ease-out origin-top-left"
+                style={{
+                  transform: zoomView
+                    ? `translate(${zoomView.tx}%, ${zoomView.ty}%) scale(${zoomView.scale})`
+                    : 'translate(0%, 0%) scale(1)',
+                }}
+              >
+                <ColoringSvg
+                  page={activePage}
+                  fills={activeFills}
+                  interactive
+                  hoverTargetColor={isEraser ? COLORING_DEFAULT_FILL : activeColor}
+                  svgRef={svgRef}
+                  onFillRegion={handleFillRegion}
+                  className="w-full h-full select-none block"
+                />
+              </div>
 
               {referenceMode !== 'hidden' && (
                 <button
                   type="button"
                   data-reference-mode={referenceMode}
                   onClick={() => {
+                    clearZoom();
                     soundEngine.playPop();
                     setIsEyedropperOpen(true);
                   }}
                   aria-label="Відкрити зразок, щоб обрати колір піпеткою"
                   title="Торкнися, щоб обрати колір піпеткою"
                   className={`group absolute top-2.5 right-2.5 aspect-square rounded-2xl bg-[#FFF9EE] border-2 border-[#3B281E]/25 hover:border-[#E9961A] overflow-hidden shadow-md cursor-pointer transition-all hover:scale-[1.03] ${
+                    zoomView ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  } ${
                     referenceMode === 'large'
                       ? 'w-[40%] min-w-[7.5rem] max-w-[12.5rem] shadow-xl'
                       : 'w-[19%] min-w-[4rem] max-w-[5.25rem]'
@@ -964,6 +1128,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
                 type="button"
                 data-testid="coloring-eyedropper-btn"
                 onClick={() => {
+                  clearZoom();
                   soundEngine.playPop();
                   setIsEyedropperOpen(true);
                 }}
@@ -971,6 +1136,28 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
               >
                 <Pipette className="w-4 h-4 shrink-0" />
                 <span>Піпетка</span>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={twoTapZoom}
+                data-testid="coloring-two-tap-toggle"
+                onClick={() => {
+                  soundEngine.playPop();
+                  setTwoTapZoom((prev) => {
+                    if (prev) clearZoom();
+                    return !prev;
+                  });
+                }}
+                title="Перший дотик збільшує область на 3 с, другий зафарбовує"
+                className={`px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer ${
+                  twoTapZoom
+                    ? 'bg-[#FDF4E3] border-[#E9961A] text-[#8A4F0B] ring-2 ring-[#E9961A]/35'
+                    : 'bg-white border-[#3B281E]/20 text-[#3B281E] hover:bg-[#FDF4E3]'
+                }`}
+              >
+                <ZoomIn className="w-4 h-4 shrink-0" />
+                <span>2 дотики</span>
               </button>
 
               <button
@@ -1071,7 +1258,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
         <EyedropperOverlay
           page={activePage}
           onPickColor={handlePickEyedropperColor}
-          onCancel={() => setIsEyedropperOpen(false)}
+          onCancel={closeEyedropper}
         />
       )}
     </div>
