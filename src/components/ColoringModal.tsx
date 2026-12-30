@@ -5,6 +5,7 @@ import {
   Eraser,
   Eye,
   EyeOff,
+  LayoutGrid,
   Palette,
   Pipette,
   RotateCcw,
@@ -12,25 +13,27 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import type { AnimalId } from '../game/data';
 import {
   COLORING_CANVAS_ID,
   COLORING_DEFAULT_FILL,
   COLORING_OUTLINE_HEX,
   COLORING_PAGES,
   COLORING_PALETTE,
+  COTTAGE_COLORING_PAGES,
   MAX_CUSTOM_COLORS,
   ColoringDetail,
   ColoringPageDefinition,
   ColoringPrimitive,
   ColoringStateMap,
   countColoredRegions,
+  getColoringPageKey,
   getRegionShadeSpec,
   loadColoringState,
   loadCustomColors,
   saveColoringState,
   saveCustomColors,
 } from '../game/coloringPages';
+import { ExtractedPalette, loadExtractedPalette } from '../game/colorExtractor';
 import { useBackHandler } from '../utils/backNavigation';
 import { soundEngine } from '../utils/sound';
 
@@ -103,128 +106,167 @@ function renderPrimitive(
   }
 }
 
-function ColoringSvg({
+const OWNER_EXCLUDED_REGION_IDS: ReadonlySet<string> = new Set(['bg', 'ground']);
+const ALL_COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
+  ...COLORING_PAGES,
+  ...COTTAGE_COLORING_PAGES,
+];
+
+function ColoringLayers({
   page,
   fills,
   interactive = false,
   hoverTargetColor,
-  svgRef,
+  hoveredRegionId,
+  setHoveredRegionId,
   onFillRegion,
-  className = 'w-full h-full',
+  excludeRegionIds,
+  includeGroundShadows = true,
+  includeCanvas = true,
 }: {
   page: ColoringPageDefinition;
   fills: Record<string, string>;
   interactive?: boolean;
   hoverTargetColor?: string;
-  svgRef?: React.Ref<SVGSVGElement>;
+  hoveredRegionId?: string | null;
+  setHoveredRegionId?: React.Dispatch<React.SetStateAction<string | null>>;
   onFillRegion?: (regionId: string, event?: React.MouseEvent<SVGElement>) => void;
-  className?: string;
+  excludeRegionIds?: ReadonlySet<string>;
+  includeGroundShadows?: boolean;
+  includeCanvas?: boolean;
 }) {
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const [hoveredRegionId, setHoveredRegionId] = React.useState<string | null>(null);
   const canvasBaseFill = fills[COLORING_CANVAS_ID] ?? COLORING_DEFAULT_FILL;
   const canvasFill =
     interactive && hoverTargetColor && hoveredRegionId === COLORING_CANVAS_ID
       ? mixColors(canvasBaseFill, hoverTargetColor, 0.15)
       : canvasBaseFill;
 
-  const shadedRegions = React.useMemo(
-    () =>
-      page.regions
-        .map((region) => ({ region, shade: getRegionShadeSpec(region) }))
-        .filter(
-          (
-            item
-          ): item is {
-            region: (typeof page.regions)[number];
-            shade: NonNullable<ReturnType<typeof getRegionShadeSpec>>;
-          } => item.shade !== null
-        ),
-    [page]
-  );
+  const { visibleRegions, shadedRegionMap, clippedRegions, detailsByRegion, topDetails } =
+    React.useMemo(() => {
+      const visible = excludeRegionIds
+        ? page.regions.filter((r) => !excludeRegionIds.has(r.id))
+        : page.regions;
+      const regionIds = new Set(visible.map((r) => r.id));
+      const shadeMap = new Map<string, NonNullable<ReturnType<typeof getRegionShadeSpec>>>();
+      const byRegion = new Map<string, ColoringDetail[]>();
+      const top: ColoringDetail[] = [];
+      const clippedIds = new Set<string>();
+
+      for (const region of visible) {
+        const shade = getRegionShadeSpec(region);
+        if (shade) {
+          shadeMap.set(region.id, shade);
+          clippedIds.add(region.id);
+        }
+      }
+
+      for (const detail of page.details) {
+        if (detail.afterRegionId && regionIds.has(detail.afterRegionId)) {
+          const list = byRegion.get(detail.afterRegionId);
+          if (list) {
+            list.push(detail);
+          } else {
+            byRegion.set(detail.afterRegionId, [detail]);
+          }
+          if (detail.clipToRegion) {
+            clippedIds.add(detail.afterRegionId);
+          }
+        } else {
+          top.push(detail);
+        }
+      }
+
+      return {
+        visibleRegions: visible,
+        shadedRegionMap: shadeMap,
+        clippedRegions: visible.filter((r) => clippedIds.has(r.id)),
+        detailsByRegion: byRegion,
+        topDetails: top,
+      };
+    }, [page, excludeRegionIds]);
 
   return (
-    <svg
-      ref={svgRef}
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox={page.viewBox}
-      className={className}
-      role={interactive ? 'img' : undefined}
-      aria-label={interactive ? `Розмальовка: ${page.title}` : undefined}
-      aria-hidden={interactive ? undefined : true}
-      onPointerLeave={interactive ? () => setHoveredRegionId(null) : undefined}
-    >
+    <>
       <defs>
-        {shadedRegions.map(({ region, shade }) => (
-          <React.Fragment key={`def-${region.id}`}>
-            <clipPath id={`${uid}-cp-${region.id}`}>
-              {renderPrimitive(region.shape, {})}
-            </clipPath>
-            <mask
-              id={`${uid}-mk-${region.id}`}
-              maskUnits="userSpaceOnUse"
-              x="0"
-              y="0"
-              width="400"
-              height="400"
-            >
-              <rect x="0" y="0" width="400" height="400" fill="#FFFFFF" />
-              <g transform={`translate(${shade.dx}, ${-shade.dy})`}>
-                {renderPrimitive(region.shape, { fill: '#000000' })}
-              </g>
-            </mask>
-          </React.Fragment>
-        ))}
+        {clippedRegions.map((region) => {
+          const shade = shadedRegionMap.get(region.id);
+          return (
+            <React.Fragment key={`def-${region.id}`}>
+              <clipPath id={`${uid}-cp-${region.id}`}>
+                {renderPrimitive(region.shape, {})}
+              </clipPath>
+              {shade && (
+                <mask
+                  id={`${uid}-mk-${region.id}`}
+                  maskUnits="userSpaceOnUse"
+                  x="0"
+                  y="0"
+                  width="400"
+                  height="400"
+                >
+                  <rect x="0" y="0" width="400" height="400" fill="#FFFFFF" />
+                  <g transform={`translate(${shade.dx}, ${-shade.dy})`}>
+                    {renderPrimitive(region.shape, { fill: '#000000' })}
+                  </g>
+                </mask>
+              )}
+            </React.Fragment>
+          );
+        })}
       </defs>
 
-      <rect
-        x="0"
-        y="0"
-        width="400"
-        height="400"
-        fill={canvasFill}
-        role={interactive ? 'button' : undefined}
-        aria-label={interactive ? 'Фон малюнка' : undefined}
-        data-region-id={interactive ? COLORING_CANVAS_ID : undefined}
-        className={
-          interactive
-            ? 'cursor-pointer transition-[fill] duration-300 ease-out focus:outline-none'
-            : undefined
-        }
-        onPointerEnter={
-          interactive
-            ? (e) => {
-                if (e.pointerType === 'mouse') setHoveredRegionId(COLORING_CANVAS_ID);
-              }
-            : undefined
-        }
-        onPointerLeave={
-          interactive
-            ? (e) => {
-                if (e.pointerType === 'mouse') {
-                  setHoveredRegionId((prev) => (prev === COLORING_CANVAS_ID ? null : prev));
+      {includeCanvas && (
+        <rect
+          x="0"
+          y="0"
+          width="400"
+          height="400"
+          fill={canvasFill}
+          role={interactive ? 'button' : undefined}
+          aria-label={interactive ? 'Фон малюнка' : undefined}
+          data-region-id={interactive ? COLORING_CANVAS_ID : undefined}
+          className={
+            interactive
+              ? 'cursor-pointer transition-[fill] duration-300 ease-out focus:outline-none'
+              : undefined
+          }
+          onPointerEnter={
+            interactive && setHoveredRegionId
+              ? (e) => {
+                  if (e.pointerType === 'mouse') setHoveredRegionId(COLORING_CANVAS_ID);
                 }
-              }
-            : undefined
-        }
-        onClick={
-          interactive && onFillRegion
-            ? (e) => {
-                setHoveredRegionId(null);
-                onFillRegion(COLORING_CANVAS_ID, e);
-              }
-            : undefined
-        }
-      />
+              : undefined
+          }
+          onPointerLeave={
+            interactive && setHoveredRegionId
+              ? (e) => {
+                  if (e.pointerType === 'mouse') {
+                    setHoveredRegionId((prev) => (prev === COLORING_CANVAS_ID ? null : prev));
+                  }
+                }
+              : undefined
+          }
+          onClick={
+            interactive && onFillRegion
+              ? (e) => {
+                  setHoveredRegionId?.(null);
+                  onFillRegion(COLORING_CANVAS_ID, e);
+                }
+              : undefined
+          }
+        />
+      )}
       <g strokeLinecap="round" strokeLinejoin="round">
-        {page.regions.map((region) => {
+        {visibleRegions.map((region) => {
           const baseFill = fills[region.id] ?? COLORING_DEFAULT_FILL;
           const fill =
             interactive && hoverTargetColor && hoveredRegionId === region.id
               ? mixColors(baseFill, hoverTargetColor, 0.15)
               : baseFill;
           const strokeWidth = region.strokeWidth ?? 3.8;
-          const shade = getRegionShadeSpec(region);
+          const shade = shadedRegionMap.get(region.id);
+          const attachedDetails = detailsByRegion.get(region.id);
           return (
             <React.Fragment key={region.id}>
               {renderPrimitive(region.shape, {
@@ -236,22 +278,24 @@ function ColoringSvg({
                 className: interactive
                   ? 'cursor-pointer transition-[fill] duration-300 ease-out focus:outline-none'
                   : undefined,
-                onPointerEnter: interactive
-                  ? (e) => {
-                      if (e.pointerType === 'mouse') setHoveredRegionId(region.id);
-                    }
-                  : undefined,
-                onPointerLeave: interactive
-                  ? (e) => {
-                      if (e.pointerType === 'mouse') {
-                        setHoveredRegionId((prev) => (prev === region.id ? null : prev));
+                onPointerEnter:
+                  interactive && setHoveredRegionId
+                    ? (e) => {
+                        if (e.pointerType === 'mouse') setHoveredRegionId(region.id);
                       }
-                    }
-                  : undefined,
+                    : undefined,
+                onPointerLeave:
+                  interactive && setHoveredRegionId
+                    ? (e) => {
+                        if (e.pointerType === 'mouse') {
+                          setHoveredRegionId((prev) => (prev === region.id ? null : prev));
+                        }
+                      }
+                    : undefined,
                 onClick:
                   interactive && onFillRegion
                     ? (e) => {
-                        setHoveredRegionId(null);
+                        setHoveredRegionId?.(null);
                         onFillRegion(region.id, e);
                       }
                     : undefined,
@@ -269,18 +313,46 @@ function ColoringSvg({
                   className="pointer-events-none"
                 />
               )}
+              {attachedDetails &&
+                attachedDetails.map((detail: ColoringDetail, idx: number) => (
+                  <React.Fragment key={`detail-${region.id}-${idx}`}>
+                    {renderPrimitive(detail.shape, {
+                      fill: detail.fill ?? 'none',
+                      stroke: detail.stroke ?? COLORING_OUTLINE_HEX,
+                      strokeWidth: detail.stroke === 'none' ? 0 : (detail.strokeWidth ?? 3),
+                      strokeDasharray: detail.dasharray,
+                      opacity: detail.opacity,
+                      clipPath: detail.clipToRegion ? `url(#${uid}-cp-${region.id})` : undefined,
+                      className: 'pointer-events-none',
+                    })}
+                  </React.Fragment>
+                ))}
               {renderPrimitive(region.shape, {
                 fill: 'none',
                 stroke: COLORING_OUTLINE_HEX,
                 strokeWidth,
                 className: 'pointer-events-none',
               })}
+              {includeGroundShadows &&
+                region.id === 'ground' &&
+                page.groundShadows &&
+                page.groundShadows.map((shadow: ColoringDetail, idx: number) => (
+                  <React.Fragment key={`ground-shadow-${idx}`}>
+                    {renderPrimitive(shadow.shape, {
+                      fill: shadow.fill ?? 'none',
+                      stroke: shadow.stroke ?? 'none',
+                      strokeWidth: shadow.stroke === 'none' ? 0 : (shadow.strokeWidth ?? 0),
+                      opacity: shadow.opacity,
+                      className: 'pointer-events-none',
+                    })}
+                  </React.Fragment>
+                ))}
             </React.Fragment>
           );
         })}
       </g>
       <g className="pointer-events-none" strokeLinecap="round" strokeLinejoin="round">
-        {page.details.map((detail: ColoringDetail, idx: number) => (
+        {topDetails.map((detail: ColoringDetail, idx: number) => (
           <React.Fragment key={idx}>
             {renderPrimitive(detail.shape, {
               fill: detail.fill ?? 'none',
@@ -292,6 +364,68 @@ function ColoringSvg({
           </React.Fragment>
         ))}
       </g>
+    </>
+  );
+}
+
+function ColoringSvg({
+  page,
+  fills,
+  ownerPage,
+  ownerFills,
+  interactive = false,
+  hoverTargetColor,
+  svgRef,
+  onFillRegion,
+  className = 'w-full h-full',
+}: {
+  page: ColoringPageDefinition;
+  fills: Record<string, string>;
+  ownerPage?: ColoringPageDefinition;
+  ownerFills?: Record<string, string>;
+  interactive?: boolean;
+  hoverTargetColor?: string;
+  svgRef?: React.Ref<SVGSVGElement>;
+  onFillRegion?: (regionId: string, event?: React.MouseEvent<SVGElement>) => void;
+  className?: string;
+}) {
+  const [hoveredRegionId, setHoveredRegionId] = React.useState<string | null>(null);
+  const overlay = page.ownerOverlay;
+  const ownerTransform = overlay
+    ? `translate(${overlay.x - overlay.ownerCenterX * overlay.scale} ${overlay.bottomY - overlay.ownerBottomY * overlay.scale}) scale(${overlay.scale})`
+    : undefined;
+
+  return (
+    <svg
+      ref={svgRef}
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={page.viewBox}
+      className={className}
+      role={interactive ? 'img' : undefined}
+      aria-label={interactive ? `Розмальовка: ${page.title}` : undefined}
+      aria-hidden={interactive ? undefined : true}
+      onPointerLeave={interactive ? () => setHoveredRegionId(null) : undefined}
+    >
+      <ColoringLayers
+        page={page}
+        fills={fills}
+        interactive={interactive}
+        hoverTargetColor={hoverTargetColor}
+        hoveredRegionId={hoveredRegionId}
+        setHoveredRegionId={setHoveredRegionId}
+        onFillRegion={onFillRegion}
+      />
+      {overlay && ownerPage && ownerTransform && (
+        <g transform={ownerTransform} className="pointer-events-none">
+          <ColoringLayers
+            page={ownerPage}
+            fills={ownerFills ?? {}}
+            excludeRegionIds={OWNER_EXCLUDED_REGION_IDS}
+            includeGroundShadows={false}
+            includeCanvas={false}
+          />
+        </g>
+      )}
     </svg>
   );
 }
@@ -365,7 +499,7 @@ function EyedropperOverlay({
     const lCtx = loupeCanvas.getContext('2d');
     if (!lCtx) return;
 
-    const zoomCells = 17;
+    const zoomCells = 35;
     const half = Math.floor(zoomCells / 2);
     const size = loupeCanvas.width;
     lCtx.fillStyle = '#FFFFFF';
@@ -474,9 +608,9 @@ function EyedropperOverlay({
   let loupeLeft = 0;
   let loupeTop = 0;
   if (sample) {
-    const loupeRadius = 46;
+    const loupeRadius = 61;
     const margin = 10;
-    const verticalOffset = sample.isTouch ? 104 : 88;
+    const verticalOffset = sample.isTouch ? 122 : 104;
     loupeLeft = Math.max(
       loupeRadius + margin,
       Math.min(sample.boxW - loupeRadius - margin, sample.x)
@@ -517,14 +651,11 @@ function EyedropperOverlay({
 
         <div className="flex items-center gap-2 shrink-0">
           {sample && (
-            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border-2 border-[#3B281E]/15 shadow-xs">
+            <div className="hidden sm:flex items-center p-1.5 rounded-xl bg-white border-2 border-[#3B281E]/15 shadow-xs">
               <span
-                className="w-5 h-5 rounded-md border border-[#3B281E]/25 shrink-0"
+                className="w-6 h-6 rounded-md border border-[#3B281E]/25 shrink-0"
                 style={{ backgroundColor: sample.hex }}
               />
-              <span className="text-xs font-extrabold text-[#3B281E] tabular-nums">
-                {sample.hex}
-              </span>
             </div>
           )}
           <button
@@ -594,26 +725,23 @@ function EyedropperOverlay({
           {/* Magnifier loupe */}
           {sample && status === 'ready' && (
             <div
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
               style={{ left: loupeLeft, top: loupeTop }}
             >
               <div
-                className="relative w-[88px] h-[88px] rounded-full overflow-hidden border-[6px] shadow-xl ring-2 ring-[#2B2118]/75 bg-white"
+                className="relative w-[118px] h-[118px] rounded-full overflow-hidden border-[6px] shadow-xl ring-2 ring-[#2B2118]/75 bg-white"
                 style={{ borderColor: sample.hex }}
               >
                 <canvas
                   ref={loupeCanvasRef}
-                  width={85}
-                  height={85}
+                  width={106}
+                  height={106}
                   className="w-full h-full block"
                 />
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <div className="w-2.5 h-2.5 border-2 border-white shadow-[0_0_0_1px_rgba(43,33,24,0.85)]" />
+                  <div className="w-2 h-2 border-2 border-white shadow-[0_0_0_1px_rgba(43,33,24,0.85)]" />
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-lg bg-[#2B2118]/88 text-white text-[11px] font-extrabold tabular-nums shadow-sm">
-                {sample.hex}
-              </span>
             </div>
           )}
         </div>
@@ -621,9 +749,19 @@ function EyedropperOverlay({
 
       {/* Bottom hint bar */}
       <div className="shrink-0 px-4 py-2.5 border-t border-[#3B281E]/12 bg-[#FFF9EE] flex items-center justify-between gap-3">
-        <span className="text-xs sm:text-sm font-bold text-[#6E5849]">
-          {sample ? `Вибрано: ${sample.hex}` : 'Відпусти палець або натисни мишею на потрібний відтінок'}
-        </span>
+        <div className="flex items-center gap-2 min-w-0">
+          {sample && (
+            <span
+              className="w-5 h-5 rounded-md border border-[#3B281E]/25 shrink-0"
+              style={{ backgroundColor: sample.hex }}
+            />
+          )}
+          <span className="text-xs sm:text-sm font-bold text-[#6E5849] truncate">
+            {sample
+              ? 'Відпусти, щоб обрати цей відтінок'
+              : 'Відпусти палець або натисни мишею на потрібний відтінок'}
+          </span>
+        </div>
         <button
           type="button"
           onClick={() => {
@@ -639,21 +777,242 @@ function EyedropperOverlay({
   );
 }
 
+function computeFitGrid(
+  count: number,
+  width: number,
+  height: number,
+  gap: number
+): { cols: number; rows: number } {
+  if (count <= 0 || width <= 0 || height <= 0) {
+    return { cols: Math.max(1, Math.min(8, count)), rows: 1 };
+  }
+  let bestCols = 1;
+  let bestRows = count;
+  let bestScore = -Infinity;
+
+  for (let cols = 1; cols <= count; cols++) {
+    const rows = Math.ceil(count / cols);
+    const cellW = (width - gap * (cols - 1)) / cols;
+    const cellH = (height - gap * (rows - 1)) / rows;
+    if (cellW <= 0 || cellH <= 0) continue;
+    // Favor the largest usable tile size while slightly preferring balanced rows/columns
+    const minSide = Math.min(cellW, cellH);
+    const ratio = Math.max(cellW / cellH, cellH / cellW);
+    const emptySlots = cols * rows - count;
+    const score = minSide - Math.max(0, ratio - 1.35) * 8 - emptySlots * 0.6;
+    if (score > bestScore) {
+      bestScore = score;
+      bestCols = cols;
+      bestRows = rows;
+    }
+  }
+
+  return { cols: bestCols, rows: bestRows };
+}
+
+function ExtractedPaletteOverlay({
+  page,
+  activeColor,
+  onPickColor,
+  onCancel,
+}: {
+  page: ColoringPageDefinition;
+  activeColor: string;
+  onPickColor: (hex: string) => void;
+  onCancel: () => void;
+}) {
+  const [status, setStatus] = React.useState<'loading' | 'ready' | 'error'>('loading');
+  const [palette, setPalette] = React.useState<ExtractedPalette | null>(null);
+  const gridContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const [containerSize, setContainerSize] = React.useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    setPalette(null);
+    loadExtractedPalette(page.referenceImageUrl)
+      .then((result) => {
+        if (cancelled) return;
+        setPalette(result);
+        setStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [page.referenceImageUrl]);
+
+  React.useLayoutEffect(() => {
+    const el = gridContainerRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      setContainerSize({ width: el.clientWidth, height: el.clientHeight });
+    };
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateSize);
+      return () => window.removeEventListener('resize', updateSize);
+    }
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [status]);
+
+  const activeUpper = activeColor.toUpperCase();
+  const colors = palette?.colors ?? [];
+  const gapPx = containerSize.width < 520 || containerSize.height < 420 ? 6 : 8;
+  const { cols, rows } = React.useMemo(
+    () => computeFitGrid(colors.length, containerSize.width, containerSize.height, gapPx),
+    [colors.length, containerSize.width, containerSize.height, gapPx]
+  );
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Палітра з малюнка: ${page.title}`}
+      data-testid="coloring-extracted-palette"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      className="fixed inset-0 z-[85] flex flex-col bg-[#FFF9EE] h-[100dvh] w-screen overflow-hidden overscroll-contain"
+    >
+      {/* Compact top header */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5 border-b border-[#3B281E]/12 bg-[#FFF9EE] shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white border-2 border-[#E9961A]/65 overflow-hidden shrink-0 shadow-xs">
+            <img
+              src={page.referenceImageUrl}
+              alt={page.title}
+              draggable={false}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="min-w-0">
+            <h2 className="font-display text-base sm:text-xl font-bold text-[#3B281E] leading-tight truncate">
+              Палітра: {page.title}
+            </h2>
+            <p className="text-[11px] sm:text-xs font-bold text-[#6E5849] leading-tight truncate">
+              Обери відтінок із малюнка
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playPop();
+            onCancel();
+          }}
+          aria-label="Закрити палітру"
+          data-testid="coloring-palette-close"
+          className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shrink-0 cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Viewport-fitting unified swatch grid */}
+      <div className="flex-1 min-h-0 min-w-0 overflow-hidden p-2.5 sm:p-3.5 bg-[#F4ECDC]">
+        {status === 'loading' && (
+          <div className="h-full flex items-center justify-center text-sm sm:text-base font-bold text-[#6E5849]">
+            Підбираю кольори з малюнка…
+          </div>
+        )}
+
+        {status === 'error' && (
+          <div className="h-full flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <p className="text-sm sm:text-base font-bold text-[#9B3418]">
+              Не вдалося прочитати кольори з цього зображення.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playPop();
+                onCancel();
+              }}
+              className="px-4 py-2 rounded-xl bg-white border-2 border-[#3B281E]/20 text-sm font-extrabold text-[#3B281E] cursor-pointer"
+            >
+              Повернутися
+            </button>
+          </div>
+        )}
+
+        {status === 'ready' && colors.length > 0 && (
+          <div
+            ref={gridContainerRef}
+            className="w-full h-full grid"
+            style={{
+              gap: `${gapPx}px`,
+              gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+            }}
+          >
+            {colors.map((hex) => {
+              const selected = activeUpper === hex.toUpperCase();
+              return (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label="Обрати відтінок"
+                  aria-pressed={selected}
+                  data-testid="coloring-extracted-swatch"
+                  onClick={() => onPickColor(hex)}
+                  style={{ backgroundColor: hex }}
+                  className={`w-full h-full min-h-0 min-w-0 rounded-xl sm:rounded-2xl border-2 sm:border-3 transition-transform cursor-pointer shadow-xs ${
+                    selected
+                      ? 'border-[#2B2118] scale-[1.03] shadow-lg ring-2 ring-[#E9961A] z-10'
+                      : 'border-[#3B281E]/22 hover:scale-[1.03] hover:shadow-md'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Compact bottom bar */}
+      <div className="shrink-0 px-3 py-2 sm:px-4 border-t border-[#3B281E]/12 bg-[#FFF9EE] flex items-center justify-between gap-3">
+        <span className="text-xs font-bold text-[#6E5849] truncate">
+          Торкнися потрібного прямокутника, щоб малювати ним
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playPop();
+            onCancel();
+          }}
+          className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 text-xs sm:text-sm font-extrabold text-[#3B281E] shrink-0 cursor-pointer"
+        >
+          Скасувати
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ColoringModal({ onClose }: ColoringModalProps) {
   const [savedStates, setSavedStates] = React.useState<ColoringStateMap>(() => loadColoringState());
   const [customColors, setCustomColors] = React.useState<string[]>(() => loadCustomColors());
-  const [selectedAnimalId, setSelectedAnimalId] = React.useState<AnimalId | null>(null);
+  const [selectedPageKey, setSelectedPageKey] = React.useState<string | null>(null);
   const [activeColor, setActiveColor] = React.useState<string>(COLORING_PALETTE[0].hex);
   const [isEraser, setIsEraser] = React.useState<boolean>(false);
   const [referenceMode, setReferenceMode] = React.useState<'hidden' | 'small' | 'large'>('small');
   const [isEyedropperOpen, setIsEyedropperOpen] = React.useState<boolean>(false);
+  const [isPaletteOpen, setIsPaletteOpen] = React.useState<boolean>(false);
   const [twoTapZoom, setTwoTapZoom] = React.useState<boolean>(false);
   const [zoomView, setZoomView] = React.useState<{ tx: number; ty: number; scale: number } | null>(
     null
   );
   const [confirmClear, setConfirmClear] = React.useState<boolean>(false);
   const [undoStacks, setUndoStacks] = React.useState<
-    Partial<Record<AnimalId, Array<Record<string, string>>>>
+    Partial<Record<string, Array<Record<string, string>>>>
   >({});
   const svgRef = React.useRef<SVGSVGElement | null>(null);
   const canvasBoxRef = React.useRef<HTMLDivElement | null>(null);
@@ -699,16 +1058,29 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
     setIsEyedropperOpen(false);
   }, []);
 
+  const closePalette = React.useCallback(() => {
+    blockCanvasClicksUntilRef.current = performance.now() + 500;
+    setIsPaletteOpen(false);
+  }, []);
+
   const activePage = React.useMemo(
     () =>
-      selectedAnimalId
-        ? COLORING_PAGES.find((p) => p.animalId === selectedAnimalId) ?? null
+      selectedPageKey
+        ? ALL_COLORING_PAGES.find((p) => getColoringPageKey(p) === selectedPageKey) ?? null
         : null,
-    [selectedAnimalId]
+    [selectedPageKey]
   );
 
-  const activeFills = activePage ? (savedStates[activePage.animalId] ?? {}) : {};
-  const activeUndoStack = activePage ? (undoStacks[activePage.animalId] ?? []) : [];
+  const activePageKey = activePage ? getColoringPageKey(activePage) : null;
+  const activeFills = activePageKey ? (savedStates[activePageKey] ?? {}) : {};
+  const activeUndoStack = activePageKey ? (undoStacks[activePageKey] ?? []) : [];
+
+  const activeOwnerPage = React.useMemo(() => {
+    const ownerId = activePage?.ownerOverlay?.animalId;
+    if (!ownerId) return undefined;
+    return COLORING_PAGES.find((p) => p.animalId === ownerId);
+  }, [activePage]);
+  const activeOwnerFills = activeOwnerPage ? (savedStates[activeOwnerPage.animalId] ?? {}) : undefined;
 
   const activeColorLabel = React.useMemo(() => {
     const upper = activeColor.toUpperCase();
@@ -720,17 +1092,20 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
     if (isEyedropperOpen) {
       soundEngine.playPop();
       closeEyedropper();
-    } else if (selectedAnimalId) {
+    } else if (isPaletteOpen) {
+      soundEngine.playPop();
+      closePalette();
+    } else if (selectedPageKey) {
       soundEngine.playPop();
       clearZoom();
-      setSelectedAnimalId(null);
+      setSelectedPageKey(null);
       setConfirmClear(false);
     } else {
       soundEngine.playPop();
       clearZoom();
       onClose();
     }
-  }, [isEyedropperOpen, closeEyedropper, selectedAnimalId, clearZoom, onClose]);
+  }, [isEyedropperOpen, closeEyedropper, isPaletteOpen, closePalette, selectedPageKey, clearZoom, onClose]);
 
   useBackHandler(true, handleBackOrClose);
 
@@ -746,16 +1121,16 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [handleBackOrClose]);
 
-  const updateAnimalFills = React.useCallback(
-    (animalId: AnimalId, nextFills: Record<string, string>, prevFills?: Record<string, string>) => {
+  const updatePageFills = React.useCallback(
+    (pageKey: string, nextFills: Record<string, string>, prevFills?: Record<string, string>) => {
       if (prevFills) {
         setUndoStacks((prev) => ({
           ...prev,
-          [animalId]: [...(prev[animalId] ?? []).slice(-29), prevFills],
+          [pageKey]: [...(prev[pageKey] ?? []).slice(-29), prevFills],
         }));
       }
       setSavedStates((prev) => {
-        const next: ColoringStateMap = { ...prev, [animalId]: nextFills };
+        const next: ColoringStateMap = { ...prev, [pageKey]: nextFills };
         saveColoringState(next);
         return next;
       });
@@ -789,7 +1164,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
       } else {
         nextFills[regionId] = targetColor;
       }
-      updateAnimalFills(activePage.animalId, nextFills, activeFills);
+      updatePageFills(getColoringPageKey(activePage), nextFills, activeFills);
     },
     [
       activePage,
@@ -800,7 +1175,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
       zoomView,
       startZoomAtPoint,
       clearZoom,
-      updateAnimalFills,
+      updatePageFills,
     ]
   );
 
@@ -812,6 +1187,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
       setIsEraser(false);
       setActiveColor(upper);
       setIsEyedropperOpen(false);
+      setIsPaletteOpen(false);
       const inPalette = COLORING_PALETTE.some((s) => s.hex.toUpperCase() === upper);
       if (!inPalette && upper !== COLORING_DEFAULT_FILL) {
         setCustomColors((prev) => {
@@ -825,16 +1201,16 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
   );
 
   const handleUndo = () => {
-    if (!activePage || activeUndoStack.length === 0) return;
+    if (!activePage || !activePageKey || activeUndoStack.length === 0) return;
     clearZoom();
     soundEngine.playPop();
     const prevSnapshot = activeUndoStack[activeUndoStack.length - 1];
     setUndoStacks((prev) => ({
       ...prev,
-      [activePage.animalId]: (prev[activePage.animalId] ?? []).slice(0, -1),
+      [activePageKey]: (prev[activePageKey] ?? []).slice(0, -1),
     }));
     setSavedStates((prev) => {
-      const next: ColoringStateMap = { ...prev, [activePage.animalId]: prevSnapshot };
+      const next: ColoringStateMap = { ...prev, [activePageKey]: prevSnapshot };
       saveColoringState(next);
       return next;
     });
@@ -842,7 +1218,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
   };
 
   const handleClear = () => {
-    if (!activePage) return;
+    if (!activePage || !activePageKey) return;
     clearZoom();
     if (!confirmClear) {
       soundEngine.playPop();
@@ -850,12 +1226,12 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
       return;
     }
     soundEngine.playSoftHint();
-    updateAnimalFills(activePage.animalId, {}, activeFills);
+    updatePageFills(activePageKey, {}, activeFills);
     setConfirmClear(false);
   };
 
   const handleDownloadPng = () => {
-    if (!activePage || !svgRef.current) return;
+    if (!activePage || !activePageKey || !svgRef.current) return;
     soundEngine.playSuccessChime();
     const serializer = new XMLSerializer();
     const source = serializer.serializeToString(svgRef.current);
@@ -872,7 +1248,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const link = document.createElement('a');
-        link.download = `rozmalovka-${activePage.animalId}.png`;
+        link.download = `rozmalovka-${activePageKey}.png`;
         link.href = canvas.toDataURL('image/png');
         link.click();
       }
@@ -933,43 +1309,98 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
       {/* Body */}
       {!activePage ? (
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
-          <div
-            data-testid="coloring-grid"
-            className="max-w-6xl mx-auto w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4"
-          >
-            {COLORING_PAGES.map((page) => {
-              const fills = savedStates[page.animalId] ?? {};
-              const coloredCount = countColoredRegions(page, fills);
-              return (
-                <button
-                  key={page.animalId}
-                  type="button"
-                  data-testid={`coloring-card-${page.animalId}`}
-                  onClick={() => {
-                    soundEngine.playPageFlip();
-                    setSelectedAnimalId(page.animalId);
-                    setConfirmClear(false);
-                  }}
-                  className="group rounded-2xl bg-white border-3 border-[#3B281E]/18 hover:border-[#E9961A] p-2.5 sm:p-3 flex flex-col gap-2 text-left transition-all shadow-xs hover:shadow-md cursor-pointer"
-                >
-                  <div className="aspect-square w-full rounded-xl overflow-hidden bg-white border-2 border-[#3B281E]/10">
-                    <ColoringSvg
-                      page={page}
-                      fills={fills}
-                      className="w-full h-full group-hover:scale-[1.03] transition-transform"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 px-0.5">
-                    <span className="font-display text-base sm:text-lg font-bold text-[#3B281E] truncate">
-                      {page.title}
-                    </span>
-                    <span className="text-xs font-extrabold text-[#6E5849] tabular-nums shrink-0">
-                      {coloredCount}/{page.regions.length}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+          <div data-testid="coloring-grid" className="max-w-6xl mx-auto w-full flex flex-col gap-6">
+            <section className="flex flex-col gap-3">
+              <h3 className="font-display text-xl sm:text-2xl font-bold text-[#3B281E]">
+                Звірята
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+                {COLORING_PAGES.map((page) => {
+                  const key = getColoringPageKey(page);
+                  const fills = savedStates[key] ?? {};
+                  const coloredCount = countColoredRegions(page, fills);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      data-testid={`coloring-card-${key}`}
+                      onClick={() => {
+                        soundEngine.playPageFlip();
+                        setSelectedPageKey(key);
+                        setConfirmClear(false);
+                      }}
+                      className="group rounded-2xl bg-white border-3 border-[#3B281E]/18 hover:border-[#E9961A] p-2.5 sm:p-3 flex flex-col gap-2 text-left transition-all shadow-xs hover:shadow-md cursor-pointer"
+                    >
+                      <div className="aspect-square w-full rounded-xl overflow-hidden bg-white border-2 border-[#3B281E]/10">
+                        <ColoringSvg
+                          page={page}
+                          fills={fills}
+                          className="w-full h-full group-hover:scale-[1.03] transition-transform"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-0.5">
+                        <span className="font-display text-base sm:text-lg font-bold text-[#3B281E] truncate">
+                          {page.title}
+                        </span>
+                        <span className="text-xs font-extrabold text-[#6E5849] tabular-nums shrink-0">
+                          {coloredCount}/{page.regions.length}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {COTTAGE_COLORING_PAGES.length > 0 && (
+              <section className="flex flex-col gap-3">
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-[#3B281E]">
+                  Хатинки друзів
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+                  {COTTAGE_COLORING_PAGES.map((page) => {
+                    const key = getColoringPageKey(page);
+                    const fills = savedStates[key] ?? {};
+                    const coloredCount = countColoredRegions(page, fills);
+                    const ownerPage = page.ownerOverlay
+                      ? COLORING_PAGES.find((p) => p.animalId === page.ownerOverlay!.animalId)
+                      : undefined;
+                    const ownerFills = ownerPage ? (savedStates[ownerPage.animalId] ?? {}) : undefined;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        data-testid={`coloring-card-${key}`}
+                        onClick={() => {
+                          soundEngine.playPageFlip();
+                          setSelectedPageKey(key);
+                          setConfirmClear(false);
+                        }}
+                        className="group rounded-2xl bg-white border-3 border-[#3B281E]/18 hover:border-[#E9961A] p-2.5 sm:p-3 flex flex-col gap-2 text-left transition-all shadow-xs hover:shadow-md cursor-pointer"
+                      >
+                        <div className="aspect-square w-full rounded-xl overflow-hidden bg-white border-2 border-[#3B281E]/10">
+                          <ColoringSvg
+                            page={page}
+                            fills={fills}
+                            ownerPage={ownerPage}
+                            ownerFills={ownerFills}
+                            className="w-full h-full group-hover:scale-[1.03] transition-transform"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-2 px-0.5">
+                          <span className="font-display text-base sm:text-lg font-bold text-[#3B281E] truncate">
+                            {page.title}
+                          </span>
+                          <span className="text-xs font-extrabold text-[#6E5849] tabular-nums shrink-0">
+                            {coloredCount}/{page.regions.length}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
           </div>
         </div>
       ) : (
@@ -977,31 +1408,68 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
           {/* Full-bleed Canvas Stage */}
           <div className="flex-1 min-h-0 min-w-0 flex items-center justify-center p-2 sm:p-4 lg:p-6 bg-[#F4ECDC] [container-type:size]">
             <div
-              ref={canvasBoxRef}
-              className={`relative w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] rounded-2xl sm:rounded-3xl bg-white border-2 sm:border-3 shadow-md overflow-hidden transition-shadow duration-300 ${
-                zoomView ? 'border-[#E9961A] ring-4 ring-[#E9961A]/35' : 'border-[#3B281E]/20'
+              className={`relative w-full h-full flex items-center ${
+                referenceMode === 'large'
+                  ? 'justify-start max-w-[calc(100cqh+14.5rem)]'
+                  : 'justify-center'
               }`}
             >
               <div
-                className="w-full h-full transition-transform duration-300 ease-out origin-top-left"
-                style={{
-                  transform: zoomView
-                    ? `translate(${zoomView.tx}%, ${zoomView.ty}%) scale(${zoomView.scale})`
-                    : 'translate(0%, 0%) scale(1)',
-                }}
+                ref={canvasBoxRef}
+                className={`relative w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] shrink-0 rounded-2xl sm:rounded-3xl bg-white border-2 sm:border-3 shadow-md overflow-hidden transition-shadow duration-300 ${
+                  zoomView ? 'border-[#E9961A] ring-4 ring-[#E9961A]/35' : 'border-[#3B281E]/20'
+                }`}
               >
-                <ColoringSvg
-                  page={activePage}
-                  fills={activeFills}
-                  interactive
-                  hoverTargetColor={isEraser ? COLORING_DEFAULT_FILL : activeColor}
-                  svgRef={svgRef}
-                  onFillRegion={handleFillRegion}
-                  className="w-full h-full select-none block"
-                />
+                <div
+                  className="w-full h-full transition-transform duration-300 ease-out origin-top-left"
+                  style={{
+                    transform: zoomView
+                      ? `translate(${zoomView.tx}%, ${zoomView.ty}%) scale(${zoomView.scale})`
+                      : 'translate(0%, 0%) scale(1)',
+                  }}
+                >
+                  <ColoringSvg
+                    page={activePage}
+                    fills={activeFills}
+                    ownerPage={activeOwnerPage}
+                    ownerFills={activeOwnerFills}
+                    interactive
+                    hoverTargetColor={isEraser ? COLORING_DEFAULT_FILL : activeColor}
+                    svgRef={svgRef}
+                    onFillRegion={handleFillRegion}
+                    className="w-full h-full select-none block"
+                  />
+                </div>
+
+                {referenceMode === 'small' && (
+                  <button
+                    type="button"
+                    data-reference-mode={referenceMode}
+                    onClick={() => {
+                      clearZoom();
+                      soundEngine.playPop();
+                      setIsEyedropperOpen(true);
+                    }}
+                    aria-label="Відкрити зразок, щоб обрати колір піпеткою"
+                    title="Торкнися, щоб обрати колір піпеткою"
+                    className={`group absolute top-2.5 right-2.5 w-[19%] min-w-[4rem] max-w-[5.25rem] aspect-square rounded-2xl bg-[#FFF9EE] border-2 border-[#3B281E]/25 hover:border-[#E9961A] overflow-hidden shadow-md cursor-pointer transition-all hover:scale-[1.03] ${
+                      zoomView ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={activePage.referenceImageUrl}
+                      alt={`Зразок: ${activePage.title}`}
+                      draggable={false}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute bottom-1 right-1 w-6 h-6 rounded-lg bg-[#FFF9EE]/92 border border-[#3B281E]/20 flex items-center justify-center text-[#C97B1A] shadow-xs group-hover:bg-[#FDF4E3]">
+                      <Pipette className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                )}
               </div>
 
-              {referenceMode !== 'hidden' && (
+              {referenceMode === 'large' && (
                 <button
                   type="button"
                   data-reference-mode={referenceMode}
@@ -1012,12 +1480,8 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
                   }}
                   aria-label="Відкрити зразок, щоб обрати колір піпеткою"
                   title="Торкнися, щоб обрати колір піпеткою"
-                  className={`group absolute top-2.5 right-2.5 aspect-square rounded-2xl bg-[#FFF9EE] border-2 border-[#3B281E]/25 hover:border-[#E9961A] overflow-hidden shadow-md cursor-pointer transition-all hover:scale-[1.03] ${
+                  className={`group absolute top-2.5 right-2.5 w-[min(40cqw,40cqh)] min-w-[7.5rem] max-w-[12.5rem] aspect-square rounded-2xl bg-[#FFF9EE] border-2 border-[#3B281E]/25 hover:border-[#E9961A] overflow-hidden shadow-xl cursor-pointer transition-all hover:scale-[1.03] ${
                     zoomView ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                  } ${
-                    referenceMode === 'large'
-                      ? 'w-[40%] min-w-[7.5rem] max-w-[12.5rem] shadow-xl'
-                      : 'w-[19%] min-w-[4rem] max-w-[5.25rem]'
                   }`}
                 >
                   <img
@@ -1026,14 +1490,8 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
                     draggable={false}
                     className="w-full h-full object-cover"
                   />
-                  <span
-                    className={`absolute rounded-lg bg-[#FFF9EE]/92 border border-[#3B281E]/20 flex items-center justify-center text-[#C97B1A] shadow-xs group-hover:bg-[#FDF4E3] ${
-                      referenceMode === 'large'
-                        ? 'bottom-1.5 right-1.5 w-7 h-7'
-                        : 'bottom-1 right-1 w-6 h-6'
-                    }`}
-                  >
-                    <Pipette className={referenceMode === 'large' ? 'w-4 h-4' : 'w-3.5 h-3.5'} />
+                  <span className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-lg bg-[#FFF9EE]/92 border border-[#3B281E]/20 flex items-center justify-center text-[#C97B1A] shadow-xs group-hover:bg-[#FDF4E3]">
+                    <Pipette className="w-4 h-4" />
                   </span>
                 </button>
               )}
@@ -1055,9 +1513,25 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
                     {isEraser ? 'Гумка' : activeColorLabel}
                   </span>
                 </div>
-                <span className="text-xs font-bold text-[#6E5849] tabular-nums shrink-0 lg:hidden">
-                  {countColoredRegions(activePage, activeFills)}/{activePage.regions.length}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="coloring-extracted-palette-btn"
+                    onClick={() => {
+                      clearZoom();
+                      soundEngine.playPop();
+                      setIsPaletteOpen(true);
+                    }}
+                    title="Відкрити повну палітру кольорів із малюнка"
+                    className="px-2.5 py-1 rounded-lg border-2 bg-[#FDF4E3] hover:bg-[#F9E7C4] border-[#E9961A]/70 text-[#8A4F0B] font-extrabold text-[11px] sm:text-xs flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                    <span>З малюнка</span>
+                  </button>
+                  <span className="text-xs font-bold text-[#6E5849] tabular-nums shrink-0 lg:hidden">
+                    {countColoredRegions(activePage, activeFills)}/{activePage.regions.length}
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-8 lg:grid-cols-4 gap-1.5 sm:gap-2">
@@ -1259,6 +1733,16 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
           page={activePage}
           onPickColor={handlePickEyedropperColor}
           onCancel={closeEyedropper}
+        />
+      )}
+
+      {/* Fullscreen Extracted Color Palette */}
+      {isPaletteOpen && activePage && (
+        <ExtractedPaletteOverlay
+          page={activePage}
+          activeColor={activeColor}
+          onPickColor={handlePickEyedropperColor}
+          onCancel={closePalette}
         />
       )}
     </div>
