@@ -1,9 +1,11 @@
 import React from 'react';
 import {
+  AVATAR_HEAD_ZOOM_MAX_PX,
   AnimalCharacter,
   CountingObjectInfo,
   GiftVisualId,
   UkrainianLetterInfo,
+  computeHeadAvatarTransform,
   getVisitSceneImageUrl,
 } from '../game/data';
 import { VisitSceneStyle } from '../game/engine';
@@ -271,12 +273,55 @@ export function AnimalPortrait({
   animal,
   className = 'w-24 h-24',
   locked = false,
+  avatarMode = 'auto',
 }: {
   animal: AnimalCharacter;
   className?: string;
   locked?: boolean;
+  avatarMode?: 'auto' | 'head' | 'full';
 }) {
   const [imgFailed, setImgFailed] = React.useState(false);
+  const [useHeadZoom, setUseHeadZoom] = React.useState<boolean>(avatarMode === 'head');
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useLayoutEffect(() => {
+    if (avatarMode === 'head') {
+      setUseHeadZoom(true);
+      return;
+    }
+    if (avatarMode === 'full') {
+      setUseHeadZoom(false);
+      return;
+    }
+    const el = containerRef.current;
+    if (!el) return;
+
+    const update = (width: number) => {
+      if (width > 0) {
+        setUseHeadZoom(width <= AVATAR_HEAD_ZOOM_MAX_PX);
+      }
+    };
+
+    update(el.getBoundingClientRect().width);
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const borderWidth =
+        entry.borderBoxSize?.[0]?.inlineSize ??
+        el.getBoundingClientRect().width;
+      update(borderWidth);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [avatarMode]);
+
+  const headTransform = React.useMemo(
+    () => (useHeadZoom ? computeHeadAvatarTransform(animal.id).transform : undefined),
+    [useHeadZoom, animal.id]
+  );
+
   const longPressProps = useLongPressZoom({
     title: animal.name,
     subtitle: locked
@@ -292,8 +337,10 @@ export function AnimalPortrait({
 
   return (
     <div
+      ref={containerRef}
       {...longPressProps}
       data-zoomable="true"
+      data-avatar-zoom={useHeadZoom ? 'head' : 'full'}
       className={`relative overflow-hidden rounded-full border-4 border-white shadow-sm flex items-center justify-center touch-callout-none select-none cursor-pointer ${className}`}
       style={{ backgroundColor: animal.softBgHex }}
     >
@@ -304,6 +351,11 @@ export function AnimalPortrait({
           draggable={false}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
+          style={
+            headTransform
+              ? { transform: headTransform, transformOrigin: '0 0' }
+              : undefined
+          }
           className={`w-full h-full object-cover pointer-events-none select-none ${locked ? 'grayscale opacity-45 contrast-75' : ''}`}
         />
       ) : (

@@ -697,6 +697,52 @@ export interface AnimalCharacter {
   greeting: string;
 }
 
+export interface AnimalHeadCenter {
+  /** Horizontal focal center of the animal's face in percent (0–100) */
+  xPct: number;
+  /** Vertical focal center of the animal's face in percent (0–100) */
+  yPct: number;
+  /** Zoom factor when cropped as a small circular face avatar */
+  scale: number;
+}
+
+/** Outer portrait diameter threshold (px) below which AnimalPortrait zooms onto the head center */
+export const AVATAR_HEAD_ZOOM_MAX_PX = 68;
+
+/** Measured face/head centers for all 9 square watercolor animal portraits */
+export const ANIMAL_HEAD_CENTERS: Record<AnimalId, AnimalHeadCenter> = {
+  bunny: { xPct: 50, yPct: 39, scale: 1.95 },
+  bear: { xPct: 49, yPct: 29, scale: 2.0 },
+  fox: { xPct: 51, yPct: 35, scale: 1.95 },
+  hedgehog: { xPct: 60, yPct: 39, scale: 2.1 },
+  squirrel: { xPct: 55, yPct: 36, scale: 2.0 },
+  owl: { xPct: 50, yPct: 35, scale: 1.85 },
+  mouse: { xPct: 50, yPct: 38, scale: 1.95 },
+  badger: { xPct: 50, yPct: 30, scale: 1.95 },
+  deer: { xPct: 64, yPct: 30, scale: 2.25 },
+};
+
+/** Computes an edge-clamped CSS translate/scale transform (transform-origin: 0 0) centering on the animal's head */
+export function computeHeadAvatarTransform(animalId: AnimalId): {
+  txPct: number;
+  tyPct: number;
+  scale: number;
+  transform: string;
+} {
+  const { xPct, yPct, scale } = ANIMAL_HEAD_CENTERS[animalId];
+  const minTranslate = 100 - 100 * scale;
+  const txPct = Math.max(minTranslate, Math.min(0, 50 - xPct * scale));
+  const tyPct = Math.max(minTranslate, Math.min(0, 50 - yPct * scale));
+  const txRounded = Math.round(txPct * 100) / 100;
+  const tyRounded = Math.round(tyPct * 100) / 100;
+  return {
+    txPct: txRounded,
+    tyPct: tyRounded,
+    scale,
+    transform: `translate(${txRounded}%, ${tyRounded}%) scale(${scale})`,
+  };
+}
+
 export const ANIMALS: AnimalCharacter[] = [
   {
     id: 'bunny',

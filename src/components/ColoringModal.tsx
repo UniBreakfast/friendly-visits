@@ -1602,7 +1602,13 @@ export function ColoringModal({
                 onPointerCancel={handleCanvasPointerEnd}
                 onPointerLeave={handleCanvasPointerEnd}
                 onContextMenu={(e) => {
-                  if (twoTapZoom && !zoomView) e.preventDefault();
+                  if (
+                    twoTapZoom ||
+                    canvasLongZoomTriggeredRef.current ||
+                    performance.now() < blockCanvasClicksUntilRef.current
+                  ) {
+                    e.preventDefault();
+                  }
                 }}
                 className={`relative w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] shrink-0 rounded-2xl sm:rounded-3xl bg-white border-2 sm:border-3 shadow-md overflow-hidden transition-shadow duration-300 select-none touch-callout-none ${
                   zoomView ? 'border-[#E9961A] ring-4 ring-[#E9961A]/35' : 'border-[#3B281E]/20'

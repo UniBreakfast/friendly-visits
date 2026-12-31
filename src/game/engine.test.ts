@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  ANIMAL_HEAD_CENTERS,
   AnimalId,
   UKRAINIAN_ALPHABET,
   ANIMALS,
@@ -10,6 +11,7 @@ import {
   RETURN_GIFT_NAMES,
   TREATS,
   VISIT_SCENE_IMAGES,
+  computeHeadAvatarTransform,
   getAnimalById,
   getLetterInfo,
   getLetterVariant,
@@ -4723,3 +4725,31 @@ test('parseAndValidateProgressImport and applyProgressImportToStorage validate s
   assert.equal(targetStore.has('unknown_extra_key'), false);
 });
 
+test('TTS stress hints cover сестричку and пухнастка and ANIMAL_HEAD_CENTERS stay edge-safe for all 9 animals', () => {
+  assert.equal(prepareSpeechText('Знайди малу сестричку!'), 'Знайди малу сестри\u0301чку!');
+  assert.equal(prepareSpeechText('Велика і мала сестрички'), 'Велика і мала сестри\u0301чки');
+  assert.equal(prepareSpeechText('сестричкою'), 'сестри\u0301чкою');
+  assert.equal(prepareSpeechText('сестричці'), 'сестри\u0301чці');
+  assert.equal(prepareSpeechText('Пухнастка усміхнулася'), 'Пухна\u0301стка усміхнулася');
+  assert.equal(prepareSpeechText('для пухнастки'), 'для пухна\u0301стки');
+  assert.equal(prepareSpeechText('Пухнастку'), 'Пухна\u0301стку');
+  // Unrelated adjective stays untouched
+  assert.equal(prepareSpeechText('пухнастий хвостик'), 'пухнастий хвостик');
+
+  assert.equal(Object.keys(ANIMAL_HEAD_CENTERS).length, ANIMALS.length);
+  for (const animal of ANIMALS) {
+    const center = ANIMAL_HEAD_CENTERS[animal.id];
+    assert.ok(center, `Missing head center for ${animal.id}`);
+    assert.ok(center.xPct >= 0 && center.xPct <= 100);
+    assert.ok(center.yPct >= 0 && center.yPct <= 100);
+    assert.ok(center.scale >= 1.5 && center.scale <= 2.6);
+
+    const t = computeHeadAvatarTransform(animal.id);
+    const minTranslate = 100 - 100 * t.scale;
+    assert.ok(t.txPct <= 0 && t.txPct >= minTranslate - 0.01, `tx out of bounds for ${animal.id}: ${t.txPct}`);
+    assert.ok(t.tyPct <= 0 && t.tyPct >= minTranslate - 0.01, `ty out of bounds for ${animal.id}: ${t.tyPct}`);
+  }
+  // Directional sanity: deer and hedgehog faces sit to the right of image center
+  assert.ok(ANIMAL_HEAD_CENTERS.deer.xPct > 55);
+  assert.ok(ANIMAL_HEAD_CENTERS.hedgehog.xPct > 55);
+});
