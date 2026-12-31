@@ -57,7 +57,7 @@ export function VillageMap({
         <div className="flex flex-col gap-3 w-full lg:w-auto min-w-0">
           <div
             data-testid="visit-pair-row"
-            className="flex flex-nowrap items-center justify-between sm:justify-center lg:justify-start gap-2 sm:gap-5 min-w-0"
+            className="flex flex-nowrap items-center justify-between sm:justify-center lg:justify-start gap-2 sm:gap-3.5 md:gap-5 min-w-0"
           >
             <div
               data-testid="selected-guest-slot"
@@ -65,7 +65,7 @@ export function VillageMap({
             >
               <AnimalPortrait
                 animal={guest}
-                className="w-16 h-16 sm:w-20 sm:h-20 shrink-0"
+                className="w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 xl:w-32 xl:h-32 shrink-0"
               />
               <div className="min-w-0">
                 <span className="block text-[11px] sm:text-xs font-extrabold text-[#6E5849] whitespace-nowrap">
@@ -82,7 +82,7 @@ export function VillageMap({
 
             <ArrowRight
               data-testid="visit-pair-arrow"
-              className="w-6 h-6 sm:w-7 sm:h-7 text-[#E9961A] shrink-0"
+              className="w-6 h-6 sm:w-7 sm:h-7 md:w-8 md:h-8 text-[#E9961A] shrink-0"
             />
 
             <div
@@ -91,7 +91,7 @@ export function VillageMap({
             >
               <AnimalPortrait
                 animal={host}
-                className="w-16 h-16 sm:w-20 sm:h-20 shrink-0"
+                className="w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 xl:w-32 xl:h-32 shrink-0"
               />
               <div className="min-w-0">
                 <span className="block text-[11px] sm:text-xs font-extrabold text-[#6E5849] whitespace-nowrap">
@@ -109,9 +109,12 @@ export function VillageMap({
 
           <div
             data-testid="visit-treat-row"
-            className="flex items-center justify-center lg:justify-start gap-2.5 text-sm sm:text-base font-bold text-[#5D473A] pt-2 border-t border-[#3B281E]/10"
+            className="flex items-center justify-center lg:justify-start gap-2.5 sm:gap-3.5 text-sm sm:text-base font-bold text-[#5D473A] pt-2 sm:pt-2.5 border-t border-[#3B281E]/10"
           >
-            <TreatSvg visual={hostTreat.id} className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
+            <TreatSvg
+              visual={hostTreat.id}
+              className="w-9 h-9 sm:w-14 sm:h-14 md:w-16 md:h-16 xl:w-[72px] xl:h-[72px] shrink-0"
+            />
             <span>
               Гостинець: <strong className="text-[#3B281E]">{hostTreat.giftTitle}</strong>
             </span>

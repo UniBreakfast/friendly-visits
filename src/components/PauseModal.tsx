@@ -1,11 +1,16 @@
 import React from 'react';
-import { Home, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { Download, Home, Play, RotateCcw, Sparkles, Upload } from 'lucide-react';
 import {
   DifficultyLevel,
   UI_SCALE_CHOICES,
   UiScaleOption,
   recordSecretUnlockScaleTap,
 } from '../game/engine';
+import {
+  ProgressImportData,
+  downloadProgressJson,
+  parseAndValidateProgressImport,
+} from '../utils/exportProgress';
 import { musicPreviewEngine } from '../utils/musicPreviewSynth';
 import { soundEngine } from '../utils/sound';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -19,9 +24,12 @@ interface PauseModalProps {
   onChangeUiScale: (scale: UiScaleOption) => void;
   onUnlockAllForTesting: () => void;
   onResume: () => void;
+  onRestoreProgress: (data: ProgressImportData) => void;
   onRestartProgress: () => void;
   onBackToTitle: () => void;
 }
+
+const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024;
 
 export function PauseModal({
   stars,
@@ -32,13 +40,37 @@ export function PauseModal({
   onChangeUiScale,
   onUnlockAllForTesting,
   onResume,
+  onRestoreProgress,
   onRestartProgress,
   onBackToTitle,
 }: PauseModalProps) {
   const scaleHistoryRef = React.useRef<UiScaleOption[]>([]);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [justUnlockedAll, setJustUnlockedAll] = React.useState(false);
+  const [confirmRestart, setConfirmRestart] = React.useState(false);
+  const [exportError, setExportError] = React.useState(false);
+  const [importError, setImportError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!confirmRestart) return;
+    const timer = window.setTimeout(() => setConfirmRestart(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [confirmRestart]);
+
+  React.useEffect(() => {
+    if (!exportError) return;
+    const timer = window.setTimeout(() => setExportError(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [exportError]);
+
+  React.useEffect(() => {
+    if (!importError) return;
+    const timer = window.setTimeout(() => setImportError(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [importError]);
 
   const handleScaleClick = (scale: UiScaleOption) => {
+    setConfirmRestart(false);
     const { nextHistory, unlocked } = recordSecretUnlockScaleTap(scaleHistoryRef.current, scale);
     scaleHistoryRef.current = nextHistory;
     onChangeUiScale(scale);
@@ -51,6 +83,63 @@ export function PauseModal({
       setJustUnlockedAll(true);
       onUnlockAllForTesting();
     }
+  };
+
+  const handleExportProgress = () => {
+    setConfirmRestart(false);
+    setImportError(null);
+    const ok = downloadProgressJson();
+    if (ok) {
+      soundEngine.playPop();
+      setExportError(false);
+    } else {
+      soundEngine.playSoftHint();
+      setExportError(true);
+    }
+  };
+
+  const handleImportButtonClick = () => {
+    setConfirmRestart(false);
+    setImportError(null);
+    soundEngine.playPop();
+    fileInputRef.current?.click();
+  };
+
+  const handleImportFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      soundEngine.playSoftHint();
+      setImportError('Файл занадто великий');
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      const result = parseAndValidateProgressImport(text);
+      if (!result.ok) {
+        soundEngine.playSoftHint();
+        setImportError('Невірний файл прогресу');
+        return;
+      }
+      setImportError(null);
+      onRestoreProgress(result.data);
+    } catch {
+      soundEngine.playSoftHint();
+      setImportError('Не вдалося прочитати файл');
+    }
+  };
+
+  const handleRestartClick = () => {
+    if (!confirmRestart) {
+      soundEngine.playPop();
+      setConfirmRestart(true);
+      return;
+    }
+    setConfirmRestart(false);
+    onRestartProgress();
   };
 
   return (
@@ -76,7 +165,10 @@ export function PauseModal({
           <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#EFE6D2]">
             <button
               type="button"
-              onClick={() => onChangeDifficulty('toddler')}
+              onClick={() => {
+                setConfirmRestart(false);
+                onChangeDifficulty('toddler');
+              }}
               className={`py-2 px-3 rounded-xl font-extrabold text-sm transition-colors cursor-pointer ${
                 difficulty === 'toddler'
                   ? 'bg-[#2D6A4F] text-white shadow-sm'
@@ -87,7 +179,10 @@ export function PauseModal({
             </button>
             <button
               type="button"
-              onClick={() => onChangeDifficulty('explorer')}
+              onClick={() => {
+                setConfirmRestart(false);
+                onChangeDifficulty('explorer');
+              }}
               className={`py-2 px-3 rounded-xl font-extrabold text-sm transition-colors cursor-pointer ${
                 difficulty === 'explorer'
                   ? 'bg-[#2D6A4F] text-white shadow-sm'
@@ -142,7 +237,10 @@ export function PauseModal({
         <div className="flex flex-col gap-2.5">
           <button
             type="button"
-            onClick={onResume}
+            onClick={() => {
+              setConfirmRestart(false);
+              onResume();
+            }}
             className="w-full flex items-center justify-center gap-2.5 py-3.5 px-6 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-xl border-b-4 border-[#1B4332] cursor-pointer"
           >
             <Play className="w-6 h-6 fill-current" />
@@ -153,7 +251,10 @@ export function PauseModal({
 
           <button
             type="button"
-            onClick={onBackToTitle}
+            onClick={() => {
+              setConfirmRestart(false);
+              onBackToTitle();
+            }}
             className="w-full flex items-center justify-center gap-2.5 py-3 px-6 rounded-2xl bg-white hover:bg-[#F7EFE0] text-[#3B281E] font-extrabold text-base sm:text-lg border-2 border-[#3B281E]/25 cursor-pointer"
           >
             <Home className="w-5 h-5" />
@@ -162,11 +263,54 @@ export function PauseModal({
 
           <button
             type="button"
-            onClick={onRestartProgress}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-5 rounded-2xl bg-transparent hover:bg-[#FCEEE9] text-[#B94324] font-extrabold text-sm sm:text-base cursor-pointer"
+            data-testid="export-progress-json-btn"
+            onClick={handleExportProgress}
+            className={`w-full flex items-center justify-center gap-2 py-2.5 px-5 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition-colors cursor-pointer ${
+              exportError
+                ? 'bg-[#FCEEE9] border-[#B94324]/40 text-[#9B3418]'
+                : 'bg-[#FDF4E3] hover:bg-[#F9E8C8] border-[#E9961A]/60 text-[#3B281E]'
+            }`}
           >
-            <RotateCcw className="w-4 h-4" />
-            <span>Почати гру спочатку</span>
+            <Download className="w-4 h-4 shrink-0" />
+            <span>{exportError ? 'Не вдалося зберегти' : 'Зберегти прогрес у JSON'}</span>
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportFileChange}
+            className="hidden"
+            data-testid="import-progress-json-input"
+          />
+
+          <button
+            type="button"
+            data-testid="import-progress-json-btn"
+            onClick={handleImportButtonClick}
+            className={`w-full flex items-center justify-center gap-2 py-2.5 px-5 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition-colors cursor-pointer ${
+              importError
+                ? 'bg-[#FCEEE9] border-[#B94324]/40 text-[#9B3418]'
+                : 'bg-[#F3F8F1] hover:bg-[#E4EFE0] border-[#2D6A4F]/45 text-[#1B4332]'
+            }`}
+          >
+            <Upload className="w-4 h-4 shrink-0" />
+            <span>{importError ?? 'Відновити прогрес із JSON'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="restart-progress-btn"
+            data-confirm={confirmRestart ? 'true' : 'false'}
+            onClick={handleRestartClick}
+            className={`w-full flex items-center justify-center gap-2 py-2.5 px-5 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition-colors cursor-pointer ${
+              confirmRestart
+                ? 'bg-[#D95D39] hover:bg-[#C14D2D] border-[#9B3418] text-white'
+                : 'bg-transparent hover:bg-[#FCEEE9] border-transparent text-[#B94324]'
+            }`}
+          >
+            <RotateCcw className="w-4 h-4 shrink-0" />
+            <span>{confirmRestart ? 'Точно почати спочатку?' : 'Почати гру спочатку'}</span>
           </button>
         </div>
       </div>

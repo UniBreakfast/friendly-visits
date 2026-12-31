@@ -77,6 +77,10 @@ import {
   saveAudioSettings,
 } from './utils/audioSettings';
 import { useBackHandler, useBackNavigationRoot } from './utils/backNavigation';
+import {
+  ProgressImportData,
+  applyProgressImportToStorage,
+} from './utils/exportProgress';
 import { musicPreviewEngine } from './utils/musicPreviewSynth';
 import { getSharedAudioContext } from './utils/sharedAudioContext';
 import { soundEngine } from './utils/sound';
@@ -197,6 +201,13 @@ export default function App() {
     initialBoot.activePuzzle
   );
   const [puzzleDraftVersion, setPuzzleDraftVersion] = React.useState(0);
+  const [restoreNoticeVisible, setRestoreNoticeVisible] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!restoreNoticeVisible) return;
+    const timer = window.setTimeout(() => setRestoreNoticeVisible(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [restoreNoticeVisible]);
   const [standaloneStory, setStandaloneStory] = React.useState<AnimalStory | null>(
     initialBoot.standaloneStory
   );
@@ -954,6 +965,36 @@ export default function App() {
     [progress.stars, progress.purchasedColoringKeys]
   );
 
+  const handleRestoreProgress = React.useCallback((data: ProgressImportData) => {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      applyProgressImportToStorage(data, window.localStorage);
+    }
+    const restored = loadProgress();
+    const restoredAudio = loadAudioSettings();
+    afterIntroActionRef.current = null;
+    setProgress(restored);
+    setAudioSettings(restoredAudio);
+    setActiveMission(null);
+    setActivePuzzle(null);
+    setStandaloneStory(null);
+    setShowGallery(false);
+    setShowKnowledge(false);
+    setKnowledgeActiveStoryId(null);
+    setShowColoring(false);
+    setColoringPageKey(null);
+    setShowGiftAlbum(false);
+    setAlbumActiveStoryId(null);
+    setAlbumAuthorId(null);
+    setShowAlphabet(false);
+    setShowMusicLab(false);
+    setNewlyUnlockedAnimalId(null);
+    setPuzzleDraftVersion((v) => v + 1);
+    setSelectedVisitPair(pickRandomInitialVisitPair(restored.unlockedAnimals));
+    setScreen('playing');
+    soundEngine.playSuccessChime();
+    setRestoreNoticeVisible(true);
+  }, []);
+
   const handleRestartProgress = () => {
     const fresh = resetProgress(progress.difficulty);
     clearVisitDraft();
@@ -1112,6 +1153,7 @@ export default function App() {
           onChangeUiScale={handleSelectUiScale}
           onUnlockAllForTesting={handleUnlockAllForTesting}
           onResume={() => setScreen('playing')}
+          onRestoreProgress={handleRestoreProgress}
           onRestartProgress={handleRestartProgress}
           onBackToTitle={handleReturnToTitle}
         />
@@ -1244,6 +1286,22 @@ export default function App() {
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+      )}
+
+      {restoreNoticeVisible && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="progress-restored-toast"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[210] w-[min(92vw,24rem)] flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#FFF9EE] border-3 border-[#2D6A4F] shadow-xl animate-hop-in"
+        >
+          <span className="w-9 h-9 rounded-xl bg-[#EEF6E6] border border-[#2D6A4F]/30 flex items-center justify-center text-[#2D6A4F] shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </span>
+          <div className="flex-1 min-w-0 text-left font-display text-base font-bold text-[#3B281E]">
+            Прогрес відновлено!
+          </div>
         </div>
       )}
 

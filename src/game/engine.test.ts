@@ -23,6 +23,13 @@ import { prepareSpeechText, spokenLetterLabel, spokenNumberLabel } from '../util
 import { TtsCatalog, TtsManifest, normalizeTtsKey, resolveTtsAudioUrl } from '../utils/ttsManifest';
 import { applyWordMarkToComment, extractWordSelection } from '../utils/ttsMarkup';
 import {
+  PROGRESS_EXPORT_STORAGE_KEYS,
+  applyProgressImportToStorage,
+  buildProgressExportFilename,
+  buildProgressExportPayload,
+  parseAndValidateProgressImport,
+} from '../utils/exportProgress';
+import {
   ANIMAL_COLORING_STAR_COST,
   COLORING_CANVAS_ID,
   COLORING_PAGES,
@@ -4588,4 +4595,131 @@ test('Knowledge Collection matrix, portrait highlights, role stories, legacy mig
   }
 });
 
+test('buildProgressExportPayload exports all player progress keys and excludes TTS audit and internal build ID', () => {
+  const store = new Map<string, string>([
+    ['zviryata_v_gosti_progress_v1', JSON.stringify({ stars: 42, visitsCompleted: 7 })],
+    ['friendly_visits_coloring_v1', JSON.stringify({ bunny: { '1': '#ff0000' } })],
+    ['friendly_visits_coloring_custom_colors_v1', JSON.stringify(['#123456'])],
+    ['zviryata_v_gosti_session_v1', JSON.stringify({ screen: 'village' })],
+    ['zviryata_v_gosti_visit_draft_v1', JSON.stringify({ stage: 'pack' })],
+    ['zviryata_v_gosti_puzzle_drafts_v1', JSON.stringify({ p1: { pieces: [] } })],
+    ['zviryata_v_gosti_audio_settings_v1', JSON.stringify({ musicEnabled: true })],
+    ['zviryata_v_gosti_recent_music_v1', JSON.stringify(['village'])],
+    // Must be excluded:
+    ['friendly_visits_tts_review_v1', JSON.stringify({ reviewed: { a: true } })],
+    ['zviryata_app_build_id_v1', 'build-999'],
+  ]);
+
+  const fixedNow = new Date('2026-05-09T10:20:30.000Z');
+  const payload = buildProgressExportPayload(
+    { getItem: (k: string) => store.get(k) ?? null },
+    fixedNow
+  );
+
+  assert.equal(payload.version, 1);
+  assert.equal(payload.app, 'friendly-visits');
+  assert.equal(payload.exportedAt, '2026-05-09T10:20:30.000Z');
+  assert.deepEqual(
+    Object.keys(payload.storage).sort(),
+    [...PROGRESS_EXPORT_STORAGE_KEYS].sort()
+  );
+  assert.equal((payload.storage as Record<string, unknown>)['friendly_visits_tts_review_v1'], undefined);
+  assert.equal((payload.storage as Record<string, unknown>)['zviryata_app_build_id_v1'], undefined);
+  assert.deepEqual(payload.storage.zviryata_v_gosti_progress_v1, { stars: 42, visitsCompleted: 7 });
+  assert.equal(buildProgressExportFilename(fixedNow), 'friendly-visits-2026-05-09.json');
+
+  // Missing keys are omitted gracefully
+  const emptyPayload = buildProgressExportPayload({ getItem: () => null }, fixedNow);
+  assert.deepEqual(emptyPayload.storage, {});
+});
+
+test('parseAndValidateProgressImport and applyProgressImportToStorage validate strictly and preserve TTS audit data', () => {
+  // Invalid JSON / format / empty / invalid progress
+  assert.deepEqual(parseAndValidateProgressImport('{bad json'), {
+    ok: false,
+    reason: 'invalid_json',
+  });
+  assert.deepEqual(parseAndValidateProgressImport('[]'), {
+    ok: false,
+    reason: 'invalid_format',
+  });
+  assert.deepEqual(
+    parseAndValidateProgressImport(JSON.stringify({ app: 'other-app', version: 1, storage: {} })),
+    { ok: false, reason: 'invalid_format' }
+  );
+  assert.deepEqual(
+    parseAndValidateProgressImport(JSON.stringify({ app: 'friendly-visits', version: 99, storage: {} })),
+    { ok: false, reason: 'invalid_format' }
+  );
+  assert.deepEqual(
+    parseAndValidateProgressImport(
+      JSON.stringify({
+        app: 'friendly-visits',
+        version: 1,
+        storage: { friendly_visits_tts_review_v1: { reviewed: {} } },
+      })
+    ),
+    { ok: false, reason: 'empty_storage' }
+  );
+  assert.deepEqual(
+    parseAndValidateProgressImport(
+      JSON.stringify({
+        app: 'friendly-visits',
+        version: 1,
+        storage: { zviryata_v_gosti_progress_v1: 'not-an-object' },
+      })
+    ),
+    { ok: false, reason: 'invalid_progress' }
+  );
+
+  // Valid import ignores excluded/unknown keys, cleans stale allowed keys, preserves TTS audit & build ID
+  const validRaw = JSON.stringify({
+    version: 1,
+    app: 'friendly-visits',
+    storage: {
+      zviryata_v_gosti_progress_v1: { stars: 15, visitsCompleted: 3 },
+      friendly_visits_coloring_v1: { bunny: { '2': '#00ff00' } },
+      friendly_visits_tts_review_v1: { hacked: true },
+      zviryata_app_build_id_v1: 'evil-build',
+      unknown_extra_key: { foo: 'bar' },
+    },
+  });
+  const parsed = parseAndValidateProgressImport(validRaw);
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.deepEqual(Object.keys(parsed.data).sort(), [
+    'friendly_visits_coloring_v1',
+    'zviryata_v_gosti_progress_v1',
+  ]);
+
+  const targetStore = new Map<string, string>([
+    ['friendly_visits_tts_review_v1', JSON.stringify({ keep: 'tts-audit' })],
+    ['zviryata_app_build_id_v1', 'current-build'],
+    ['zviryata_v_gosti_visit_draft_v1', JSON.stringify({ stale: true })],
+  ]);
+  applyProgressImportToStorage(parsed.data, {
+    setItem: (k, v) => {
+      targetStore.set(k, v);
+    },
+    removeItem: (k) => {
+      targetStore.delete(k);
+    },
+  });
+
+  assert.deepEqual(JSON.parse(targetStore.get('zviryata_v_gosti_progress_v1')!), {
+    stars: 15,
+    visitsCompleted: 3,
+  });
+  assert.deepEqual(JSON.parse(targetStore.get('friendly_visits_coloring_v1')!), {
+    bunny: { '2': '#00ff00' },
+  });
+  // Stale allowed key removed
+  assert.equal(targetStore.has('zviryata_v_gosti_visit_draft_v1'), false);
+  // Excluded keys untouched
+  assert.deepEqual(JSON.parse(targetStore.get('friendly_visits_tts_review_v1')!), {
+    keep: 'tts-audit',
+  });
+  assert.equal(targetStore.get('zviryata_app_build_id_v1'), 'current-build');
+  assert.equal(targetStore.has('unknown_extra_key'), false);
+});
 
