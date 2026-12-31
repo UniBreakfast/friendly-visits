@@ -38,15 +38,53 @@ const COLOR_GREEN = '#2D8A5F';
 const COLOR_EMPTY = '#EDE4D3';
 const COLOR_SEAM = '#FFF9EE';
 
-const MATRIX_GRID_COLS_CLASS: Record<number, string> = {
-  2: 'grid-cols-[4.5rem_repeat(2,minmax(3rem,4.75rem))] sm:grid-cols-[5.5rem_repeat(2,minmax(3.5rem,5rem))]',
-  3: 'grid-cols-[4.5rem_repeat(3,minmax(3rem,4.75rem))] sm:grid-cols-[5.5rem_repeat(3,minmax(3.5rem,4.75rem))]',
-  4: 'grid-cols-[4.5rem_repeat(4,minmax(2.75rem,4.25rem))] sm:grid-cols-[5.5rem_repeat(4,minmax(3.25rem,4.5rem))]',
-  5: 'grid-cols-[4.25rem_repeat(5,minmax(2.65rem,3.75rem))] sm:grid-cols-[5.25rem_repeat(5,minmax(3.25rem,4.25rem))]',
-  6: 'grid-cols-[4.25rem_repeat(6,minmax(2.6rem,3.5rem))] sm:grid-cols-[5.25rem_repeat(6,minmax(3rem,4rem))]',
-  7: 'grid-cols-[4.25rem_repeat(7,minmax(2.5rem,3.25rem))] sm:grid-cols-[5rem_repeat(7,minmax(2.9rem,3.75rem))]',
-  8: 'grid-cols-[4.25rem_repeat(8,minmax(2.5rem,3.15rem))] sm:grid-cols-[5rem_repeat(8,minmax(2.75rem,3.5rem))]',
-  9: 'grid-cols-[4.25rem_repeat(9,minmax(2.5rem,3.1rem))] sm:grid-cols-[5rem_repeat(9,minmax(2.7rem,3.35rem))]',
+interface MatrixSizeSpec {
+  gridColsClass: string;
+  cellSizeClass: string;
+  guestButtonSizeClass: string;
+}
+
+const MATRIX_SIZE_BY_COUNT: Record<number, MatrixSizeSpec> = {
+  2: {
+    gridColsClass: 'grid-cols-[4.75rem_repeat(2,4.25rem)] sm:grid-cols-[6.25rem_repeat(2,5rem)]',
+    cellSizeClass: 'w-[4.25rem] h-[4.25rem] sm:w-[5rem] sm:h-[5rem]',
+    guestButtonSizeClass: 'w-[4rem] h-[4rem] sm:w-[4.75rem] sm:h-[4.75rem]',
+  },
+  3: {
+    gridColsClass: 'grid-cols-[4.5rem_repeat(3,4rem)] sm:grid-cols-[6.25rem_repeat(3,4.75rem)]',
+    cellSizeClass: 'w-[4rem] h-[4rem] sm:w-[4.75rem] sm:h-[4.75rem]',
+    guestButtonSizeClass: 'w-[3.75rem] h-[3.75rem] sm:w-[4.5rem] sm:h-[4.5rem]',
+  },
+  4: {
+    gridColsClass: 'grid-cols-[4.25rem_repeat(4,3.5rem)] sm:grid-cols-[6.25rem_repeat(4,4.5rem)]',
+    cellSizeClass: 'w-[3.5rem] h-[3.5rem] sm:w-[4.5rem] sm:h-[4.5rem]',
+    guestButtonSizeClass: 'w-[3.35rem] h-[3.35rem] sm:w-[4.25rem] sm:h-[4.25rem]',
+  },
+  5: {
+    gridColsClass: 'grid-cols-[4.1rem_repeat(5,3.25rem)] sm:grid-cols-[6.25rem_repeat(5,4.25rem)]',
+    cellSizeClass: 'w-[3.25rem] h-[3.25rem] sm:w-[4.25rem] sm:h-[4.25rem]',
+    guestButtonSizeClass: 'w-[3.1rem] h-[3.1rem] sm:w-[4rem] sm:h-[4rem]',
+  },
+  6: {
+    gridColsClass: 'grid-cols-[4.1rem_repeat(6,3.2rem)] sm:grid-cols-[6.25rem_repeat(6,4rem)]',
+    cellSizeClass: 'w-[3.2rem] h-[3.2rem] sm:w-[4rem] sm:h-[4rem]',
+    guestButtonSizeClass: 'w-[3.05rem] h-[3.05rem] sm:w-[3.75rem] sm:h-[3.75rem]',
+  },
+  7: {
+    gridColsClass: 'grid-cols-[4.1rem_repeat(7,3.15rem)] sm:grid-cols-[6.25rem_repeat(7,3.85rem)]',
+    cellSizeClass: 'w-[3.15rem] h-[3.15rem] sm:w-[3.85rem] sm:h-[3.85rem]',
+    guestButtonSizeClass: 'w-[3rem] h-[3rem] sm:w-[3.6rem] sm:h-[3.6rem]',
+  },
+  8: {
+    gridColsClass: 'grid-cols-[4.1rem_repeat(8,3.15rem)] sm:grid-cols-[6.25rem_repeat(8,3.75rem)]',
+    cellSizeClass: 'w-[3.15rem] h-[3.15rem] sm:w-[3.75rem] sm:h-[3.75rem]',
+    guestButtonSizeClass: 'w-[3rem] h-[3rem] sm:w-[3.5rem] sm:h-[3.5rem]',
+  },
+  9: {
+    gridColsClass: 'grid-cols-[4.1rem_repeat(9,3.15rem)] sm:grid-cols-[6.25rem_repeat(9,3.65rem)]',
+    cellSizeClass: 'w-[3.15rem] h-[3.15rem] sm:w-[3.65rem] sm:h-[3.65rem]',
+    guestButtonSizeClass: 'w-[3rem] h-[3rem] sm:w-[3.4rem] sm:h-[3.4rem]',
+  },
 };
 
 function getAxisFrameClasses(highlight: AxisHighlightStatus): string {
@@ -187,8 +225,8 @@ export function KnowledgeCollectionScreen({
     return roleStories;
   }, [roleStories, roleFilter]);
 
-  const gridColsClass =
-    MATRIX_GRID_COLS_CLASS[matrix.animals.length] ?? MATRIX_GRID_COLS_CLASS[9];
+  const matrixSize =
+    MATRIX_SIZE_BY_COUNT[matrix.animals.length] ?? MATRIX_SIZE_BY_COUNT[9];
 
   const activeRoleAnimal = selectedRoleView
     ? getAnimalById(selectedRoleView.animalId)
@@ -266,11 +304,11 @@ export function KnowledgeCollectionScreen({
         </div>
       </div>
 
-      {/* Scrollable Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
-        <div className="max-w-6xl w-full mx-auto flex flex-col gap-6">
-          {selectedRoleView && activeRoleAnimal && activeRoleSummary ? (
-            /* Role-perspective story collection sub-view */
+      {/* Body */}
+      {selectedRoleView && activeRoleAnimal && activeRoleSummary ? (
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
+          <div className="max-w-6xl w-full mx-auto flex flex-col gap-6">
+            {/* Role-perspective story collection sub-view */}
             <section
               data-testid="knowledge-role-stories"
               data-role={selectedRoleView.role}
@@ -429,70 +467,83 @@ export function KnowledgeCollectionScreen({
                 </div>
               )}
             </section>
-          ) : (
-            /* Main Borderless Diagonal-Triangle Matrix */
-            <>
-              {/* Clean unboxed legend */}
-              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-sm font-bold text-[#5D473A]">
-                <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                  <svg viewBox="0 0 24 24" className="w-5 h-5 rounded-sm overflow-hidden shrink-0" aria-hidden="true">
-                    <polygon points="0,0 0,24 24,24" fill={COLOR_EMPTY} />
-                    <polygon points="0,0 24,0 24,24" fill={COLOR_EMPTY} />
-                    <line x1="0" y1="0" x2="24" y2="24" stroke={COLOR_SEAM} strokeWidth="2" />
-                  </svg>
-                  <span>Ще не ходили</span>
-                </span>
-                <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                  <svg viewBox="0 0 24 24" className="w-5 h-5 rounded-sm overflow-hidden shrink-0" aria-hidden="true">
-                    <polygon points="0,0 0,24 24,24" fill={COLOR_GREEN} />
-                    <polygon points="0,0 24,0 24,24" fill={COLOR_GREEN} />
-                    <line x1="0" y1="0" x2="24" y2="24" stroke={COLOR_SEAM} strokeWidth="2" />
-                  </svg>
-                  <span>Візит завершено</span>
-                </span>
-                <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                  <svg viewBox="0 0 24 24" className="w-5 h-5 rounded-sm overflow-hidden shrink-0" aria-hidden="true">
-                    <polygon points="0,0 0,24 24,24" fill={COLOR_GOLD} />
-                    <polygon points="0,0 24,0 24,24" fill={COLOR_EMPTY} />
-                    <line x1="0" y1="0" x2="24" y2="24" stroke={COLOR_SEAM} strokeWidth="2" />
-                  </svg>
-                  <span>Історія гостя</span>
-                </span>
-                <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                  <svg viewBox="0 0 24 24" className="w-5 h-5 rounded-sm overflow-hidden shrink-0" aria-hidden="true">
-                    <polygon points="0,0 0,24 24,24" fill={COLOR_EMPTY} />
-                    <polygon points="0,0 24,0 24,24" fill={COLOR_GOLD} />
-                    <line x1="0" y1="0" x2="24" y2="24" stroke={COLOR_SEAM} strokeWidth="2" />
-                  </svg>
-                  <span>Історія господаря</span>
-                </span>
-              </div>
+          </div>
+        </div>
+      ) : (
+        /* Main Borderless Diagonal-Triangle Matrix with 2D sticky axes */
+        <div className="flex-1 min-h-0 flex flex-col">
+          {/* Clean unboxed legend stays centered above horizontal scroll */}
+          <div className="shrink-0 px-3 pt-3 pb-2 sm:px-6 sm:pt-4 sm:pb-3">
+            <div className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-center gap-x-3.5 sm:gap-x-5 gap-y-1.5 sm:gap-y-2 text-[11px] sm:text-sm font-bold text-[#5D473A]">
+              <span className="inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap">
+                <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5 rounded-sm overflow-hidden shrink-0" aria-hidden="true">
+                  <polygon points="0,0 0,24 24,24" fill={COLOR_EMPTY} />
+                  <polygon points="0,0 24,0 24,24" fill={COLOR_EMPTY} />
+                  <line x1="0" y1="0" x2="24" y2="24" stroke={COLOR_SEAM} strokeWidth="2" />
+                </svg>
+                <span>Ще не ходили</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap">
+                <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5 rounded-sm overflow-hidden shrink-0" aria-hidden="true">
+                  <polygon points="0,0 0,24 24,24" fill={COLOR_GREEN} />
+                  <polygon points="0,0 24,0 24,24" fill={COLOR_GREEN} />
+                  <line x1="0" y1="0" x2="24" y2="24" stroke={COLOR_SEAM} strokeWidth="2" />
+                </svg>
+                <span>Візит завершено</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap">
+                <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5 rounded-sm overflow-hidden shrink-0" aria-hidden="true">
+                  <polygon points="0,0 0,24 24,24" fill={COLOR_GOLD} />
+                  <polygon points="0,0 24,0 24,24" fill={COLOR_EMPTY} />
+                  <line x1="0" y1="0" x2="24" y2="24" stroke={COLOR_SEAM} strokeWidth="2" />
+                </svg>
+                <span>Історія гостя</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap">
+                <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5 rounded-sm overflow-hidden shrink-0" aria-hidden="true">
+                  <polygon points="0,0 0,24 24,24" fill={COLOR_EMPTY} />
+                  <polygon points="0,0 24,0 24,24" fill={COLOR_GOLD} />
+                  <line x1="0" y1="0" x2="24" y2="24" stroke={COLOR_SEAM} strokeWidth="2" />
+                </svg>
+                <span>Історія господаря</span>
+              </span>
+            </div>
+          </div>
 
-              {/* Borderless matrix wrapper */}
-              <div className="w-full overflow-x-auto p-2.5 sm:p-3 flex justify-center">
-                <div
-                  data-testid="knowledge-matrix"
-                  className={`inline-grid ${gridColsClass} gap-1.5 sm:gap-2 items-center`}
-                >
-                  {/* Top-left axis legend corner */}
-                  <div className="sticky left-0 z-20 bg-[#FFF9EE] self-stretch flex flex-col justify-between px-1 py-1.5 text-[10px] sm:text-xs font-extrabold text-[#6E5849] leading-tight select-none">
-                    <span className="text-right whitespace-nowrap">Господар →</span>
-                    <span className="text-left whitespace-nowrap">Гість ↓</span>
-                  </div>
+          {/* Single 2D scroll container enables simultaneous sticky host row (top) & guest column (left) */}
+          {/* IMPORTANT: keep horizontal/top padding at 0 on the scroll container itself so scrolled cells never peek past sticky axes */}
+          <div
+            data-testid="knowledge-matrix-scroll"
+            className="flex-1 min-h-0 overflow-auto overscroll-contain px-0 pt-0 pb-6"
+          >
+            <div className="w-fit mx-auto pr-2 sm:pr-4">
+              <div
+                data-testid="knowledge-matrix"
+                className={`grid ${matrixSize.gridColsClass} gap-0 items-center`}
+              >
+                {/* Top-left axis legend corner: pinned on both X and Y scroll */}
+                <div className="sticky top-0 left-0 z-30 bg-[#FFF9EE] self-stretch flex flex-col justify-between pl-1.5 sm:pl-2 pr-1.5 pt-2 pb-1.5 text-[11px] sm:text-xs font-extrabold text-[#6E5849] leading-tight select-none">
+                  <span className="text-right whitespace-nowrap sm:hidden">Госп. →</span>
+                  <span className="text-right whitespace-nowrap hidden sm:inline">Господар →</span>
+                  <span className="text-left whitespace-nowrap">Гість ↓</span>
+                </div>
 
-                  {/* Top horizontal row: Hosts */}
-                  {matrix.animals.map((hostId) => {
-                    const host = getAnimalById(hostId);
-                    const summary = matrix.hostSummaries[hostId];
-                    const statusLabel =
-                      summary.highlight === 'gold'
-                        ? 'усі історії господаря відкрито'
-                        : summary.highlight === 'green'
-                          ? 'приймав у гостях усіх друзів'
-                          : `прийомів ${summary.visitedCount} з ${summary.totalPartners}, історій ${summary.readStoriesCount} з ${summary.totalStoriesCount}`;
-                    return (
+                {/* Top horizontal row: Hosts (sticky vertically on top) */}
+                {matrix.animals.map((hostId) => {
+                  const host = getAnimalById(hostId);
+                  const summary = matrix.hostSummaries[hostId];
+                  const statusLabel =
+                    summary.highlight === 'gold'
+                      ? 'усі історії господаря відкрито'
+                      : summary.highlight === 'green'
+                        ? 'приймав у гостях усіх друзів'
+                        : `прийомів ${summary.visitedCount} з ${summary.totalPartners}, історій ${summary.readStoriesCount} з ${summary.totalStoriesCount}`;
+                  return (
+                    <div
+                      key={`host-${hostId}`}
+                      className="sticky top-0 z-20 bg-[#FFF9EE] pt-2 pb-1.5 px-[3px] sm:px-1 flex items-center justify-center"
+                    >
                       <button
-                        key={`host-${hostId}`}
                         type="button"
                         data-testid={`knowledge-host-${hostId}`}
                         data-highlight={summary.highlight}
@@ -503,7 +554,7 @@ export function KnowledgeCollectionScreen({
                         }}
                         title={`${host.shortName} (господар): ${statusLabel}`}
                         aria-label={`${host.shortName} як господар: ${statusLabel}`}
-                        className={`aspect-square p-1 rounded-xl sm:rounded-2xl flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer ${getAxisFrameClasses(
+                        className={`w-full aspect-square p-1 rounded-xl sm:rounded-2xl flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer ${getAxisFrameClasses(
                           summary.highlight
                         )}`}
                       >
@@ -512,23 +563,25 @@ export function KnowledgeCollectionScreen({
                           className="w-full h-full"
                         />
                       </button>
-                    );
-                  })}
+                    </div>
+                  );
+                })}
 
-                  {/* Rows: Guest portrait (left) + diagonal-triangle cells */}
-                  {matrix.rows.map((row, rowIdx) => {
-                    const guestId = matrix.animals[rowIdx];
-                    const guest = getAnimalById(guestId);
-                    const summary = matrix.guestSummaries[guestId];
-                    const statusLabel =
-                      summary.highlight === 'gold'
-                        ? 'усі історії гостя відкрито'
-                        : summary.highlight === 'green'
-                          ? 'побував у гостях у всіх друзів'
-                          : `візитів ${summary.visitedCount} з ${summary.totalPartners}, історій ${summary.readStoriesCount} з ${summary.totalStoriesCount}`;
+                {/* Rows: Guest portrait (sticky horizontally on left) + diagonal-triangle cells */}
+                {matrix.rows.map((row, rowIdx) => {
+                  const guestId = matrix.animals[rowIdx];
+                  const guest = getAnimalById(guestId);
+                  const summary = matrix.guestSummaries[guestId];
+                  const statusLabel =
+                    summary.highlight === 'gold'
+                      ? 'усі історії гостя відкрито'
+                      : summary.highlight === 'green'
+                        ? 'побував у гостях у всіх друзів'
+                        : `візитів ${summary.visitedCount} з ${summary.totalPartners}, історій ${summary.readStoriesCount} з ${summary.totalStoriesCount}`;
 
-                    return (
-                      <React.Fragment key={`row-${guestId}`}>
+                  return (
+                    <React.Fragment key={`row-${guestId}`}>
+                      <div className="sticky left-0 z-20 bg-[#FFF9EE] self-stretch pl-1.5 sm:pl-2 pr-1 py-[3px] sm:py-1 flex items-center justify-end">
                         <button
                           type="button"
                           data-testid={`knowledge-guest-${guestId}`}
@@ -540,7 +593,7 @@ export function KnowledgeCollectionScreen({
                           }}
                           title={`${guest.shortName} (гість): ${statusLabel}`}
                           aria-label={`${guest.shortName} як гість: ${statusLabel}`}
-                          className={`sticky left-0 z-10 h-full max-w-full aspect-square justify-self-end p-1 rounded-xl sm:rounded-2xl flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer ${
+                          className={`${matrixSize.guestButtonSizeClass} shrink-0 p-1 rounded-xl sm:rounded-2xl flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer ${
                             summary.highlight === 'none'
                               ? 'bg-[#FFF9EE] hover:bg-[#F3E9D6]'
                               : getAxisFrameClasses(summary.highlight)
@@ -551,34 +604,42 @@ export function KnowledgeCollectionScreen({
                             className="w-full h-full"
                           />
                         </button>
+                      </div>
 
-                        {row.map((cell) => {
-                          if (cell.isSelf) {
-                            return (
+                      {row.map((cell) => {
+                        if (cell.isSelf) {
+                          return (
+                            <div
+                              key={`${cell.guestId}-${cell.hostId}`}
+                              className={`${matrixSize.cellSizeClass} p-[3px] sm:p-1 flex items-center justify-center`}
+                            >
                               <div
-                                key={`${cell.guestId}-${cell.hostId}`}
                                 aria-hidden="true"
-                                className="aspect-square rounded-md sm:rounded-lg bg-[#F5EEE0]/65 flex items-center justify-center"
+                                className="w-full h-full rounded-md sm:rounded-lg bg-[#F5EEE0]/65 flex items-center justify-center"
                               >
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#3B281E]/15" />
                               </div>
-                            );
-                          }
+                            </div>
+                          );
+                        }
 
-                          const host = getAnimalById(cell.hostId);
-                          const labelParts = [
-                            `${guest.shortName} → ${host.shortName}`,
-                            cell.isVisited ? 'візит завершено' : 'ще не ходили',
-                            `історія гостя: ${cell.isGuestStoryRead ? 'відкрита' : 'не відкрита'}`,
-                            `історія господаря: ${cell.isHostStoryRead ? 'відкрита' : 'не відкрита'}`,
-                          ];
-                          const isSelected =
-                            selectedPair?.guestId === cell.guestId &&
-                            selectedPair?.hostId === cell.hostId;
+                        const host = getAnimalById(cell.hostId);
+                        const labelParts = [
+                          `${guest.shortName} → ${host.shortName}`,
+                          cell.isVisited ? 'візит завершено' : 'ще не ходили',
+                          `історія гостя: ${cell.isGuestStoryRead ? 'відкрита' : 'не відкрита'}`,
+                          `історія господаря: ${cell.isHostStoryRead ? 'відкрита' : 'не відкрита'}`,
+                        ];
+                        const isSelected =
+                          selectedPair?.guestId === cell.guestId &&
+                          selectedPair?.hostId === cell.hostId;
 
-                          return (
+                        return (
+                          <div
+                            key={`${cell.guestId}-${cell.hostId}`}
+                            className={`${matrixSize.cellSizeClass} p-[3px] sm:p-1 flex items-center justify-center`}
+                          >
                             <button
-                              key={`${cell.guestId}-${cell.hostId}`}
                               type="button"
                               data-testid={`knowledge-cell-${cell.guestId}-${cell.hostId}`}
                               data-visited={cell.isVisited ? 'true' : 'false'}
@@ -593,7 +654,7 @@ export function KnowledgeCollectionScreen({
                               }}
                               title={labelParts.join(' · ')}
                               aria-label={labelParts.join(', ')}
-                              className={`aspect-square rounded-md sm:rounded-lg overflow-hidden transition-transform hover:scale-[1.06] active:scale-95 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#3B281E]/55 cursor-pointer ${
+                              className={`w-full h-full rounded-md sm:rounded-lg overflow-hidden transition-transform hover:scale-[1.06] active:scale-95 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#3B281E]/55 cursor-pointer ${
                                 isSelected ? 'ring-3 ring-[#3B281E]/60 scale-[1.05]' : ''
                               }`}
                             >
@@ -603,21 +664,21 @@ export function KnowledgeCollectionScreen({
                                 isVisited={cell.isVisited}
                               />
                             </button>
-                          );
-                        })}
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
+                          </div>
+                        );
+                      })}
+                    </React.Fragment>
+                  );
+                })}
               </div>
+            </div>
 
-              <p className="text-center text-xs sm:text-sm font-bold text-[#6E5849] max-w-xl mx-auto">
-                Торкнися портрету зліва або зверху, щоб переглянути всі історії друга в ролі гостя чи господаря. Зелена підсвітка — усі візити завершено, золота — усі історії відкрито.
-              </p>
-            </>
-          )}
+            <p className="mt-4 text-center text-xs sm:text-sm font-bold text-[#6E5849] max-w-xl mx-auto px-2">
+              Торкнися портрету зліва або зверху, щоб переглянути всі історії друга в ролі гостя чи господаря. Зелена підсвітка — усі візити завершено, золота — усі історії відкрито.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Cell detail dialog */}
       {selectedCell && (
