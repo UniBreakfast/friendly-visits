@@ -22,11 +22,31 @@ import {
 import { prepareSpeechText, spokenLetterLabel, spokenNumberLabel } from '../utils/sound';
 import { TtsCatalog, TtsManifest, normalizeTtsKey, resolveTtsAudioUrl } from '../utils/ttsManifest';
 import { applyWordMarkToComment, extractWordSelection } from '../utils/ttsMarkup';
-import { COLORING_CANVAS_ID, COLORING_PAGES, countColoredRegions } from './coloringPages';
+import {
+  ANIMAL_COLORING_STAR_COST,
+  COLORING_CANVAS_ID,
+  COLORING_PAGES,
+  COTTAGE_COLORING_PAGES,
+  COTTAGE_COLORING_STAR_COST,
+  countColoredRegions,
+  getColoringPageByKey,
+  getColoringPageDisplayTitle,
+  getColoringStarCost,
+  normalizePurchasedColoringKeys,
+  tryPurchaseColoringPage,
+} from './coloringPages';
+import { extractColorsFromRgba } from './colorExtractor';
+import {
+  INITIAL_GALLERY_CATEGORIES,
+  formatAppRoute,
+  parseAppRoute,
+  resolveInitialRoute,
+} from '../utils/appRoutes';
 import {
   clearAllPuzzleDrafts,
   clearPuzzleDraft,
   clearVisitDraft,
+  loadAnyPuzzleDraft,
   loadPuzzleDraft,
   loadVisitDraft,
   normalizeAppSession,
@@ -47,6 +67,7 @@ import {
   generateTrianglePuzzleLayout,
   getTriangleLineCountForPieces,
   getAllMemoryItems,
+  getExactPuzzlePieceCount,
   getMemoryIdByImageUrl,
   getMemoryItemById,
   getPuzzleOptionsForMemory,
@@ -61,6 +82,7 @@ import {
   makeVisitMemoryId,
   normalizePurchasedPuzzles,
   normalizeUnlockedMemoryIds,
+  setPuzzleActualPieces,
   shufflePuzzlePieces,
   snapAndMergeGroup,
   snapAndMergeGroupByNeighbors,
@@ -4095,4 +4117,334 @@ test('COLORING_PAGES covers all 9 animals with unique fillable regions and valid
     assert.equal(countColoredRegions(page, { [page.regions[0].id]: '#FFFFFF' }), 0);
   }
 });
+
+test('App URL routing parses, formats, and falls back unavailable targets to /village', () => {
+  // Basic static routes & trailing slash normalization
+  assert.deepEqual(parseAppRoute('/'), { type: 'title' });
+  assert.deepEqual(parseAppRoute('/village'), { type: 'village' });
+  assert.deepEqual(parseAppRoute('/village/'), { type: 'village' });
+  assert.deepEqual(parseAppRoute('/music'), { type: 'music' });
+  assert.deepEqual(parseAppRoute('/visit'), { type: 'visit' });
+  assert.deepEqual(parseAppRoute('/coloring'), { type: 'coloring', pageKey: null });
+  assert.deepEqual(parseAppRoute('/coloring/cottage-deer'), {
+    type: 'coloring',
+    pageKey: 'cottage-deer',
+  });
+  assert.equal(parseAppRoute('/unknown/route'), null);
+  assert.equal(parseAppRoute('/coloring/a/b'), null);
+
+  // Gallery query-param parsing & formatting round-trips
+  assert.deepEqual(parseAppRoute('/gallery', ''), {
+    type: 'gallery',
+    puzzles: false,
+    cats: [...INITIAL_GALLERY_CATEGORIES],
+  });
+  assert.equal(
+    formatAppRoute({ type: 'gallery', puzzles: false, cats: [...INITIAL_GALLERY_CATEGORIES] }),
+    '/gallery'
+  );
+  assert.deepEqual(parseAppRoute('/gallery', '?puzzles=1'), {
+    type: 'gallery',
+    puzzles: true,
+    cats: [],
+  });
+  assert.equal(formatAppRoute({ type: 'gallery', puzzles: true, cats: [] }), '/gallery?puzzles=1');
+  assert.deepEqual(parseAppRoute('/gallery', '?cats=story,cottage,invalid'), {
+    type: 'gallery',
+    puzzles: false,
+    cats: ['cottage', 'story'],
+  });
+  assert.equal(
+    formatAppRoute({ type: 'gallery', puzzles: false, cats: ['story', 'cottage'] }),
+    '/gallery?cats=cottage%2Cstory'
+  );
+  assert.deepEqual(parseAppRoute('/gallery', '?cats='), {
+    type: 'gallery',
+    puzzles: false,
+    cats: [],
+  });
+
+  // Album & alphabet params
+  assert.deepEqual(parseAppRoute('/album', '?filter=received&author=bunny'), {
+    type: 'album',
+    filter: 'received',
+    authorId: 'bunny',
+  });
+  assert.equal(
+    formatAppRoute({ type: 'album', filter: 'received', authorId: 'bunny' }),
+    '/album?filter=received&author=bunny'
+  );
+  assert.deepEqual(parseAppRoute('/alphabet', '?tab=numbers'), {
+    type: 'alphabet',
+    tab: 'numbers',
+  });
+  assert.equal(formatAppRoute({ type: 'alphabet', tab: 'numbers' }), '/alphabet?tab=numbers');
+  assert.equal(formatAppRoute({ type: 'alphabet', tab: 'letters' }), '/alphabet');
+
+  // Puzzle & story encoded IDs
+  const sampleStoryId = ANIMAL_STORIES[0].id;
+  assert.deepEqual(parseAppRoute(`/story/${sampleStoryId}`), {
+    type: 'story',
+    storyId: sampleStoryId,
+  });
+  assert.equal(formatAppRoute({ type: 'story', storyId: sampleStoryId }), `/story/${sampleStoryId}`);
+
+  // Progress-aware resolution and fallbacks to /village
+  const baseProgress = createInitialProgress('toddler', () => 0.42);
+  const firstMemoryId = getAllMemoryItems()[0].id;
+  const purchasedRes = tryPurchasePuzzle(20, [], firstMemoryId, 4, 1000, 'seed-123', 'classic');
+  assert.ok(purchasedRes.ok && purchasedRes.puzzle);
+  const samplePuzzle = purchasedRes.puzzle;
+  const unlockedProgress = {
+    ...baseProgress,
+    unlockedAnimals: ['bunny', 'bear'] as AnimalId[],
+    readStoryIds: [sampleStoryId],
+    purchasedPuzzles: [samplePuzzle],
+    purchasedColoringKeys: ['cottage-deer'],
+  };
+
+  // Valid deep links resolve directly
+  const okColoring = resolveInitialRoute(
+    parseAppRoute('/coloring/cottage-deer'),
+    unlockedProgress,
+    null
+  );
+  assert.equal(okColoring.didFallback, false);
+  assert.equal(okColoring.showColoring, true);
+  assert.equal(okColoring.coloringPageKey, 'cottage-deer');
+
+  const unpurchasedColoring = resolveInitialRoute(
+    parseAppRoute('/coloring/bunny'),
+    unlockedProgress,
+    null
+  );
+  assert.equal(unpurchasedColoring.didFallback, true);
+  assert.equal(unpurchasedColoring.showColoring, false);
+
+  const okStory = resolveInitialRoute(
+    parseAppRoute(`/story/${sampleStoryId}`),
+    unlockedProgress,
+    null
+  );
+  assert.equal(okStory.didFallback, false);
+  assert.equal(okStory.standaloneStory?.id, sampleStoryId);
+
+  const okPuzzle = resolveInitialRoute(
+    parseAppRoute(`/puzzle/${encodeURIComponent(samplePuzzle.id)}`),
+    unlockedProgress,
+    null
+  );
+  assert.equal(okPuzzle.didFallback, false);
+  assert.equal(okPuzzle.activePuzzle?.id, samplePuzzle.id);
+
+  // Unavailable / locked / unknown targets redirect cleanly to /village
+  const lockedStory = resolveInitialRoute(
+    parseAppRoute(`/story/${ANIMAL_STORIES[1].id}`),
+    unlockedProgress,
+    null
+  );
+  assert.equal(lockedStory.didFallback, true);
+  assert.equal(lockedStory.screen, 'playing');
+  assert.equal(lockedStory.standaloneStory, null);
+
+  const missingColoring = resolveInitialRoute(
+    parseAppRoute('/coloring/nonexistent-page'),
+    unlockedProgress,
+    null
+  );
+  assert.equal(missingColoring.didFallback, true);
+  assert.equal(missingColoring.showColoring, false);
+
+  const unownedPuzzle = resolveInitialRoute(
+    parseAppRoute('/puzzle/not-owned-123'),
+    unlockedProgress,
+    null
+  );
+  assert.equal(unownedPuzzle.didFallback, true);
+  assert.equal(unownedPuzzle.activePuzzle, null);
+
+  const lockedAlbumAuthor = resolveInitialRoute(
+    parseAppRoute('/album', '?author=deer'),
+    unlockedProgress,
+    null
+  );
+  assert.equal(lockedAlbumAuthor.didFallback, true);
+  assert.equal(lockedAlbumAuthor.showGiftAlbum, false);
+
+  const visitNoMission = resolveInitialRoute(parseAppRoute('/visit'), unlockedProgress, null);
+  assert.equal(visitNoMission.didFallback, true);
+  assert.equal(visitNoMission.activeMission, null);
+
+  const mission = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.5);
+  const visitWithMission = resolveInitialRoute(
+    parseAppRoute('/visit'),
+    unlockedProgress,
+    mission
+  );
+  assert.equal(visitWithMission.didFallback, false);
+  assert.equal(visitWithMission.activeMission?.id, mission.id);
+});
+
+test('Coloring purchases, display labels, and doubled dark-preserving palette extraction work cleanly', () => {
+  // Pricing: animals 2 stars, cottages 3 stars
+  assert.equal(ANIMAL_COLORING_STAR_COST, 2);
+  assert.equal(COTTAGE_COLORING_STAR_COST, 3);
+  const hedgehog = getColoringPageByKey('hedgehog')!;
+  const squirrelCottage = getColoringPageByKey('cottage-squirrel')!;
+  assert.ok(hedgehog && squirrelCottage);
+  assert.equal(getColoringStarCost(hedgehog), 2);
+  assert.equal(getColoringStarCost(squirrelCottage), 3);
+
+  // Full animal names and house names
+  assert.equal(getColoringPageDisplayTitle(hedgehog), 'Їжачок Колючка');
+  assert.equal(getColoringPageDisplayTitle(squirrelCottage), 'Дупло на дубі');
+
+  // Purchase guards and idempotency
+  const tooPoorAnimal = tryPurchaseColoringPage(1, [], 'hedgehog');
+  assert.equal(tooPoorAnimal.ok, false);
+  assert.equal(tooPoorAnimal.reason, 'not_enough_stars');
+
+  const boughtAnimal = tryPurchaseColoringPage(2, [], 'hedgehog');
+  assert.equal(boughtAnimal.ok, true);
+  assert.equal(boughtAnimal.nextStars, 0);
+  assert.deepEqual(boughtAnimal.nextPurchasedColoringKeys, ['hedgehog']);
+
+  const rebuyAnimal = tryPurchaseColoringPage(5, boughtAnimal.nextPurchasedColoringKeys, 'hedgehog');
+  assert.equal(rebuyAnimal.ok, true);
+  assert.equal(rebuyAnimal.nextStars, 5);
+
+  const tooPoorCottage = tryPurchaseColoringPage(2, [], 'cottage-squirrel');
+  assert.equal(tooPoorCottage.ok, false);
+  assert.equal(tooPoorCottage.reason, 'not_enough_stars');
+
+  const boughtCottage = tryPurchaseColoringPage(3, [], 'cottage-squirrel');
+  assert.equal(boughtCottage.ok, true);
+  assert.equal(boughtCottage.nextStars, 0);
+  assert.deepEqual(boughtCottage.nextPurchasedColoringKeys, ['cottage-squirrel']);
+
+  assert.equal(tryPurchaseColoringPage(10, [], 'missing').reason, 'not_found');
+  assert.deepEqual(
+    normalizePurchasedColoringKeys(['hedgehog', 'hedgehog', 'invalid', 'cottage-squirrel', 42]),
+    ['hedgehog', 'cottage-squirrel']
+  );
+
+  // Color extractor: supports >48 colors and retains rare black/very dark shades
+  const pixels: number[] = [];
+  // 70 distinct bright/mid color patches (12 pixels each)
+  for (let i = 0; i < 70; i++) {
+    const r = (i * 37) % 210 + 40;
+    const g = (i * 73) % 210 + 40;
+    const b = (i * 113) % 210 + 40;
+    for (let k = 0; k < 12; k++) pixels.push(r, g, b, 255);
+  }
+  // Tiny pure black eye/outline detail (only 4 pixels!)
+  for (let k = 0; k < 4; k++) pixels.push(6, 6, 8, 255);
+  const extracted = extractColorsFromRgba(new Uint8ClampedArray(pixels));
+  assert.ok(extracted.colors.length > 48, `Expected >48 colors, got ${extracted.colors.length}`);
+  assert.ok(
+    extracted.colors.some((hex) => {
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return r < 24 && g < 24 && b < 24;
+    }),
+    'Expected near-black color to be preserved in extracted palette'
+  );
+  // Sanity: all 9 animals and 9 cottages exist
+  assert.equal(COLORING_PAGES.length, 9);
+  assert.equal(COTTAGE_COLORING_PAGES.length, 9);
+});
+
+test('Purchased non-classic puzzles record and compute exact piece counts and recover drafts', () => {
+  const memory = getAllMemoryItems().find((m) => m.aspect === 'landscape') ?? getAllMemoryItems()[0];
+  const opts = getPuzzleOptionsForMemory(memory);
+  const opt = opts[0];
+  const w = 400;
+  const h = memory.aspect === 'landscape' ? 300 : 400;
+
+  const classicBuy = tryPurchasePuzzle(20, [], memory.id, opt.pieces, 1000, 'seed-classic', 'classic');
+  assert.equal(classicBuy.ok, true);
+  assert.equal(classicBuy.puzzle?.actualPieces, undefined);
+  assert.equal(getExactPuzzlePieceCount(classicBuy.puzzle!), opt.pieces);
+
+  const circleBuy = tryPurchasePuzzle(20, [], memory.id, opt.pieces, 1000, 'seed-circle', 'circles');
+  assert.equal(circleBuy.ok, true);
+  const expectedCircles = generateCirclePuzzleLayout(w, h, opt.pieces, 'seed-circle').pieces.length;
+  assert.equal(circleBuy.puzzle?.actualPieces, expectedCircles);
+  assert.equal(getExactPuzzlePieceCount(circleBuy.puzzle!), expectedCircles);
+
+  // Older saved puzzle without actualPieces still computes the exact count deterministically
+  const { actualPieces: _omitted, ...legacyCircle } = circleBuy.puzzle!;
+  assert.equal(getExactPuzzlePieceCount(legacyCircle), expectedCircles);
+
+  const triBuy = tryPurchasePuzzle(20, [], memory.id, opt.pieces, 1000, 'seed-tri', 'triangles');
+  assert.equal(triBuy.ok, true);
+  const expectedTri = generateTrianglePuzzleLayout(
+    w,
+    h,
+    getTriangleLineCountForPieces(opt.pieces),
+    'seed-tri'
+  ).pieces.length;
+  assert.equal(triBuy.puzzle?.actualPieces, expectedTri);
+  assert.equal(getExactPuzzlePieceCount(triBuy.puzzle!), expectedTri);
+
+  // Normalization preserves valid actualPieces and drops invalid values
+  const normalized = normalizePurchasedPuzzles([
+    circleBuy.puzzle!,
+    { ...triBuy.puzzle!, actualPieces: -3 },
+  ]);
+  assert.equal(normalized[0].actualPieces, expectedCircles);
+  assert.equal(normalized[1].actualPieces, undefined);
+
+  // setPuzzleActualPieces returns same array reference when unchanged, updates when changed
+  const unchanged = setPuzzleActualPieces(normalized, circleBuy.puzzle!.id, expectedCircles);
+  assert.equal(unchanged, normalized);
+  const updated = setPuzzleActualPieces(normalized, circleBuy.puzzle!.id, expectedCircles + 1);
+  assert.notEqual(updated, normalized);
+  assert.equal(updated[0].actualPieces, expectedCircles + 1);
+
+  // loadAnyPuzzleDraft finds drafts regardless of nominal target piece count
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    },
+  };
+  try {
+    savePuzzleDraft({
+      puzzleId: circleBuy.puzzle!.id,
+      tableW: 800,
+      tableH: 600,
+      cellW: 100,
+      cellH: 100,
+      positions: [
+        { x: 10, y: 10 },
+        { x: 20, y: 20 },
+        { x: 30, y: 30 },
+      ],
+      groupIds: [0, 1, 2],
+      groupOrder: [0, 1, 2],
+      showHint: false,
+      updatedAt: 1234,
+    });
+    assert.equal(loadPuzzleDraft(circleBuy.puzzle!.id, 99), null);
+    const recovered = loadAnyPuzzleDraft(circleBuy.puzzle!.id);
+    assert.ok(recovered);
+    assert.equal(recovered.positions.length, 3);
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  }
+});
+
 

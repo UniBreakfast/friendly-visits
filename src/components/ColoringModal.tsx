@@ -1,14 +1,15 @@
 import React from 'react';
 import {
   ArrowLeft,
-  Download,
   Eraser,
   Eye,
   EyeOff,
   LayoutGrid,
+  Lock,
   Palette,
   Pipette,
   RotateCcw,
+  Star,
   Undo2,
   X,
   ZoomIn,
@@ -26,7 +27,9 @@ import {
   ColoringPrimitive,
   ColoringStateMap,
   countColoredRegions,
+  getColoringPageDisplayTitle,
   getColoringPageKey,
+  getColoringStarCost,
   getRegionShadeSpec,
   loadColoringState,
   loadCustomColors,
@@ -35,9 +38,15 @@ import {
 } from '../game/coloringPages';
 import { ExtractedPalette, loadExtractedPalette } from '../game/colorExtractor';
 import { useBackHandler } from '../utils/backNavigation';
+import { musicPreviewEngine } from '../utils/musicPreviewSynth';
 import { soundEngine } from '../utils/sound';
 
 interface ColoringModalProps {
+  stars?: number;
+  purchasedColoringKeys?: readonly string[];
+  onPurchasePage?: (pageKey: string) => boolean;
+  initialPageKey?: string | null;
+  onSelectedPageKeyChange?: (pageKey: string | null) => void;
   onClose: () => void;
 }
 
@@ -865,7 +874,16 @@ function ExtractedPaletteOverlay({
 
   const activeUpper = activeColor.toUpperCase();
   const colors = palette?.colors ?? [];
-  const gapPx = containerSize.width < 520 || containerSize.height < 420 ? 6 : 8;
+  const displayTitle = getColoringPageDisplayTitle(page);
+  const isDense = colors.length > 64;
+  const gapPx =
+    containerSize.width < 520 || containerSize.height < 420
+      ? isDense
+        ? 4
+        : 6
+      : isDense
+        ? 6
+        : 8;
   const { cols, rows } = React.useMemo(
     () => computeFitGrid(colors.length, containerSize.width, containerSize.height, gapPx),
     [colors.length, containerSize.width, containerSize.height, gapPx]
@@ -875,7 +893,7 @@ function ExtractedPaletteOverlay({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Палітра з малюнка: ${page.title}`}
+      aria-label={`Палітра з малюнка: ${displayTitle}`}
       data-testid="coloring-extracted-palette"
       onClick={(e) => {
         e.preventDefault();
@@ -889,14 +907,14 @@ function ExtractedPaletteOverlay({
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white border-2 border-[#E9961A]/65 overflow-hidden shrink-0 shadow-xs">
             <img
               src={page.referenceImageUrl}
-              alt={page.title}
+              alt={displayTitle}
               draggable={false}
               className="w-full h-full object-cover"
             />
           </div>
           <div className="min-w-0">
             <h2 className="font-display text-base sm:text-xl font-bold text-[#3B281E] leading-tight truncate">
-              Палітра: {page.title}
+              Палітра: {displayTitle}
             </h2>
             <p className="text-[11px] sm:text-xs font-bold text-[#6E5849] leading-tight truncate">
               Обери відтінок із малюнка
@@ -997,10 +1015,45 @@ function ExtractedPaletteOverlay({
   );
 }
 
-export function ColoringModal({ onClose }: ColoringModalProps) {
+export function ColoringModal({
+  stars,
+  purchasedColoringKeys,
+  onPurchasePage,
+  initialPageKey = null,
+  onSelectedPageKeyChange,
+  onClose,
+}: ColoringModalProps) {
+  const gatingEnabled = purchasedColoringKeys !== undefined && onPurchasePage !== undefined;
+  const purchasedSet = React.useMemo(
+    () => new Set<string>(purchasedColoringKeys ?? []),
+    [purchasedColoringKeys]
+  );
+  const isPageOwned = React.useCallback(
+    (pageKey: string) => !gatingEnabled || purchasedSet.has(pageKey),
+    [gatingEnabled, purchasedSet]
+  );
+
   const [savedStates, setSavedStates] = React.useState<ColoringStateMap>(() => loadColoringState());
   const [customColors, setCustomColors] = React.useState<string[]>(() => loadCustomColors());
-  const [selectedPageKey, setSelectedPageKey] = React.useState<string | null>(null);
+  const [purchasePreviewPage, setPurchasePreviewPage] =
+    React.useState<ColoringPageDefinition | null>(null);
+  const [selectedPageKey, setSelectedPageKey] = React.useState<string | null>(() => {
+    if (!initialPageKey) return null;
+    if (purchasedColoringKeys !== undefined && onPurchasePage !== undefined && !purchasedColoringKeys.includes(initialPageKey)) {
+      return null;
+    }
+    return ALL_COLORING_PAGES.some((p) => getColoringPageKey(p) === initialPageKey)
+      ? initialPageKey
+      : null;
+  });
+
+  const updateSelectedPageKey = React.useCallback(
+    (nextKey: string | null) => {
+      setSelectedPageKey(nextKey);
+      onSelectedPageKeyChange?.(nextKey);
+    },
+    [onSelectedPageKeyChange]
+  );
   const [activeColor, setActiveColor] = React.useState<string>(COLORING_PALETTE[0].hex);
   const [isEraser, setIsEraser] = React.useState<boolean>(false);
   const [referenceMode, setReferenceMode] = React.useState<'hidden' | 'small' | 'large'>('small');
@@ -1017,41 +1070,99 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
   const svgRef = React.useRef<SVGSVGElement | null>(null);
   const canvasBoxRef = React.useRef<HTMLDivElement | null>(null);
   const zoomTimerRef = React.useRef<number | null>(null);
+  const canvasHoldTimerRef = React.useRef<number | null>(null);
+  const canvasHoldStartRef = React.useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const canvasLongZoomTriggeredRef = React.useRef<boolean>(false);
   const blockCanvasClicksUntilRef = React.useRef<number>(0);
 
+  const clearCanvasHold = React.useCallback(() => {
+    if (canvasHoldTimerRef.current !== null) {
+      window.clearTimeout(canvasHoldTimerRef.current);
+      canvasHoldTimerRef.current = null;
+    }
+    canvasHoldStartRef.current = null;
+  }, []);
+
+  const scheduleZoomAutoClear = React.useCallback(() => {
+    if (zoomTimerRef.current !== null) {
+      window.clearTimeout(zoomTimerRef.current);
+    }
+    zoomTimerRef.current = window.setTimeout(() => {
+      zoomTimerRef.current = null;
+      setZoomView(null);
+    }, 3000);
+  }, []);
+
   const clearZoom = React.useCallback(() => {
+    clearCanvasHold();
+    canvasLongZoomTriggeredRef.current = false;
     if (zoomTimerRef.current !== null) {
       window.clearTimeout(zoomTimerRef.current);
       zoomTimerRef.current = null;
     }
     setZoomView(null);
-  }, []);
+  }, [clearCanvasHold]);
 
   React.useEffect(() => clearZoom, [clearZoom]);
 
   const startZoomAtPoint = React.useCallback(
-    (clientX: number, clientY: number) => {
+    (clientX: number, clientY: number, scale = 2.4) => {
       const box = canvasBoxRef.current;
       if (!box) return;
       const rect = box.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-      const scale = 2.4;
       const minOffset = 100 - 100 * scale;
       const tx = Math.max(minOffset, Math.min(0, 50 - nx * 100 * scale));
       const ty = Math.max(minOffset, Math.min(0, 50 - ny * 100 * scale));
-      if (zoomTimerRef.current !== null) {
-        window.clearTimeout(zoomTimerRef.current);
-      }
       setZoomView({ tx, ty, scale });
-      zoomTimerRef.current = window.setTimeout(() => {
-        zoomTimerRef.current = null;
-        setZoomView(null);
-      }, 3000);
+      scheduleZoomAutoClear();
     },
-    []
+    [scheduleZoomAutoClear]
   );
+
+  const handleCanvasPointerDown = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!twoTapZoom || zoomView) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (performance.now() < blockCanvasClicksUntilRef.current) return;
+      clearCanvasHold();
+      canvasLongZoomTriggeredRef.current = false;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      canvasHoldStartRef.current = { x: startX, y: startY, pointerId: e.pointerId };
+      canvasHoldTimerRef.current = window.setTimeout(() => {
+        canvasHoldTimerRef.current = null;
+        canvasHoldStartRef.current = null;
+        canvasLongZoomTriggeredRef.current = true;
+        blockCanvasClicksUntilRef.current = performance.now() + 800;
+        soundEngine.playPop();
+        startZoomAtPoint(startX, startY, 4);
+      }, 400);
+    },
+    [twoTapZoom, zoomView, clearCanvasHold, startZoomAtPoint]
+  );
+
+  const handleCanvasPointerMove = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const start = canvasHoldStartRef.current;
+      if (!start || start.pointerId !== e.pointerId) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) {
+        clearCanvasHold();
+      }
+    },
+    [clearCanvasHold]
+  );
+
+  const handleCanvasPointerEnd = React.useCallback(() => {
+    clearCanvasHold();
+    if (canvasLongZoomTriggeredRef.current) {
+      canvasLongZoomTriggeredRef.current = false;
+      blockCanvasClicksUntilRef.current = performance.now() + 350;
+      scheduleZoomAutoClear();
+    }
+  }, [clearCanvasHold, scheduleZoomAutoClear]);
 
   const closeEyedropper = React.useCallback(() => {
     blockCanvasClicksUntilRef.current = performance.now() + 500;
@@ -1077,10 +1188,12 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
 
   const activeOwnerPage = React.useMemo(() => {
     const ownerId = activePage?.ownerOverlay?.animalId;
-    if (!ownerId) return undefined;
+    if (!ownerId || !isPageOwned(ownerId)) return undefined;
     return COLORING_PAGES.find((p) => p.animalId === ownerId);
-  }, [activePage]);
+  }, [activePage, isPageOwned]);
   const activeOwnerFills = activeOwnerPage ? (savedStates[activeOwnerPage.animalId] ?? {}) : undefined;
+
+  const activeDisplayTitle = activePage ? getColoringPageDisplayTitle(activePage) : '';
 
   const activeColorLabel = React.useMemo(() => {
     const upper = activeColor.toUpperCase();
@@ -1089,7 +1202,10 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
   }, [activeColor]);
 
   const handleBackOrClose = React.useCallback(() => {
-    if (isEyedropperOpen) {
+    if (purchasePreviewPage) {
+      soundEngine.playPop();
+      setPurchasePreviewPage(null);
+    } else if (isEyedropperOpen) {
       soundEngine.playPop();
       closeEyedropper();
     } else if (isPaletteOpen) {
@@ -1098,14 +1214,24 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
     } else if (selectedPageKey) {
       soundEngine.playPop();
       clearZoom();
-      setSelectedPageKey(null);
+      updateSelectedPageKey(null);
       setConfirmClear(false);
     } else {
       soundEngine.playPop();
       clearZoom();
       onClose();
     }
-  }, [isEyedropperOpen, closeEyedropper, isPaletteOpen, closePalette, selectedPageKey, clearZoom, onClose]);
+  }, [
+    purchasePreviewPage,
+    isEyedropperOpen,
+    closeEyedropper,
+    isPaletteOpen,
+    closePalette,
+    selectedPageKey,
+    clearZoom,
+    updateSelectedPageKey,
+    onClose,
+  ]);
 
   useBackHandler(true, handleBackOrClose);
 
@@ -1230,35 +1356,49 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
     setConfirmClear(false);
   };
 
-  const handleDownloadPng = () => {
-    if (!activePage || !activePageKey || !svgRef.current) return;
-    soundEngine.playSuccessChime();
-    const serializer = new XMLSerializer();
-    const source = serializer.serializeToString(svgRef.current);
-    const svgBlob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(svgBlob);
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1024;
-      canvas.height = 1024;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = activeFills[COLORING_CANVAS_ID] ?? COLORING_DEFAULT_FILL;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const link = document.createElement('a');
-        link.download = `rozmalovka-${activePageKey}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-      }
-      URL.revokeObjectURL(url);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-    };
-    img.src = url;
+  const handleCardSelect = (page: ColoringPageDefinition) => {
+    const key = getColoringPageKey(page);
+    if (isPageOwned(key)) {
+      soundEngine.playPageFlip();
+      updateSelectedPageKey(key);
+      setConfirmClear(false);
+    } else {
+      soundEngine.playPop();
+      setPurchasePreviewPage(page);
+    }
   };
+
+  const handleConfirmPurchase = () => {
+    if (!purchasePreviewPage || !onPurchasePage) return;
+    const key = getColoringPageKey(purchasePreviewPage);
+    if (onPurchasePage(key)) {
+      soundEngine.playSuccessChime();
+      musicPreviewEngine.playCue('gift_fanfare_warm', 'Придбано нову розмальовку', {
+        volume: 0.66,
+        priority: 2,
+      });
+      setPurchasePreviewPage(null);
+      updateSelectedPageKey(key);
+      setConfirmClear(false);
+    } else {
+      soundEngine.playSoftHint();
+    }
+  };
+
+  const purchasePreviewCost = purchasePreviewPage ? getColoringStarCost(purchasePreviewPage) : 0;
+  const purchasePreviewTitle = purchasePreviewPage
+    ? getColoringPageDisplayTitle(purchasePreviewPage)
+    : '';
+  const currentStars = stars ?? 0;
+  const canAffordPreview = currentStars >= purchasePreviewCost;
+  const previewOwnerPage = React.useMemo(() => {
+    const ownerId = purchasePreviewPage?.ownerOverlay?.animalId;
+    if (!ownerId || !isPageOwned(ownerId)) return undefined;
+    return COLORING_PAGES.find((p) => p.animalId === ownerId);
+  }, [purchasePreviewPage, isPageOwned]);
+  const previewOwnerFills = previewOwnerPage
+    ? (savedStates[previewOwnerPage.animalId] ?? {})
+    : undefined;
 
   return (
     <div
@@ -1286,24 +1426,37 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
           </div>
           <div className="min-w-0">
             <h2 className="font-display text-lg sm:text-2xl font-bold text-[#3B281E] leading-tight truncate">
-              {activePage ? `Розмальовка: ${activePage.title}` : 'Розмальовки друзів'}
+              {activePage ? `Розмальовка: ${activeDisplayTitle}` : 'Розмальовки друзів'}
             </h2>
             <p className="text-xs font-bold text-[#6E5849] leading-tight truncate">
               {activePage
                 ? `Зафарбовано: ${countColoredRegions(activePage, activeFills)} / ${activePage.regions.length} · торкнися за контуром, щоб залити фон`
-                : 'Обери звірятко — усі кольори зберігаються автоматично.'}
+                : 'Обери розмальовку — усі кольори зберігаються автоматично.'}
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleBackOrClose}
-          aria-label={activePage ? 'Закрити картинку' : 'Закрити розмальовки'}
-          className="w-10 h-10 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shrink-0 cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {!activePage && stars !== undefined && (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border-2 border-[#3B281E]/15 shadow-xs">
+              <Star className="w-4 h-4 text-[#E9961A] fill-[#F7C234]" />
+              <span
+                data-testid="coloring-stars-count"
+                className="font-display font-bold text-lg text-[#3B281E] tabular-nums"
+              >
+                {stars}
+              </span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleBackOrClose}
+            aria-label={activePage ? 'Закрити картинку' : 'Закрити розмальовки'}
+            className="w-10 h-10 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shrink-0 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
       {/* Body */}
@@ -1318,32 +1471,44 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
                 {COLORING_PAGES.map((page) => {
                   const key = getColoringPageKey(page);
                   const fills = savedStates[key] ?? {};
-                  const coloredCount = countColoredRegions(page, fills);
+                  const owned = isPageOwned(key);
+                  const cost = getColoringStarCost(page);
+                  const displayTitle = getColoringPageDisplayTitle(page);
                   return (
                     <button
                       key={key}
                       type="button"
                       data-testid={`coloring-card-${key}`}
-                      onClick={() => {
-                        soundEngine.playPageFlip();
-                        setSelectedPageKey(key);
-                        setConfirmClear(false);
-                      }}
-                      className="group rounded-2xl bg-white border-3 border-[#3B281E]/18 hover:border-[#E9961A] p-2.5 sm:p-3 flex flex-col gap-2 text-left transition-all shadow-xs hover:shadow-md cursor-pointer"
+                      data-owned={owned ? 'true' : 'false'}
+                      onClick={() => handleCardSelect(page)}
+                      className={`group rounded-2xl border-3 p-2.5 sm:p-3 flex flex-col gap-2 text-left transition-all shadow-xs hover:shadow-md cursor-pointer ${
+                        owned
+                          ? 'bg-white border-[#3B281E]/18 hover:border-[#E9961A]'
+                          : 'bg-[#F8F1E3] border-[#3B281E]/15 hover:border-[#E9961A]/75'
+                      }`}
                     >
-                      <div className="aspect-square w-full rounded-xl overflow-hidden bg-white border-2 border-[#3B281E]/10">
+                      <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-white border-2 border-[#3B281E]/10">
                         <ColoringSvg
                           page={page}
-                          fills={fills}
-                          className="w-full h-full group-hover:scale-[1.03] transition-transform"
+                          fills={owned ? fills : {}}
+                          className={`w-full h-full group-hover:scale-[1.03] transition-transform ${
+                            owned ? '' : 'opacity-80'
+                          }`}
                         />
+                        {!owned && (
+                          <span
+                            data-testid={`coloring-price-${key}`}
+                            className="absolute top-1.5 right-1.5 px-2 py-1 rounded-lg bg-[#FFF9EE]/95 border border-[#E9961A]/75 text-[#8A4F0B] text-xs font-extrabold flex items-center gap-1 shadow-xs tabular-nums"
+                          >
+                            <Lock className="w-3 h-3 shrink-0" />
+                            <span>{cost}</span>
+                            <Star className="w-3 h-3 text-[#E9961A] fill-[#F7C234] shrink-0" />
+                          </span>
+                        )}
                       </div>
-                      <div className="flex items-center justify-between gap-2 px-0.5">
-                        <span className="font-display text-base sm:text-lg font-bold text-[#3B281E] truncate">
-                          {page.title}
-                        </span>
-                        <span className="text-xs font-extrabold text-[#6E5849] tabular-nums shrink-0">
-                          {coloredCount}/{page.regions.length}
+                      <div className="px-0.5">
+                        <span className="font-display text-base sm:text-lg font-bold text-[#3B281E] block truncate text-center">
+                          {displayTitle}
                         </span>
                       </div>
                     </button>
@@ -1361,38 +1526,52 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
                   {COTTAGE_COLORING_PAGES.map((page) => {
                     const key = getColoringPageKey(page);
                     const fills = savedStates[key] ?? {};
-                    const coloredCount = countColoredRegions(page, fills);
-                    const ownerPage = page.ownerOverlay
-                      ? COLORING_PAGES.find((p) => p.animalId === page.ownerOverlay!.animalId)
-                      : undefined;
+                    const owned = isPageOwned(key);
+                    const cost = getColoringStarCost(page);
+                    const displayTitle = getColoringPageDisplayTitle(page);
+                    const ownerId = page.ownerOverlay?.animalId;
+                    const ownerPage =
+                      ownerId && isPageOwned(ownerId)
+                        ? COLORING_PAGES.find((p) => p.animalId === ownerId)
+                        : undefined;
                     const ownerFills = ownerPage ? (savedStates[ownerPage.animalId] ?? {}) : undefined;
                     return (
                       <button
                         key={key}
                         type="button"
                         data-testid={`coloring-card-${key}`}
-                        onClick={() => {
-                          soundEngine.playPageFlip();
-                          setSelectedPageKey(key);
-                          setConfirmClear(false);
-                        }}
-                        className="group rounded-2xl bg-white border-3 border-[#3B281E]/18 hover:border-[#E9961A] p-2.5 sm:p-3 flex flex-col gap-2 text-left transition-all shadow-xs hover:shadow-md cursor-pointer"
+                        data-owned={owned ? 'true' : 'false'}
+                        onClick={() => handleCardSelect(page)}
+                        className={`group rounded-2xl border-3 p-2.5 sm:p-3 flex flex-col gap-2 text-left transition-all shadow-xs hover:shadow-md cursor-pointer ${
+                          owned
+                            ? 'bg-white border-[#3B281E]/18 hover:border-[#E9961A]'
+                            : 'bg-[#F8F1E3] border-[#3B281E]/15 hover:border-[#E9961A]/75'
+                        }`}
                       >
-                        <div className="aspect-square w-full rounded-xl overflow-hidden bg-white border-2 border-[#3B281E]/10">
+                        <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-white border-2 border-[#3B281E]/10">
                           <ColoringSvg
                             page={page}
-                            fills={fills}
+                            fills={owned ? fills : {}}
                             ownerPage={ownerPage}
                             ownerFills={ownerFills}
-                            className="w-full h-full group-hover:scale-[1.03] transition-transform"
+                            className={`w-full h-full group-hover:scale-[1.03] transition-transform ${
+                              owned ? '' : 'opacity-80'
+                            }`}
                           />
+                          {!owned && (
+                            <span
+                              data-testid={`coloring-price-${key}`}
+                              className="absolute top-1.5 right-1.5 px-2 py-1 rounded-lg bg-[#FFF9EE]/95 border border-[#E9961A]/75 text-[#8A4F0B] text-xs font-extrabold flex items-center gap-1 shadow-xs tabular-nums"
+                            >
+                              <Lock className="w-3 h-3 shrink-0" />
+                              <span>{cost}</span>
+                              <Star className="w-3 h-3 text-[#E9961A] fill-[#F7C234] shrink-0" />
+                            </span>
+                          )}
                         </div>
-                        <div className="flex items-center justify-between gap-2 px-0.5">
-                          <span className="font-display text-base sm:text-lg font-bold text-[#3B281E] truncate">
-                            {page.title}
-                          </span>
-                          <span className="text-xs font-extrabold text-[#6E5849] tabular-nums shrink-0">
-                            {coloredCount}/{page.regions.length}
+                        <div className="px-0.5">
+                          <span className="font-display text-base sm:text-lg font-bold text-[#3B281E] block truncate text-center">
+                            {displayTitle}
                           </span>
                         </div>
                       </button>
@@ -1416,7 +1595,16 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
             >
               <div
                 ref={canvasBoxRef}
-                className={`relative w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] shrink-0 rounded-2xl sm:rounded-3xl bg-white border-2 sm:border-3 shadow-md overflow-hidden transition-shadow duration-300 ${
+                data-zoom-scale={zoomView ? zoomView.scale : 1}
+                onPointerDown={handleCanvasPointerDown}
+                onPointerMove={handleCanvasPointerMove}
+                onPointerUp={handleCanvasPointerEnd}
+                onPointerCancel={handleCanvasPointerEnd}
+                onPointerLeave={handleCanvasPointerEnd}
+                onContextMenu={(e) => {
+                  if (twoTapZoom && !zoomView) e.preventDefault();
+                }}
+                className={`relative w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] shrink-0 rounded-2xl sm:rounded-3xl bg-white border-2 sm:border-3 shadow-md overflow-hidden transition-shadow duration-300 select-none touch-callout-none ${
                   zoomView ? 'border-[#E9961A] ring-4 ring-[#E9961A]/35' : 'border-[#3B281E]/20'
                 }`}
               >
@@ -1458,7 +1646,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
                   >
                     <img
                       src={activePage.referenceImageUrl}
-                      alt={`Зразок: ${activePage.title}`}
+                      alt={`Зразок: ${activeDisplayTitle}`}
                       draggable={false}
                       className="w-full h-full object-cover"
                     />
@@ -1486,7 +1674,7 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
                 >
                   <img
                     src={activePage.referenceImageUrl}
-                    alt={`Зразок: ${activePage.title}`}
+                    alt={`Зразок: ${activeDisplayTitle}`}
                     draggable={false}
                     className="w-full h-full object-cover"
                   />
@@ -1712,17 +1900,85 @@ export function ColoringModal({ onClose }: ColoringModalProps) {
                 <RotateCcw className="w-4 h-4 shrink-0" />
                 <span>{confirmClear ? 'Точно очистити?' : 'Очистити'}</span>
               </button>
+            </div>
+          </div>
+        </div>
+      )}
 
+      {/* Purchase Confirmation Modal */}
+      {purchasePreviewPage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Купити розмальовку: ${purchasePreviewTitle}`}
+          data-testid="coloring-purchase-modal"
+          onClick={() => setPurchasePreviewPage(null)}
+          className="fixed inset-0 z-[85] bg-[#2B1D14]/65 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-[#FFF9EE] border-4 border-[#3B281E]/25 p-5 sm:p-6 shadow-2xl flex flex-col gap-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-[#6E5849]">
+                  {purchasePreviewPage.kind === 'cottage' ? 'Розмальовка хатинки' : 'Розмальовка друга'}
+                </div>
+                <h3 className="font-display text-2xl font-bold text-[#3B281E] leading-snug mt-0.5">
+                  {purchasePreviewTitle}
+                </h3>
+              </div>
               <button
                 type="button"
-                data-testid="coloring-download"
-                onClick={handleDownloadPng}
-                className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border-2 bg-[#2D6A4F] hover:bg-[#245640] border-[#1B4332] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer lg:col-span-2"
+                onClick={() => setPurchasePreviewPage(null)}
+                aria-label="Закрити"
+                className="w-10 h-10 rounded-xl bg-white hover:bg-[#FCEEE9] border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] shrink-0 cursor-pointer"
               >
-                <Download className="w-4 h-4 shrink-0" />
-                <span>Зберегти PNG</span>
+                <X className="w-5 h-5" />
               </button>
             </div>
+
+            <div className="aspect-square w-full max-h-[42dvh] mx-auto rounded-2xl overflow-hidden bg-white border-2 border-[#3B281E]/15">
+              <ColoringSvg
+                page={purchasePreviewPage}
+                fills={{}}
+                ownerPage={previewOwnerPage}
+                ownerFills={previewOwnerFills}
+                className="w-full h-full"
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-sm font-extrabold text-[#5D473A]">
+              <span>Вартість: {purchasePreviewCost} ★</span>
+              <span className="flex items-center gap-1 tabular-nums">
+                <Star className="w-4 h-4 text-[#E9961A] fill-[#F7C234]" />
+                Твої зірочки: {currentStars}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              data-testid="coloring-confirm-buy-btn"
+              onClick={handleConfirmPurchase}
+              disabled={!canAffordPreview}
+              className={`w-full py-3.5 px-5 rounded-2xl font-display text-lg sm:text-xl font-bold flex items-center justify-center gap-2 transition-transform active:scale-[0.99] whitespace-nowrap ${
+                canAffordPreview
+                  ? 'bg-[#E9961A] hover:bg-[#D58612] text-white border-b-4 border-[#B06C0A] cursor-pointer'
+                  : 'bg-[#E8DFCE] text-[#7A6857] border-b-4 border-[#D0C4AF] cursor-not-allowed'
+              }`}
+            >
+              {canAffordPreview ? (
+                <>
+                  <Star className="w-5 h-5 fill-[#FFF9EE] text-[#FFF9EE]" />
+                  <span>Купити · {purchasePreviewCost} зірочки</span>
+                </>
+              ) : (
+                <span>
+                  Потрібно ще {purchasePreviewCost - currentStars}{' '}
+                  {purchasePreviewCost - currentStars === 1 ? 'зірочку' : 'зірочки'}
+                </span>
+              )}
+            </button>
           </div>
         </div>
       )}

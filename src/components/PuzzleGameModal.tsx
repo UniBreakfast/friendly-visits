@@ -42,6 +42,7 @@ interface PuzzleGameModalProps {
   memory: MemoryItem;
   puzzle: PurchasedPuzzle;
   onComplete: (puzzleId: string) => void;
+  onResolvedPieceCount?: (puzzleId: string, actualPieces: number) => void;
   onClose: () => void;
 }
 
@@ -1016,6 +1017,7 @@ export function PuzzleGameModal({
   memory,
   puzzle,
   onComplete,
+  onResolvedPieceCount,
   onClose,
 }: PuzzleGameModalProps) {
   const { cols, rows } = puzzle;
@@ -1289,6 +1291,15 @@ export function PuzzleGameModal({
       img.onload = null;
     };
   }, [memory.imageUrl, memory.category]);
+
+  const lastReportedActualPiecesRef = React.useRef<number | null>(puzzle.actualPieces ?? null);
+  React.useEffect(() => {
+    if (!onResolvedPieceCount || !isCircles || !loadedImage || pieceGeoms.length <= 0) return;
+    const count = pieceGeoms.length;
+    if (lastReportedActualPiecesRef.current === count) return;
+    lastReportedActualPiecesRef.current = count;
+    onResolvedPieceCount(puzzle.id, count);
+  }, [onResolvedPieceCount, isCircles, loadedImage, pieceGeoms.length, puzzle.id]);
 
   const displayImageUrl = loadedImage?.previewUrl ?? memory.imageUrl;
 

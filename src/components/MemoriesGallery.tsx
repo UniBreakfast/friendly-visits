@@ -8,6 +8,7 @@ import {
   PuzzleCutStyle,
   SMALL_PUZZLE_STAR_COST,
   getAllMemoryItems,
+  getExactPuzzlePieceCount,
   getMemoryItemById,
   getPuzzleOptionsForMemory,
   getPuzzleStarCost,
@@ -15,17 +16,63 @@ import {
   makePuzzleId,
 } from '../game/puzzles';
 import { PlayerProgress } from '../game/engine';
+import { PuzzleDraftState, loadAnyPuzzleDraft, loadPuzzleDraft } from '../game/sessionStorage';
 import { musicPreviewEngine } from '../utils/musicPreviewSynth';
 import { useBackHandler } from '../utils/backNavigation';
 import { soundEngine } from '../utils/sound';
+import {
+  ALL_GALLERY_CATEGORIES,
+  INITIAL_GALLERY_CATEGORIES,
+} from '../utils/appRoutes';
 import { useLongPressZoom } from './ImageZoomModal';
 import { ColoringModal } from './ColoringModal';
 
-const CATEGORY_ORDER: readonly MemoryCategory[] = ['cottage', 'visit', 'story', 'meeting', 'other'];
-const INITIAL_SELECTED_CATEGORIES: readonly MemoryCategory[] = ['cottage', 'visit', 'story', 'meeting'];
+const CATEGORY_ORDER: readonly MemoryCategory[] = ALL_GALLERY_CATEGORIES;
+
+function PuzzleCutStyleIcon({
+  style = 'classic',
+  className = 'w-4 h-4',
+}: {
+  style?: PuzzleCutStyle;
+  className?: string;
+}) {
+  if (style === 'circles') {
+    return (
+      <svg viewBox="0 0 28 28" className={className} fill="currentColor" aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" />
+      </svg>
+    );
+  }
+  if (style === 'triangles') {
+    return (
+      <svg viewBox="0 0 28 28" className={className} fill="currentColor" aria-hidden="true">
+        <path d="M12.27 5.3a2 2 0 0 1 3.46 0l8.36 14.5a2 2 0 0 1-1.73 3H5.64a2 2 0 0 1-1.73-3L12.27 5.3Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 28 28" className={className} fill="currentColor" aria-hidden="true">
+      <path
+        transform="translate(-1.8 -0.4)"
+        d="M5 9.5a2 2 0 0 1 2-2h3.4c.15-2.1 1.65-3.7 3.6-3.7s3.45 1.6 3.6 3.7H21a2 2 0 0 1 2 2v3.2c2.1.2 3.65 1.65 3.65 3.55s-1.55 3.35-3.65 3.55V23a2 2 0 0 1-2 2h-3.6c-.2-1.8-1.55-3.05-3.4-3.05S10.8 23.2 10.6 25H7a2 2 0 0 1-2-2v-3.55c1.8-.25 3.05-1.55 3.05-3.2S6.8 13.3 5 13.05V9.5Z"
+      />
+    </svg>
+  );
+}
+
+const CUT_STYLE_LABELS: Record<PuzzleCutStyle, string> = {
+  classic: 'Класична нарізка',
+  circles: 'Нарізка колами',
+  triangles: 'Нарізка трикутниками',
+};
 
 interface MemoriesGalleryProps {
   progress: PlayerProgress;
+  puzzleDraftVersion?: number;
+  initialShowOnlyPuzzles?: boolean;
+  initialSelectedCategories?: readonly MemoryCategory[];
+  onFiltersChange?: (showOnlyPuzzles: boolean, categories: MemoryCategory[]) => void;
+  onOpenColoring?: () => void;
   onPurchasePuzzle: (
     memoryId: string,
     pieces: number,
@@ -73,18 +120,29 @@ function PreviewZoomImage({ memory }: { memory: MemoryItem }) {
 
 export function MemoriesGallery({
   progress,
+  puzzleDraftVersion = 0,
+  initialShowOnlyPuzzles = false,
+  initialSelectedCategories = INITIAL_GALLERY_CATEGORIES,
+  onFiltersChange,
+  onOpenColoring,
   onPurchasePuzzle,
   onOpenPuzzle,
   onClose,
 }: MemoriesGalleryProps) {
-  const [showOnlyPuzzles, setShowOnlyPuzzles] = React.useState<boolean>(false);
+  const [showOnlyPuzzles, setShowOnlyPuzzles] = React.useState<boolean>(initialShowOnlyPuzzles);
   const [selectedCategories, setSelectedCategories] = React.useState<Set<MemoryCategory>>(
-    () => new Set<MemoryCategory>(INITIAL_SELECTED_CATEGORIES)
+    () => new Set<MemoryCategory>(initialSelectedCategories)
   );
   const [previewMemory, setPreviewMemory] = React.useState<MemoryItem | null>(null);
   const [selectedPieces, setSelectedPieces] = React.useState<number | null>(null);
   const [selectedCutStyle, setSelectedCutStyle] = React.useState<PuzzleCutStyle>('classic');
   const [showColoring, setShowColoring] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    if (!onFiltersChange) return;
+    const ordered = CATEGORY_ORDER.filter((cat) => selectedCategories.has(cat));
+    onFiltersChange(showOnlyPuzzles, ordered);
+  }, [showOnlyPuzzles, selectedCategories, onFiltersChange]);
 
   const allMemories = React.useMemo(() => getAllMemoryItems(), []);
   const unlockedSet = React.useMemo(
@@ -164,13 +222,44 @@ export function MemoriesGallery({
     return unlockedMemories.filter((item) => selectedCategories.has(item.category));
   }, [hasCategoryFilter, selectedCategories, unlockedMemories]);
 
+  const exactPieceCounts = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const puzzle of progress.purchasedPuzzles) {
+      map.set(puzzle.id, getExactPuzzlePieceCount(puzzle));
+    }
+    return map;
+  }, [progress.purchasedPuzzles]);
+
+  const inProgressDrafts = React.useMemo(() => {
+    const map = new Map<string, PuzzleDraftState>();
+    for (const puzzle of progress.purchasedPuzzles) {
+      const expected = exactPieceCounts.get(puzzle.id) ?? puzzle.pieces;
+      const draft = loadPuzzleDraft(puzzle.id, expected) ?? loadAnyPuzzleDraft(puzzle.id);
+      if (draft) {
+        map.set(puzzle.id, draft);
+      }
+    }
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress.purchasedPuzzles, exactPieceCounts, puzzleDraftVersion]);
+
   const visiblePuzzles = React.useMemo(() => {
-    if (!hasCategoryFilter) return progress.purchasedPuzzles;
-    return progress.purchasedPuzzles.filter((puzzle) => {
-      const mem = getMemoryItemById(puzzle.memoryId);
-      return mem ? selectedCategories.has(mem.category) : false;
+    const filtered = !hasCategoryFilter
+      ? progress.purchasedPuzzles
+      : progress.purchasedPuzzles.filter((puzzle) => {
+          const mem = getMemoryItemById(puzzle.memoryId);
+          return mem ? selectedCategories.has(mem.category) : false;
+        });
+
+    return [...filtered].sort((a, b) => {
+      const da = inProgressDrafts.get(a.id);
+      const db = inProgressDrafts.get(b.id);
+      if (da && !db) return -1;
+      if (!da && db) return 1;
+      if (da && db) return db.updatedAt - da.updatedAt;
+      return 0;
     });
-  }, [hasCategoryFilter, selectedCategories, progress.purchasedPuzzles]);
+  }, [hasCategoryFilter, selectedCategories, progress.purchasedPuzzles, inProgressDrafts]);
 
   const handleTogglePuzzles = () => {
     soundEngine.playPop();
@@ -362,7 +451,11 @@ export function MemoriesGallery({
             data-testid="open-coloring-btn"
             onClick={() => {
               soundEngine.playPageFlip();
-              setShowColoring(true);
+              if (onOpenColoring) {
+                onOpenColoring();
+              } else {
+                setShowColoring(true);
+              }
             }}
             className="px-3.5 py-2 rounded-2xl bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/60 text-[#3B281E] font-extrabold text-sm flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap"
           >
@@ -463,18 +556,27 @@ export function MemoriesGallery({
             {visiblePuzzles.map((puzzle) => {
               const mem = getMemoryItemById(puzzle.memoryId);
               if (!mem) return null;
+              const cutStyle: PuzzleCutStyle = puzzle.cutStyle ?? 'classic';
+              const isInProgress = inProgressDrafts.has(puzzle.id);
+              const exactPieces = exactPieceCounts.get(puzzle.id) ?? puzzle.pieces;
               return (
                 <button
                   key={puzzle.id}
                   type="button"
                   data-testid={`owned-puzzle-card-${puzzle.id}`}
+                  data-in-progress={isInProgress ? 'true' : 'false'}
+                  data-cut-style={cutStyle}
                   onClick={() => {
                     soundEngine.playPageFlip();
                     onOpenPuzzle(puzzle);
                   }}
-                  className="group rounded-3xl bg-[#FFF9EE] border-3 border-[#2D6A4F]/35 hover:border-[#2D6A4F] p-3.5 shadow-xs hover:shadow-md transition-all text-left flex items-center gap-3.5 cursor-pointer"
+                  className={`group rounded-3xl bg-[#FFF9EE] border-3 p-3.5 shadow-xs hover:shadow-md transition-all text-left flex items-center gap-3.5 cursor-pointer ${
+                    isInProgress
+                      ? 'border-[#E9961A] hover:border-[#C97B1A]'
+                      : 'border-[#2D6A4F]/35 hover:border-[#2D6A4F]'
+                  }`}
                 >
-                  <div className="w-24 h-24 rounded-2xl overflow-hidden bg-[#F5ECDA] border-2 border-[#3B281E]/15 shrink-0">
+                  <div className="w-28 h-28 rounded-2xl overflow-hidden bg-[#F5ECDA] border-2 border-[#3B281E]/15 shrink-0">
                     <img
                       src={mem.imageUrl}
                       alt={mem.title}
@@ -483,21 +585,36 @@ export function MemoriesGallery({
                     />
                   </div>
                   <div className="min-w-0 flex-1 flex flex-col gap-1">
-                    <span className="text-xs font-extrabold text-[#2D6A4F] flex items-center gap-1">
-                      <Puzzle className="w-3.5 h-3.5" />
-                      {puzzle.pieces} дет. ({puzzle.cols}×{puzzle.rows})
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        title={CUT_STYLE_LABELS[cutStyle]}
+                        aria-label={CUT_STYLE_LABELS[cutStyle]}
+                        className="text-[#2D6A4F] flex items-center justify-center shrink-0"
+                      >
+                        <PuzzleCutStyleIcon style={cutStyle} className="w-7 h-7" />
+                      </span>
+                      <span className="text-xs font-extrabold text-[#2D6A4F] tabular-nums">
+                        деталі {exactPieces}
+                        {cutStyle === 'classic' ? ` (${puzzle.cols}×${puzzle.rows})` : ''}
+                      </span>
+                    </div>
                     <div className="font-display text-lg font-bold text-[#3B281E] leading-snug line-clamp-2">
                       {mem.title}
                     </div>
-                    <div className="text-xs font-bold text-[#6E5849] mt-0.5 flex items-center gap-1">
-                      <Play className="w-3.5 h-3.5 fill-[#2D6A4F] text-[#2D6A4F]" />
-                      <span>
-                        {puzzle.completedCount > 0
-                          ? `Складено ${puzzle.completedCount} раз.`
-                          : 'Скласти зараз'}
-                      </span>
-                    </div>
+                    {isInProgress ? (
+                      <div className="text-sm sm:text-base font-extrabold mt-0.5 text-[#9A5B0B]">
+                        Продовжити
+                      </div>
+                    ) : (
+                      <div className="text-xs font-bold mt-0.5 flex items-center gap-1 text-[#6E5849]">
+                        <Play className="w-3.5 h-3.5 fill-[#2D6A4F] text-[#2D6A4F]" />
+                        <span>
+                          {puzzle.completedCount > 0
+                            ? `Складено ${puzzle.completedCount} раз.`
+                            : 'Скласти зараз'}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </button>
               );
@@ -622,11 +739,15 @@ export function MemoriesGallery({
               >
                 {previewPuzzleOptions.map((opt) => {
                   const isSelected = effectiveSelectedPieces === opt.pieces;
-                  const isOwned = previewOwnedPuzzles.some(
+                  const ownedOpt = previewOwnedPuzzles.find(
                     (p) =>
                       p.pieces === opt.pieces &&
                       (p.cutStyle ?? 'classic') === selectedCutStyle
                   );
+                  const isOwned = ownedOpt !== undefined;
+                  const displayedCount = ownedOpt
+                    ? (exactPieceCounts.get(ownedOpt.id) ?? getExactPuzzlePieceCount(ownedOpt))
+                    : null;
                   return (
                     <button
                       key={opt.pieces}
@@ -656,7 +777,11 @@ export function MemoriesGallery({
                               : `${opt.cols}×${opt.rows}`}
                       </span>
                       <span className="font-display text-lg sm:text-xl font-bold leading-none tabular-nums">
-                        {selectedCutStyle === 'classic' ? opt.pieces : `~${opt.pieces}`}
+                        {displayedCount !== null
+                          ? displayedCount
+                          : selectedCutStyle === 'classic'
+                            ? opt.pieces
+                            : `~${opt.pieces}`}
                       </span>
                     </button>
                   );
@@ -753,9 +878,8 @@ export function MemoriesGallery({
                     <Play className="w-5 h-5 fill-white" />
                     <span>
                       Скласти пазл (
-                      {selectedCutStyle === 'classic'
-                        ? effectiveSelectedPieces
-                        : `~${effectiveSelectedPieces}`}{' '}
+                      {exactPieceCounts.get(ownedSelectedPuzzle.id) ??
+                        getExactPuzzlePieceCount(ownedSelectedPuzzle)}{' '}
                       дет.)
                     </span>
                   </>
@@ -775,7 +899,7 @@ export function MemoriesGallery({
           </div>
         </div>
       )}
-      {showColoring && <ColoringModal onClose={() => setShowColoring(false)} />}
+      {!onOpenColoring && showColoring && <ColoringModal onClose={() => setShowColoring(false)} />}
     </main>
   );
 }

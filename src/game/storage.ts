@@ -8,6 +8,7 @@ import {
   normalizeUiScale,
 } from './engine';
 
+import { normalizePurchasedColoringKeys } from './coloringPages';
 import { normalizePendingIntroduction } from './introductions';
 import { normalizePurchasedPuzzles, normalizeUnlockedMemoryIds } from './puzzles';
 import { ANIMAL_STORIES } from './stories';
@@ -75,6 +76,7 @@ export function loadProgress(): PlayerProgress {
     const readStoryIds = normalizeReadStoryIds(parsed.readStoryIds);
     const unlockedMemoryIds = normalizeUnlockedMemoryIds(parsed.unlockedMemoryIds, readStoryIds);
     const purchasedPuzzles = normalizePurchasedPuzzles(parsed.purchasedPuzzles);
+    const purchasedColoringKeys = normalizePurchasedColoringKeys(parsed.purchasedColoringKeys);
     const uiScale = normalizeUiScale(parsed.uiScale);
     const taskSettings = normalizeTaskSettings(parsed.taskSettings);
 
@@ -107,6 +109,7 @@ export function loadProgress(): PlayerProgress {
       readStoryIds,
       unlockedMemoryIds,
       purchasedPuzzles,
+      purchasedColoringKeys,
       uiScale,
       taskSettings,
       seenIntroductionKeys,

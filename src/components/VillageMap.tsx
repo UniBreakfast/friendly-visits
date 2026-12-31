@@ -49,12 +49,12 @@ export function VillageMap({
       <section
         aria-label="Скласти маршрут у гості"
         data-testid="visit-launcher-banner"
-        className="rounded-3xl bg-[#FFF9EE] border-3 border-[#3B281E]/25 p-4 sm:p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6"
+        className="rounded-3xl bg-[#FFF9EE] border-3 border-[#3B281E]/25 p-4 sm:p-6 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4 sm:gap-6"
       >
-        <div className="flex flex-col gap-3 w-full md:w-auto min-w-0">
+        <div className="flex flex-col gap-3 w-full lg:w-auto min-w-0">
           <div
             data-testid="visit-pair-row"
-            className="flex flex-nowrap items-center justify-between sm:justify-center md:justify-start gap-2 sm:gap-5 min-w-0"
+            className="flex flex-nowrap items-center justify-between sm:justify-center lg:justify-start gap-2 sm:gap-5 min-w-0"
           >
             <div
               data-testid="selected-guest-slot"
@@ -106,7 +106,7 @@ export function VillageMap({
 
           <div
             data-testid="visit-treat-row"
-            className="flex items-center justify-center md:justify-start gap-2.5 text-sm sm:text-base font-bold text-[#5D473A] pt-2 border-t border-[#3B281E]/10"
+            className="flex items-center justify-center lg:justify-start gap-2.5 text-sm sm:text-base font-bold text-[#5D473A] pt-2 border-t border-[#3B281E]/10"
           >
             <TreatSvg visual={hostTreat.id} className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
             <span>
@@ -118,7 +118,7 @@ export function VillageMap({
         <button
           type="button"
           onClick={() => onStartVisit(guest.id, host.id)}
-          className="w-full md:w-auto shrink-0 flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+          className="w-full lg:w-auto shrink-0 flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer whitespace-nowrap"
         >
           <Sparkles className="w-6 h-6" />
           <span>Ідемо в гості!</span>

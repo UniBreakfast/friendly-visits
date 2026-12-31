@@ -20,6 +20,11 @@ import { StoryReaderModal } from './StoryReaderModal';
 
 interface GiftAlbumModalProps {
   progress: PlayerProgress;
+  initialFilter?: GiftShelfFilter;
+  initialAuthorId?: AnimalId | null;
+  onFilterChange?: (filter: GiftShelfFilter) => void;
+  onSelectedAuthorChange?: (authorId: AnimalId | null) => void;
+  onActiveStoryChange?: (story: AnimalStory | null) => void;
   onToggleStoryRead: (storyId: string, isRead: boolean) => void;
   onClose: () => void;
 }
@@ -38,13 +43,49 @@ function formatAggregatedGiftSubtitle(item: AggregatedGiftItem): string {
 
 export function GiftAlbumModal({
   progress,
+  initialFilter = 'all',
+  initialAuthorId = null,
+  onFilterChange,
+  onSelectedAuthorChange,
+  onActiveStoryChange,
   onToggleStoryRead,
   onClose,
 }: GiftAlbumModalProps) {
-  const [filter, setFilter] = React.useState<GiftShelfFilter>('all');
-  const [selectedAuthorId, setSelectedAuthorId] = React.useState<AnimalId | null>(null);
+  const [filter, setFilter] = React.useState<GiftShelfFilter>(initialFilter);
+  const [selectedAuthorId, setSelectedAuthorId] = React.useState<AnimalId | null>(initialAuthorId);
   const [activeStory, setActiveStory] = React.useState<AnimalStory | null>(null);
-  useBackHandler(activeStory !== null, () => setActiveStory(null));
+
+  const updateFilter = React.useCallback(
+    (next: GiftShelfFilter) => {
+      setFilter(next);
+      onFilterChange?.(next);
+    },
+    [onFilterChange]
+  );
+
+  const updateSelectedAuthor = React.useCallback(
+    (next: AnimalId | null) => {
+      setSelectedAuthorId(next);
+      onSelectedAuthorChange?.(next);
+    },
+    [onSelectedAuthorChange]
+  );
+
+  const updateActiveStory = React.useCallback(
+    (next: AnimalStory | null) => {
+      setActiveStory(next);
+      onActiveStoryChange?.(next);
+    },
+    [onActiveStoryChange]
+  );
+
+  React.useEffect(() => {
+    return () => {
+      onActiveStoryChange?.(null);
+    };
+  }, [onActiveStoryChange]);
+
+  useBackHandler(activeStory !== null, () => updateActiveStory(null));
 
   const orderedAnimals = progress.animalOrder.map(getAnimalById);
   const visibleGifts = React.useMemo(
@@ -68,11 +109,11 @@ export function GiftAlbumModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="gift-album-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#3B281E]/55 p-4"
+      className="fixed inset-0 z-50 h-[100dvh] w-full flex flex-col bg-[#FFF9EE] overflow-hidden"
     >
-      <div className="w-full max-w-4xl max-h-[92dvh] rounded-3xl bg-[#FFF9EE] border-4 border-[#3B281E] shadow-xl flex flex-col overflow-hidden animate-pop-celebrate">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b-2 border-[#3B281E]/15 bg-[#F8EEDB]">
+      {/* Header */}
+      <div className="shrink-0 border-b-2 border-[#3B281E]/15 bg-[#F8EEDB] px-4 py-3 sm:px-6 sm:py-4">
+        <div className="max-w-6xl w-full mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {selectedAuthor ? (
               <button
@@ -80,7 +121,7 @@ export function GiftAlbumModal({
                 data-testid="album-back-button"
                 onClick={() => {
                   soundEngine.playPop();
-                  setSelectedAuthorId(null);
+                  updateSelectedAuthor(null);
                 }}
                 aria-label="Повернутися до скриньки друзів і подарунків"
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 text-sm font-extrabold text-[#3B281E] cursor-pointer shrink-0"
@@ -109,12 +150,14 @@ export function GiftAlbumModal({
             <X className="w-6 h-6" />
           </button>
         </div>
+      </div>
 
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 flex flex-col gap-7">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
+        <div className="max-w-6xl w-full mx-auto flex flex-col gap-7">
           {selectedAuthor ? (
             <section data-testid="author-stories-collection" className="flex flex-col gap-5">
-              <div className="rounded-2xl bg-white border-2 border-[#3B281E]/15 p-4 sm:p-5 flex items-center gap-4">
-                <AnimalPortrait animal={selectedAuthor} className="w-18 h-18 sm:w-20 sm:h-20 shrink-0" />
+              <div className="rounded-2xl bg-white border-2 border-[#3B281E]/15 p-4 sm:p-6 flex items-center gap-4 sm:gap-6">
+                <AnimalPortrait animal={selectedAuthor} className="w-20 h-20 sm:w-28 sm:h-28 lg:w-32 lg:h-32 shrink-0" />
                 <div className="min-w-0">
                   <div className="text-xs sm:text-sm font-extrabold text-[#6E5849]">
                     Хатинка №{selectedAuthor.houseNumber} · {selectedAuthor.houseName}
@@ -148,7 +191,7 @@ export function GiftAlbumModal({
                         data-testid={`collected-story-${story.id}`}
                         onClick={() => {
                           soundEngine.playPageFlip();
-                          setActiveStory(story);
+                          updateActiveStory(story);
                         }}
                         className="rounded-2xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/18 border-b-4 p-4 flex items-center justify-between gap-3 text-left transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer"
                       >
@@ -185,7 +228,7 @@ export function GiftAlbumModal({
                     Збережено історій: <span className="text-[#2D6A4F] tabular-nums">{totalReadCount}</span>
                   </span>
                 </div>
-                <div className="grid grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
                   {orderedAnimals.map((animal, positionIdx) => {
                     const isUnlocked = progress.unlockedAnimals.includes(animal.id);
                     if (!isUnlocked) {
@@ -197,9 +240,9 @@ export function GiftAlbumModal({
                         <div
                           key={`mystery-${positionIdx}`}
                           data-locked-friend="true"
-                          className="rounded-2xl p-3 border-2 bg-[#EFE6D2]/60 border-dashed border-[#3B281E]/20 flex flex-col items-center text-center gap-2"
+                          className="rounded-2xl p-3 sm:p-4 border-2 bg-[#EFE6D2]/60 border-dashed border-[#3B281E]/20 flex flex-col items-center text-center gap-2 sm:gap-2.5"
                         >
-                          <MysteryFriendBadge className="w-16 h-16" />
+                          <MysteryFriendBadge className="w-20 h-20 sm:w-24 sm:h-24 lg:w-28 lg:h-28" />
                           <div className="text-sm font-extrabold text-[#5D473A] leading-tight">
                             Таємний друг
                           </div>
@@ -220,9 +263,9 @@ export function GiftAlbumModal({
                       <div
                         key={animal.id}
                         data-testid={`album-author-${animal.id}`}
-                        className="rounded-2xl p-3 border-2 bg-white border-[#3B281E]/15 flex flex-col items-center text-center gap-2"
+                        className="rounded-2xl p-3 sm:p-4 border-2 bg-white border-[#3B281E]/15 flex flex-col items-center text-center gap-2 sm:gap-2.5"
                       >
-                        <AnimalPortrait animal={animal} className="w-16 h-16" />
+                        <AnimalPortrait animal={animal} className="w-20 h-20 sm:w-24 sm:h-24 lg:w-28 lg:h-28" />
                         <div className="text-sm font-extrabold text-[#3B281E] leading-tight">
                           {animal.shortName}
                         </div>
@@ -234,7 +277,7 @@ export function GiftAlbumModal({
                           data-testid={`open-author-stories-${animal.id}`}
                           onClick={() => {
                             soundEngine.playPageFlip();
-                            setSelectedAuthorId(animal.id);
+                            updateSelectedAuthor(animal.id);
                           }}
                           className={`mt-auto w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-extrabold cursor-pointer transition-colors whitespace-nowrap ${
                             authorReadCount > 0
@@ -261,7 +304,7 @@ export function GiftAlbumModal({
                   <div className="flex items-center gap-1 p-1 rounded-xl bg-[#EFE6D2]">
                     <button
                       type="button"
-                      onClick={() => setFilter('all')}
+                      onClick={() => updateFilter('all')}
                       className={`px-3 py-1.5 rounded-lg text-sm font-extrabold cursor-pointer ${
                         filter === 'all' ? 'bg-white text-[#3B281E] shadow-sm' : 'text-[#6E5849]'
                       }`}
@@ -270,7 +313,7 @@ export function GiftAlbumModal({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setFilter('received')}
+                      onClick={() => updateFilter('received')}
                       className={`px-3 py-1.5 rounded-lg text-sm font-extrabold cursor-pointer ${
                         filter === 'received' ? 'bg-white text-[#3B281E] shadow-sm' : 'text-[#6E5849]'
                       }`}
@@ -279,7 +322,7 @@ export function GiftAlbumModal({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setFilter('given')}
+                      onClick={() => updateFilter('given')}
                       className={`px-3 py-1.5 rounded-lg text-sm font-extrabold cursor-pointer ${
                         filter === 'given' ? 'bg-white text-[#3B281E] shadow-sm' : 'text-[#6E5849]'
                       }`}
@@ -299,14 +342,14 @@ export function GiftAlbumModal({
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
                     {visibleGifts.map((gift) => (
                       <div
                         key={gift.giftVisual}
                         data-gift-card={gift.giftVisual}
-                        className="rounded-2xl bg-white border-2 border-[#3B281E]/15 p-3.5 flex items-center gap-3.5"
+                        className="rounded-2xl bg-white border-2 border-[#3B281E]/15 p-3.5 sm:p-4 flex items-center gap-3.5 sm:gap-4"
                       >
-                        <TreatSvg visual={gift.giftVisual} className="w-16 h-16 shrink-0" />
+                        <TreatSvg visual={gift.giftVisual} className="w-18 h-18 sm:w-24 sm:h-24 lg:w-26 lg:h-26 shrink-0" />
                         <div className="min-w-0 flex-1">
                           <div className="font-extrabold text-base text-[#3B281E] leading-snug">
                             {gift.title}
@@ -332,7 +375,7 @@ export function GiftAlbumModal({
           onToggleRead={onToggleStoryRead}
           returnShortLabel="До скарбнички"
           returnFullLabel="Повернутися до скарбнички"
-          onClose={() => setActiveStory(null)}
+          onClose={() => updateActiveStory(null)}
         />
       )}
     </div>

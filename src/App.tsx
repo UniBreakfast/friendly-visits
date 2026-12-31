@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import { AlphabetPlaygroundModal } from './components/AlphabetPlaygroundModal';
 import { AudioSettingsModal } from './components/AudioSettingsModal';
+import { ColoringModal } from './components/ColoringModal';
 import { ControlPanelModal } from './components/ControlPanelModal';
 import { GameHud } from './components/GameHud';
 import { GiftAlbumModal } from './components/GiftAlbumModal';
@@ -13,13 +14,16 @@ import { MusicLabModal } from './components/MusicLabModal';
 import { PauseModal } from './components/PauseModal';
 import { PuzzleGameModal } from './components/PuzzleGameModal';
 import { OfflineIndicator } from './components/PWAInstallButton';
+import { StoryReaderModal } from './components/StoryReaderModal';
 import { TitleScreen } from './components/TitleScreen';
 import { VillageMap } from './components/VillageMap';
 import { VisitFlow } from './components/VisitFlow';
 import { usePWAUpdates } from './utils/usePWAUpdates';
+import { getAllColoringPageKeys, tryPurchaseColoringPage } from './game/coloringPages';
 import { ANIMALS, AnimalId } from './game/data';
 import {
   DifficultyLevel,
+  GiftShelfFilter,
   PlayerProgress,
   UiScaleOption,
   VisitMission,
@@ -37,11 +41,13 @@ import {
   createUnlockIntroductionEvent,
 } from './game/introductions';
 import {
+  MemoryCategory,
   PurchasedPuzzle,
   PuzzleCutStyle,
   getMemoryItemById,
   incrementPuzzleCompleted,
   makeMeetingMemoryId,
+  setPuzzleActualPieces,
   tryPurchasePuzzle,
   unlockMemoryIds,
 } from './game/puzzles';
@@ -51,9 +57,19 @@ import {
   loadAppSession,
   saveAppSession,
 } from './game/sessionStorage';
-import { ANIMAL_STORIES, updateReadStoryIds } from './game/stories';
+import { ANIMAL_STORIES, AnimalStory, updateReadStoryIds } from './game/stories';
 import { loadProgress, resetProgress, saveProgress } from './game/storage';
 import type { TaskSettings } from './game/taskSettings';
+import {
+  AlphabetTab,
+  AppRoute,
+  GalleryRouteFilters,
+  createDefaultGalleryFilters,
+  formatAppRoute,
+  parseAppRoute,
+  replaceUrlPreservingState,
+  resolveInitialRoute,
+} from './utils/appRoutes';
 import {
   AudioSettings,
   loadAudioSettings,
@@ -77,9 +93,42 @@ export default function App() {
     const hasAutoStart =
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).get('autostart') === '1';
+    const parsedRoute =
+      typeof window !== 'undefined'
+        ? parseAppRoute(window.location.pathname, window.location.search)
+        : ({ type: 'title' } as AppRoute);
     const initialPair = savedSession
       ? { guestId: savedSession.selectedGuestId, hostId: savedSession.selectedHostId }
       : pickRandomInitialVisitPair(initialProgress.unlockedAnimals);
+
+    // Explicit deep-link URL (anything other than plain "/") takes priority over saved session.
+    if (parsedRoute?.type !== 'title') {
+      const resolved = resolveInitialRoute(
+        parsedRoute,
+        initialProgress,
+        savedSession?.activeMission ?? null
+      );
+      return {
+        progress: initialProgress,
+        screen: resolved.screen as ScreenState,
+        pair: initialPair,
+        activeMission: resolved.activeMission,
+        newlyUnlockedAnimalId: null as AnimalId | null,
+        showGallery: resolved.showGallery,
+        galleryFilters: resolved.galleryFilters,
+        showColoring: resolved.showColoring,
+        coloringPageKey: resolved.coloringPageKey,
+        showGiftAlbum: resolved.showGiftAlbum,
+        albumFilter: resolved.albumFilter,
+        albumAuthorId: resolved.albumAuthorId,
+        showAlphabet: resolved.showAlphabet,
+        alphabetTab: resolved.alphabetTab,
+        showMusicLab: resolved.showMusicLab,
+        activePuzzle: resolved.activePuzzle,
+        standaloneStory: resolved.standaloneStory,
+      };
+    }
+
     const initialPuzzle =
       savedSession?.activePuzzleId
         ? (initialProgress.purchasedPuzzles.find((p) => p.id === savedSession.activePuzzleId) ??
@@ -92,7 +141,17 @@ export default function App() {
       activeMission: hasAutoStart ? null : (savedSession?.activeMission ?? null),
       newlyUnlockedAnimalId: hasAutoStart ? null : (savedSession?.newlyUnlockedAnimalId ?? null),
       showGallery: hasAutoStart ? false : (savedSession?.showGallery ?? false),
+      galleryFilters: createDefaultGalleryFilters(),
+      showColoring: false,
+      coloringPageKey: null as string | null,
+      showGiftAlbum: false,
+      albumFilter: 'all' as GiftShelfFilter,
+      albumAuthorId: null as AnimalId | null,
+      showAlphabet: false,
+      alphabetTab: 'letters' as AlphabetTab,
+      showMusicLab: false,
       activePuzzle: hasAutoStart ? null : initialPuzzle,
+      standaloneStory: null as AnimalStory | null,
     };
   });
 
@@ -112,12 +171,29 @@ export default function App() {
   const [newlyUnlockedAnimalId, setNewlyUnlockedAnimalId] = React.useState<AnimalId | null>(
     initialBoot.newlyUnlockedAnimalId
   );
-  const [showGiftAlbum, setShowGiftAlbum] = React.useState(false);
-  const [showAlphabet, setShowAlphabet] = React.useState(false);
-  const [showMusicLab, setShowMusicLab] = React.useState(false);
+  const [showGiftAlbum, setShowGiftAlbum] = React.useState(initialBoot.showGiftAlbum);
+  const [albumFilter, setAlbumFilter] = React.useState<GiftShelfFilter>(initialBoot.albumFilter);
+  const [albumAuthorId, setAlbumAuthorId] = React.useState<AnimalId | null>(
+    initialBoot.albumAuthorId
+  );
+  const [albumActiveStoryId, setAlbumActiveStoryId] = React.useState<string | null>(null);
+  const [showAlphabet, setShowAlphabet] = React.useState(initialBoot.showAlphabet);
+  const [alphabetTab, setAlphabetTab] = React.useState<AlphabetTab>(initialBoot.alphabetTab);
+  const [showMusicLab, setShowMusicLab] = React.useState(initialBoot.showMusicLab);
   const [showGallery, setShowGallery] = React.useState(initialBoot.showGallery);
+  const [galleryFilters, setGalleryFilters] = React.useState<GalleryRouteFilters>(
+    initialBoot.galleryFilters
+  );
+  const [showColoring, setShowColoring] = React.useState(initialBoot.showColoring);
+  const [coloringPageKey, setColoringPageKey] = React.useState<string | null>(
+    initialBoot.coloringPageKey
+  );
   const [activePuzzle, setActivePuzzle] = React.useState<PurchasedPuzzle | null>(
     initialBoot.activePuzzle
+  );
+  const [puzzleDraftVersion, setPuzzleDraftVersion] = React.useState(0);
+  const [standaloneStory, setStandaloneStory] = React.useState<AnimalStory | null>(
+    initialBoot.standaloneStory
   );
   const [activeIntroduction, setActiveIntroduction] = React.useState<IntroductionEvent | null>(
     null
@@ -192,7 +268,123 @@ export default function App() {
 
   const hasPlayedInitialTitleRef = React.useRef(false);
   const titleMusicBlockedByOverlay =
-    showAlphabet || showMusicLab || showAudioSettings || showControlPanel;
+    showAlphabet || showMusicLab || showAudioSettings || showControlPanel || showColoring || standaloneStory !== null;
+
+  // Keep the visible URL synced to the active screen/overlay while preserving backNavigation's history.state.
+  const currentRoute = React.useMemo<AppRoute>(() => {
+    if (standaloneStory) {
+      return { type: 'story', storyId: standaloneStory.id };
+    }
+    if (showGiftAlbum && albumActiveStoryId) {
+      return { type: 'story', storyId: albumActiveStoryId };
+    }
+    if (activePuzzle) {
+      return { type: 'puzzle', puzzleId: activePuzzle.id };
+    }
+    if (showMusicLab) {
+      return { type: 'music' };
+    }
+    if (showAlphabet) {
+      return { type: 'alphabet', tab: alphabetTab };
+    }
+    if (showGiftAlbum) {
+      return { type: 'album', filter: albumFilter, authorId: albumAuthorId };
+    }
+    if (showColoring) {
+      return { type: 'coloring', pageKey: coloringPageKey };
+    }
+    if (screen === 'title') {
+      return { type: 'title' };
+    }
+    if (activeMission) {
+      return { type: 'visit' };
+    }
+    if (showGallery) {
+      return {
+        type: 'gallery',
+        puzzles: galleryFilters.showOnlyPuzzles,
+        cats: galleryFilters.selectedCategories,
+      };
+    }
+    return { type: 'village' };
+  }, [
+    standaloneStory,
+    showGiftAlbum,
+    albumActiveStoryId,
+    activePuzzle,
+    showMusicLab,
+    showAlphabet,
+    alphabetTab,
+    albumFilter,
+    albumAuthorId,
+    showColoring,
+    coloringPageKey,
+    screen,
+    activeMission,
+    showGallery,
+    galleryFilters,
+  ]);
+
+  React.useEffect(() => {
+    replaceUrlPreservingState(formatAppRoute(currentRoute));
+  }, [currentRoute]);
+
+  const handleGalleryFiltersChange = React.useCallback(
+    (showOnlyPuzzles: boolean, selectedCategories: MemoryCategory[]) => {
+      setGalleryFilters((prev) => {
+        if (
+          prev.showOnlyPuzzles === showOnlyPuzzles &&
+          prev.selectedCategories.length === selectedCategories.length &&
+          prev.selectedCategories.every((cat, idx) => cat === selectedCategories[idx])
+        ) {
+          return prev;
+        }
+        return { showOnlyPuzzles, selectedCategories };
+      });
+    },
+    []
+  );
+
+  const handleAlbumActiveStoryChange = React.useCallback((story: AnimalStory | null) => {
+    setAlbumActiveStoryId(story?.id ?? null);
+  }, []);
+
+  const handleOpenGiftAlbum = React.useCallback(() => {
+    soundEngine.playPageFlip();
+    musicPreviewEngine.playCue('music_box_lullaby', 'Скарбничка подарунків', {
+      volume: 0.5,
+      priority: 1,
+    });
+    setAlbumFilter('all');
+    setAlbumAuthorId(null);
+    setAlbumActiveStoryId(null);
+    setShowGiftAlbum(true);
+  }, []);
+
+  const handleOpenAlphabet = React.useCallback(() => {
+    soundEngine.playPageFlip();
+    musicPreviewEngine.playRandomCue(
+      'alphabet_open',
+      ['alphabet_meadow_song', 'marimba_celesta_hop'],
+      'Весела Абетка',
+      {
+        volume: 0.56,
+        priority: 1,
+      }
+    );
+    setAlphabetTab('letters');
+    setShowAlphabet(true);
+  }, []);
+
+  const handleOpenColoring = React.useCallback(() => {
+    setColoringPageKey(null);
+    setShowColoring(true);
+  }, []);
+
+  const handleCloseColoring = React.useCallback(() => {
+    setShowColoring(false);
+    setColoringPageKey(null);
+  }, []);
 
   // Play the title waltz when opening the app on the title screen.
   // If browser autoplay policy suspends AudioContext, start it on the first backdrop tap/key.
@@ -314,7 +506,9 @@ export default function App() {
       screen === 'playing' &&
       !activeMission &&
       !showGallery &&
+      !showColoring &&
       !activePuzzle &&
+      !standaloneStory &&
       !activeIntroduction &&
       !showGiftAlbum &&
       !showAlphabet &&
@@ -329,7 +523,9 @@ export default function App() {
     screen,
     activeMission,
     showGallery,
+    showColoring,
     activePuzzle,
+    standaloneStory,
     activeIntroduction,
     showGiftAlbum,
     showAlphabet,
@@ -364,7 +560,15 @@ export default function App() {
     setActiveIntroduction(null);
     setActiveMission(null);
     setShowGallery(false);
+    setShowColoring(false);
+    setColoringPageKey(null);
+    setShowGiftAlbum(false);
+    setAlbumActiveStoryId(null);
+    setAlbumAuthorId(null);
+    setShowAlphabet(false);
+    setShowMusicLab(false);
     setActivePuzzle(null);
+    setStandaloneStory(null);
     setScreen('title');
   }, []);
 
@@ -411,10 +615,17 @@ export default function App() {
   useBackHandler(screen === 'playing' || screen === 'paused', handleReturnToTitle);
   useBackHandler(showGallery && !activeMission, handleCloseGallery);
   useBackHandler(activeMission !== null, handleReturnFromVisit);
-  useBackHandler(showGiftAlbum, () => setShowGiftAlbum(false));
+  useBackHandler(showGiftAlbum, () => {
+    setAlbumActiveStoryId(null);
+    setShowGiftAlbum(false);
+  });
   useBackHandler(showAlphabet, () => setShowAlphabet(false));
   useBackHandler(showMusicLab, () => setShowMusicLab(false));
-  useBackHandler(activePuzzle !== null, () => setActivePuzzle(null));
+  useBackHandler(activePuzzle !== null, () => {
+    setActivePuzzle(null);
+    setPuzzleDraftVersion((v) => v + 1);
+  });
+  useBackHandler(standaloneStory !== null, () => setStandaloneStory(null));
   useBackHandler(showAudioSettings, () => setShowAudioSettings(false));
   useBackHandler(screen === 'paused', () => setScreen('playing'));
 
@@ -429,6 +640,8 @@ export default function App() {
         !showAlphabet &&
         !showMusicLab &&
         !showAudioSettings &&
+        !showColoring &&
+        !standaloneStory &&
         (e.key === 'Enter' || e.key === ' ')
       ) {
         e.preventDefault();
@@ -444,8 +657,12 @@ export default function App() {
           setShowAudioSettings(false);
           return;
         }
+        if (standaloneStory) {
+          return;
+        }
         if (activePuzzle) {
           setActivePuzzle(null);
+          setPuzzleDraftVersion((v) => v + 1);
           return;
         }
         if (showMusicLab) {
@@ -453,11 +670,15 @@ export default function App() {
           return;
         }
         if (showGiftAlbum) {
+          setAlbumActiveStoryId(null);
           setShowGiftAlbum(false);
           return;
         }
         if (showAlphabet) {
           setShowAlphabet(false);
+          return;
+        }
+        if (showColoring) {
           return;
         }
         if (showGallery && !activeMission) {
@@ -477,6 +698,8 @@ export default function App() {
     screen,
     activeIntroduction,
     activePuzzle,
+    standaloneStory,
+    showColoring,
     showAlphabet,
     showMusicLab,
     showAudioSettings,
@@ -505,7 +728,9 @@ export default function App() {
     setProgress((prev) =>
       unlockAllAnimalsAndStories(
         prev,
-        ANIMAL_STORIES.map((story) => story.id)
+        ANIMAL_STORIES.map((story) => story.id),
+        Date.now(),
+        getAllColoringPageKeys()
       )
     );
   }, []);
@@ -642,7 +867,48 @@ export default function App() {
       ...prev,
       purchasedPuzzles: incrementPuzzleCompleted(prev.purchasedPuzzles, puzzleId),
     }));
+    setPuzzleDraftVersion((v) => v + 1);
   }, []);
+
+  const handleResolvedPuzzlePieceCount = React.useCallback(
+    (puzzleId: string, actualPieces: number) => {
+      setProgress((prev) => {
+        const nextPuzzles = setPuzzleActualPieces(prev.purchasedPuzzles, puzzleId, actualPieces);
+        if (nextPuzzles === prev.purchasedPuzzles) return prev;
+        return {
+          ...prev,
+          purchasedPuzzles: nextPuzzles,
+        };
+      });
+    },
+    []
+  );
+
+  const handlePurchaseColoringPage = React.useCallback(
+    (pageKey: string): boolean => {
+      const check = tryPurchaseColoringPage(
+        progress.stars,
+        progress.purchasedColoringKeys ?? [],
+        pageKey
+      );
+      if (!check.ok) return false;
+      setProgress((prev) => {
+        const safe = tryPurchaseColoringPage(
+          prev.stars,
+          prev.purchasedColoringKeys ?? [],
+          pageKey
+        );
+        if (!safe.ok) return prev;
+        return {
+          ...prev,
+          stars: safe.nextStars,
+          purchasedColoringKeys: safe.nextPurchasedColoringKeys,
+        };
+      });
+      return true;
+    },
+    [progress.stars, progress.purchasedColoringKeys]
+  );
 
   const handleRestartProgress = () => {
     const fresh = resetProgress(progress.difficulty);
@@ -652,7 +918,15 @@ export default function App() {
     setProgress(fresh);
     setActiveMission(null);
     setActivePuzzle(null);
+    setStandaloneStory(null);
     setShowGallery(false);
+    setShowColoring(false);
+    setColoringPageKey(null);
+    setShowGiftAlbum(false);
+    setAlbumActiveStoryId(null);
+    setAlbumAuthorId(null);
+    setShowAlphabet(false);
+    setShowMusicLab(false);
     setNewlyUnlockedAnimalId(null);
     setSelectedVisitPair(pickRandomInitialVisitPair(fresh.unlockedAnimals));
     setScreen('playing');
@@ -678,19 +952,7 @@ export default function App() {
           }}
           onSelectDifficulty={handleSelectDifficulty}
           onStartGame={handleStartGame}
-          onOpenAlphabet={() => {
-            soundEngine.playPageFlip();
-            musicPreviewEngine.playRandomCue(
-              'alphabet_open',
-              ['alphabet_meadow_song', 'marimba_celesta_hop'],
-              'Весела Абетка',
-              {
-                volume: 0.56,
-                priority: 1,
-              }
-            );
-            setShowAlphabet(true);
-          }}
+          onOpenAlphabet={handleOpenAlphabet}
           onOpenMusicLab={() => setShowMusicLab(true)}
         />
       ) : (
@@ -732,27 +994,8 @@ export default function App() {
               }
               finishGoHome();
             }}
-            onOpenGifts={() => {
-              soundEngine.playPageFlip();
-              musicPreviewEngine.playCue('music_box_lullaby', 'Скарбничка подарунків', {
-                volume: 0.5,
-                priority: 1,
-              });
-              setShowGiftAlbum(true);
-            }}
-            onOpenAlphabet={() => {
-              soundEngine.playPageFlip();
-              musicPreviewEngine.playRandomCue(
-                'alphabet_open',
-                ['alphabet_meadow_song', 'marimba_celesta_hop'],
-                'Весела Абетка',
-                {
-                  volume: 0.56,
-                  priority: 1,
-                }
-              );
-              setShowAlphabet(true);
-            }}
+            onOpenGifts={handleOpenGiftAlbum}
+            onOpenAlphabet={handleOpenAlphabet}
             onOpenAudioSettings={handleOpenAudioSettings}
             onPause={() => setScreen('paused')}
           />
@@ -778,6 +1021,11 @@ export default function App() {
           ) : showGallery ? (
             <MemoriesGallery
               progress={progress}
+              puzzleDraftVersion={puzzleDraftVersion}
+              initialShowOnlyPuzzles={galleryFilters.showOnlyPuzzles}
+              initialSelectedCategories={galleryFilters.selectedCategories}
+              onFiltersChange={handleGalleryFiltersChange}
+              onOpenColoring={handleOpenColoring}
               onPurchasePuzzle={handlePurchasePuzzle}
               onOpenPuzzle={setActivePuzzle}
               onClose={handleCloseGallery}
@@ -801,6 +1049,7 @@ export default function App() {
                     priority: 1,
                   }
                 );
+                setGalleryFilters(createDefaultGalleryFilters());
                 setShowGallery(true);
               }}
             />
@@ -823,16 +1072,39 @@ export default function App() {
         />
       )}
 
+      {showColoring && (
+        <ColoringModal
+          stars={progress.stars}
+          purchasedColoringKeys={progress.purchasedColoringKeys ?? []}
+          onPurchasePage={handlePurchaseColoringPage}
+          initialPageKey={coloringPageKey}
+          onSelectedPageKeyChange={setColoringPageKey}
+          onClose={handleCloseColoring}
+        />
+      )}
+
       {showGiftAlbum && (
         <GiftAlbumModal
           progress={progress}
+          initialFilter={albumFilter}
+          initialAuthorId={albumAuthorId}
+          onFilterChange={setAlbumFilter}
+          onSelectedAuthorChange={setAlbumAuthorId}
+          onActiveStoryChange={handleAlbumActiveStoryChange}
           onToggleStoryRead={handleToggleStoryRead}
-          onClose={() => setShowGiftAlbum(false)}
+          onClose={() => {
+            setAlbumActiveStoryId(null);
+            setShowGiftAlbum(false);
+          }}
         />
       )}
 
       {showAlphabet && (
-        <AlphabetPlaygroundModal onClose={() => setShowAlphabet(false)} />
+        <AlphabetPlaygroundModal
+          initialTab={alphabetTab}
+          onTabChange={setAlphabetTab}
+          onClose={() => setShowAlphabet(false)}
+        />
       )}
 
       {showAudioSettings && (
@@ -861,7 +1133,22 @@ export default function App() {
           memory={activePuzzleMemory}
           puzzle={activePuzzle}
           onComplete={handleCompletePuzzle}
-          onClose={() => setActivePuzzle(null)}
+          onResolvedPieceCount={handleResolvedPuzzlePieceCount}
+          onClose={() => {
+            setActivePuzzle(null);
+            setPuzzleDraftVersion((v) => v + 1);
+          }}
+        />
+      )}
+
+      {standaloneStory && (
+        <StoryReaderModal
+          story={standaloneStory}
+          isRead={progress.readStoryIds.includes(standaloneStory.id)}
+          onToggleRead={handleToggleStoryRead}
+          returnShortLabel="На галявину"
+          returnFullLabel="Повернутися на галявину"
+          onClose={() => setStandaloneStory(null)}
         />
       )}
 

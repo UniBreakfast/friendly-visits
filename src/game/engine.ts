@@ -134,6 +134,7 @@ export interface PlayerProgress {
   readStoryIds: string[];
   unlockedMemoryIds: string[];
   purchasedPuzzles: PurchasedPuzzle[];
+  purchasedColoringKeys?: string[];
   uiScale: UiScaleOption;
   taskSettings: TaskSettings;
   seenIntroductionKeys?: string[];
@@ -345,6 +346,7 @@ export function createInitialProgress(
     readStoryIds: [],
     unlockedMemoryIds: [],
     purchasedPuzzles: [],
+    purchasedColoringKeys: [],
     uiScale: 'auto',
     taskSettings: createDefaultTaskSettings(),
     seenIntroductionKeys: [],
@@ -2236,7 +2238,8 @@ export function recordSecretUnlockScaleTap(
 export function unlockAllAnimalsAndStories(
   progress: PlayerProgress,
   allStoryIds: readonly string[],
-  now: number = Date.now()
+  now: number = Date.now(),
+  allColoringKeys?: readonly string[]
 ): PlayerProgress {
   const minVisitsForAllAnimals = getUnlockThresholdForPosition(ANIMALS.length - 1);
   const visitsCompleted = Math.max(progress.visitsCompleted, minVisitsForAllAnimals);
@@ -2326,6 +2329,9 @@ export function unlockAllAnimalsAndStories(
     giftShelf: [...progress.giftShelf, ...addedGifts],
     readStoryIds,
     unlockedMemoryIds: unlockMemoryIds(progress.unlockedMemoryIds, getAllMemoryIds()),
+    purchasedColoringKeys: allColoringKeys
+      ? Array.from(new Set([...(progress.purchasedColoringKeys ?? []), ...allColoringKeys]))
+      : (progress.purchasedColoringKeys ?? []),
   };
 }
 

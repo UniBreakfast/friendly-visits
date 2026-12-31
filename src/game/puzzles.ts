@@ -80,6 +80,7 @@ export interface PurchasedPuzzle {
   completedCount: number;
   cutSeed?: string;
   cutStyle?: PuzzleCutStyle;
+  actualPieces?: number;
 }
 
 export function makeCottageMemoryId(animalId: AnimalId): string {
@@ -437,6 +438,11 @@ export function normalizePurchasedPuzzles(saved: unknown): PurchasedPuzzle[] {
         ? { cutSeed: raw.cutSeed }
         : {}),
       ...(cutStyle !== 'classic' ? { cutStyle } : {}),
+      ...(typeof raw.actualPieces === 'number' &&
+      Number.isInteger(raw.actualPieces) &&
+      raw.actualPieces > 0
+        ? { actualPieces: raw.actualPieces }
+        : {}),
     });
   }
   return out;
@@ -519,12 +525,64 @@ export function tryPurchasePuzzle(
     cutSeed: cutSeed && cutSeed.trim().length > 0 ? cutSeed : generatePuzzleCutSeed(id, now),
     ...(normalizedCutStyle !== 'classic' ? { cutStyle: normalizedCutStyle } : {}),
   };
+  if (normalizedCutStyle !== 'classic') {
+    puzzle.actualPieces = getExactPuzzlePieceCount(puzzle);
+  }
   return {
     ok: true,
     puzzle,
     nextStars: stars - cost,
     nextPurchasedPuzzles: [puzzle, ...purchasedPuzzles],
   };
+}
+
+export function getExactPuzzlePieceCount(
+  puzzle: Pick<
+    PurchasedPuzzle,
+    'id' | 'memoryId' | 'pieces' | 'cutStyle' | 'cutSeed' | 'actualPieces'
+  >
+): number {
+  if (
+    typeof puzzle.actualPieces === 'number' &&
+    Number.isInteger(puzzle.actualPieces) &&
+    puzzle.actualPieces > 0
+  ) {
+    return puzzle.actualPieces;
+  }
+  const cutStyle: PuzzleCutStyle = puzzle.cutStyle ?? 'classic';
+  if (cutStyle !== 'circles' && cutStyle !== 'triangles') {
+    return puzzle.pieces;
+  }
+  const memory = getMemoryItemById(puzzle.memoryId);
+  const w = 400;
+  const h = memory?.aspect === 'landscape' ? 300 : 400;
+  const seed = puzzle.cutSeed ?? puzzle.id;
+  if (cutStyle === 'circles') {
+    return generateCirclePuzzleLayout(w, h, puzzle.pieces, seed).pieces.length;
+  }
+  return generateTrianglePuzzleLayout(
+    w,
+    h,
+    getTriangleLineCountForPieces(puzzle.pieces),
+    seed
+  ).pieces.length;
+}
+
+export function setPuzzleActualPieces(
+  purchasedPuzzles: readonly PurchasedPuzzle[],
+  puzzleId: string,
+  actualPieces: number
+): PurchasedPuzzle[] {
+  if (!Number.isInteger(actualPieces) || actualPieces <= 0) {
+    return purchasedPuzzles as PurchasedPuzzle[];
+  }
+  let changed = false;
+  const next = purchasedPuzzles.map((p) => {
+    if (p.id !== puzzleId || p.actualPieces === actualPieces) return p;
+    changed = true;
+    return { ...p, actualPieces };
+  });
+  return changed ? next : (purchasedPuzzles as PurchasedPuzzle[]);
 }
 
 export function incrementPuzzleCompleted(

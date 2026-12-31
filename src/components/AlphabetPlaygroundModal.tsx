@@ -13,6 +13,8 @@ import { useMinWidth } from '../utils/useMinWidth';
 import { AlphabetIllustration, CountingObjectThumb } from './StoryIcons';
 
 interface AlphabetPlaygroundModalProps {
+  initialTab?: 'letters' | 'numbers';
+  onTabChange?: (tab: 'letters' | 'numbers') => void;
   onClose: () => void;
 }
 
@@ -51,8 +53,83 @@ function pickIllustrationSizeClass(
   return match ? match.className : 'w-20 h-20';
 }
 
-export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProps) {
-  const [tab, setTab] = React.useState<'letters' | 'numbers'>('letters');
+const NUMBER_THUMB_TIERS = [
+  { px: 80, className: 'w-20 h-20' },
+  { px: 72, className: 'w-[4.5rem] h-[4.5rem]' },
+  { px: 64, className: 'w-16 h-16' },
+  { px: 56, className: 'w-14 h-14' },
+  { px: 48, className: 'w-12 h-12' },
+] as const;
+
+interface NumberVisualLayout {
+  thumbClassName: string;
+  singleGroupMaxPerRow: number;
+  additionGroupMaxPerRow: number;
+  additionSingleRow: boolean;
+}
+
+function computeNumberVisualLayout(
+  availableWidth: number,
+  isWide: boolean,
+  variant: NumberIllustration['variant'],
+  firstCount: number,
+  secondCount: number
+): NumberVisualLayout {
+  const totalItems =
+    variant === 'simple' ? Math.max(1, firstCount) : Math.max(1, firstCount + secondCount);
+
+  if (!isWide) {
+    return {
+      thumbClassName: 'w-10 h-10',
+      singleGroupMaxPerRow: 5,
+      additionGroupMaxPerRow: 4,
+      additionSingleRow: false,
+    };
+  }
+
+  if (availableWidth <= 0) {
+    return {
+      thumbClassName: 'w-12 h-12',
+      singleGroupMaxPerRow: 6,
+      additionGroupMaxPerRow: 5,
+      additionSingleRow: false,
+    };
+  }
+
+  const gapPx = 8;
+  const plusExtraPx = variant === 'addition' ? 52 : 0;
+  const usableWidth = Math.max(0, availableWidth - 8);
+  const gapsCount =
+    variant === 'addition' ? Math.max(0, totalItems - 2) : Math.max(0, totalItems - 1);
+
+  for (const tier of NUMBER_THUMB_TIERS) {
+    const neededWidth = totalItems * tier.px + gapsCount * gapPx + plusExtraPx;
+    if (neededWidth <= usableWidth) {
+      return {
+        thumbClassName: tier.className,
+        singleGroupMaxPerRow: totalItems,
+        additionGroupMaxPerRow: Math.max(firstCount, secondCount, 1),
+        additionSingleRow: true,
+      };
+    }
+  }
+
+  const fallbackThumbPx = 48;
+  const fitCount = Math.max(4, Math.floor((usableWidth + gapPx) / (fallbackThumbPx + gapPx)));
+  return {
+    thumbClassName: 'w-12 h-12',
+    singleGroupMaxPerRow: Math.min(totalItems, fitCount),
+    additionGroupMaxPerRow: Math.max(3, Math.floor((fitCount - 1) / 2)),
+    additionSingleRow: false,
+  };
+}
+
+export function AlphabetPlaygroundModal({
+  initialTab = 'letters',
+  onTabChange,
+  onClose,
+}: AlphabetPlaygroundModalProps) {
+  const [tab, setTab] = React.useState<'letters' | 'numbers'>(initialTab);
   const [selectedLetter, setSelectedLetter] = React.useState(UKRAINIAN_ALPHABET[0]);
   const [variantByLetter, setVariantByLetter] = React.useState<Record<string, number>>(() => ({
     [UKRAINIAN_ALPHABET[0].letter]: 0,
@@ -62,8 +139,6 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
     createNumberIllustration(3)
   );
   const isWide = useMinWidth(640);
-  const singleGroupMaxPerRow = isWide ? 6 : 5;
-  const additionGroupMaxPerRow = isWide ? 5 : 4;
 
   const overlayRef = React.useRef<HTMLDivElement | null>(null);
   const dialogRef = React.useRef<HTMLDivElement | null>(null);
@@ -74,7 +149,44 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
   const listenButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const lettersScrollRef = React.useRef<HTMLDivElement | null>(null);
   const lettersGridRef = React.useRef<HTMLDivElement | null>(null);
+  const numberVisualAreaRef = React.useRef<HTMLDivElement | null>(null);
   const [letterImageClass, setLetterImageClass] = React.useState('w-20 h-20');
+  const [numberVisualWidth, setNumberVisualWidth] = React.useState<number>(0);
+
+  React.useLayoutEffect(() => {
+    if (tab !== 'numbers') return;
+    const el = numberVisualAreaRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      setNumberVisualWidth(el.clientWidth);
+    };
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    window.addEventListener('resize', updateWidth);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateWidth);
+    };
+  }, [tab]);
+
+  const numberLayout = React.useMemo(
+    () =>
+      computeNumberVisualLayout(
+        numberVisualWidth,
+        isWide,
+        numberVisual.variant,
+        numberVisual.firstGroupCount,
+        numberVisual.secondGroupCount
+      ),
+    [
+      numberVisualWidth,
+      isWide,
+      numberVisual.variant,
+      numberVisual.firstGroupCount,
+      numberVisual.secondGroupCount,
+    ]
+  );
 
   React.useLayoutEffect(() => {
     if (tab !== 'letters' || !isWide) {
@@ -98,12 +210,13 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
 
       const remPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
 
-      // Measure true maximum dialog body height allowed by the viewport (since the dialog uses max-h-[92dvh]).
+      // Measure true maximum container height allowed by the full-screen viewport.
       const overlayStyle = window.getComputedStyle(overlayEl);
       const overlayPadY =
         (parseFloat(overlayStyle.paddingTop) || 0) + (parseFloat(overlayStyle.paddingBottom) || 0);
       const dialogStyle = window.getComputedStyle(dialogEl);
-      const dialogMaxH = parseFloat(dialogStyle.maxHeight) || overlayEl.clientHeight * 0.92;
+      const rawMaxH = parseFloat(dialogStyle.maxHeight);
+      const dialogMaxH = Number.isFinite(rawMaxH) ? rawMaxH : overlayEl.clientHeight;
       const dialogBorderY =
         (parseFloat(dialogStyle.borderTopWidth) || 0) +
         (parseFloat(dialogStyle.borderBottomWidth) || 0);
@@ -190,9 +303,15 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
     }
   };
 
+  const handleSwitchToLetters = () => {
+    setTab('letters');
+    onTabChange?.('letters');
+  };
+
   const handleSwitchToNumbers = () => {
     setTab('numbers');
     setNumberVisual(createNumberIllustration(selectedNumber));
+    onTabChange?.('numbers');
   };
 
   const visualDescription = numberVisual.expression
@@ -205,51 +324,53 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
       role="dialog"
       aria-modal="true"
       aria-labelledby="alphabet-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#3B281E]/55 p-2.5 sm:p-4"
+      className="fixed inset-0 z-50 h-[100dvh] w-full flex flex-col bg-[#FFF9EE] overflow-hidden"
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-4xl max-h-[94dvh] sm:max-h-[92dvh] rounded-3xl bg-[#FFF9EE] border-4 border-[#3B281E] shadow-xl flex flex-col overflow-hidden animate-pop-celebrate"
+        className="w-full h-full flex flex-col overflow-hidden bg-[#FFF9EE]"
       >
         {/* Header */}
         <div
           ref={headerRef}
-          className="shrink-0 flex flex-wrap items-center justify-between gap-2 sm:gap-3 px-4 py-2.5 sm:px-6 sm:py-3.5 border-b-2 border-[#3B281E]/15 bg-[#F8EEDB]"
+          className="shrink-0 border-b-2 border-[#3B281E]/15 bg-[#F8EEDB] px-4 py-2.5 sm:px-6 sm:py-3.5"
         >
-          <h2 id="alphabet-title" className="font-display text-lg sm:text-2xl lg:text-3xl font-bold text-[#3B281E]">
-            Дзвінка Абетка та Цифри
-          </h2>
+          <div className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <h2 id="alphabet-title" className="font-display text-lg sm:text-2xl lg:text-3xl font-bold text-[#3B281E]">
+              Дзвінка Абетка та Цифри
+            </h2>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#EFE6D2]">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#EFE6D2]">
+                <button
+                  type="button"
+                  onClick={handleSwitchToLetters}
+                  className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-base font-extrabold cursor-pointer ${
+                    tab === 'letters' ? 'bg-[#2D6A4F] text-white shadow-sm' : 'text-[#3B281E]'
+                  }`}
+                >
+                  Літери (33)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSwitchToNumbers}
+                  className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-base font-extrabold cursor-pointer ${
+                    tab === 'numbers' ? 'bg-[#2D6A4F] text-white shadow-sm' : 'text-[#3B281E]'
+                  }`}
+                >
+                  Цифри (1–10)
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setTab('letters')}
-                className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-base font-extrabold cursor-pointer ${
-                  tab === 'letters' ? 'bg-[#2D6A4F] text-white shadow-sm' : 'text-[#3B281E]'
-                }`}
+                onClick={onClose}
+                aria-label="Закрити абетку"
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] hover:bg-[#FCEEE9] cursor-pointer"
               >
-                Літери (33)
-              </button>
-              <button
-                type="button"
-                onClick={handleSwitchToNumbers}
-                className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-base font-extrabold cursor-pointer ${
-                  tab === 'numbers' ? 'bg-[#2D6A4F] text-white shadow-sm' : 'text-[#3B281E]'
-                }`}
-              >
-                Цифри (1–10)
+                <X className="w-5 h-5 sm:w-6 sm:h-6" />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Закрити абетку"
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border-2 border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] hover:bg-[#FCEEE9] cursor-pointer"
-            >
-              <X className="w-5 h-5 sm:w-6 sm:h-6" />
-            </button>
           </div>
         </div>
 
@@ -265,7 +386,7 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
                 <div
                   ref={spotlightCardRef}
                   data-testid="letter-spotlight"
-                  className="rounded-2xl bg-white border-2 border-[#3B281E]/15 p-3 sm:p-4 flex items-center justify-between gap-2.5 sm:gap-6"
+                  className="max-w-6xl w-full mx-auto rounded-2xl bg-white border-2 border-[#3B281E]/15 p-3 sm:p-4 flex items-center justify-between gap-2.5 sm:gap-6"
                 >
                   <div className="flex items-center gap-3 sm:gap-5 min-w-0 flex-1">
                     <div
@@ -318,7 +439,7 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
                 data-testid="alphabet-letters-scroll"
                 className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3.5 sm:px-6 sm:py-5"
               >
-                <div ref={lettersGridRef} className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-9 gap-2.5">
+                <div ref={lettersGridRef} className="max-w-6xl w-full mx-auto grid grid-cols-5 sm:grid-cols-7 md:grid-cols-9 gap-2.5">
                   {UKRAINIAN_ALPHABET.map((item, idx) => {
                     const isActive = item.letter === selectedLetter.letter;
                     return (
@@ -344,12 +465,12 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
             <>
               {/* Pinned Active Number Spotlight */}
               <div className="shrink-0 max-h-[34dvh] overflow-y-auto px-3.5 py-2.5 sm:px-6 sm:py-4 border-b border-[#3B281E]/12 bg-[#FFF9EE]">
-                <div className="rounded-2xl bg-white border-2 border-[#3B281E]/15 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+                <div className="max-w-6xl w-full mx-auto rounded-2xl bg-white border-2 border-[#3B281E]/15 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
                   <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 flex-1 min-w-[13.75rem]">
                     <div className="w-14 h-14 sm:w-20 sm:h-20 shrink-0 rounded-2xl bg-[#EBF6FA] border-2 border-[#3A86A8] flex items-center justify-center font-display text-3xl sm:text-5xl font-bold text-[#3B281E] tabular-nums">
                       {selectedNumber}
                     </div>
-                    <div className="flex-1 min-w-0">
+                    <div ref={numberVisualAreaRef} className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-baseline gap-2.5">
                         <div className="font-display text-xl sm:text-3xl font-bold text-[#3B281E]">
                           {NUMBER_WORDS[selectedNumber]}
@@ -374,14 +495,14 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
                           <div className="flex flex-col items-center gap-2">
                             {splitIntoBalancedRows(
                               Array.from({ length: numberVisual.firstGroupCount }, (_, i) => i),
-                              singleGroupMaxPerRow
+                              numberLayout.singleGroupMaxPerRow
                             ).map((row, rowIdx) => (
                               <div key={`sr-${rowIdx}`} data-row-index={rowIdx} className="flex items-center justify-center gap-2">
                                 {row.map((i) => (
                                   <CountingObjectThumb
                                     key={`s-${i}`}
                                     item={numberVisual.firstItem}
-                                    className="w-10 h-10 sm:w-12 sm:h-12 md:w-13 md:h-13"
+                                    className={numberLayout.thumbClassName}
                                   />
                                 ))}
                               </div>
@@ -390,37 +511,51 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
                         )}
 
                         {numberVisual.variant === 'addition' && numberVisual.secondItem && (
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div
+                            className={`flex items-center gap-2 ${
+                              numberLayout.additionSingleRow ? 'flex-nowrap' : 'flex-wrap'
+                            }`}
+                          >
                             <div className="flex flex-col items-center gap-1.5">
                               {splitIntoBalancedRows(
                                 Array.from({ length: numberVisual.firstGroupCount }, (_, i) => i),
-                                additionGroupMaxPerRow
+                                numberLayout.additionGroupMaxPerRow
                               ).map((row, rowIdx) => (
-                                <div key={`a1r-${rowIdx}`} className="flex items-center justify-center gap-1.5">
+                                <div
+                                  key={`a1r-${rowIdx}`}
+                                  className={`flex items-center justify-center ${
+                                    numberLayout.additionSingleRow ? 'gap-2' : 'gap-1.5'
+                                  }`}
+                                >
                                   {row.map((i) => (
                                     <CountingObjectThumb
                                       key={`a1-${i}`}
                                       item={numberVisual.firstItem}
-                                      className="w-10 h-10 sm:w-12 sm:h-12 md:w-13 md:h-13"
+                                      className={numberLayout.thumbClassName}
                                     />
                                   ))}
                                 </div>
                               ))}
                             </div>
-                            <span className="font-display text-2xl font-bold text-[#2D6A4F] px-1 select-none">
+                            <span className="font-display text-2xl sm:text-3xl font-bold text-[#2D6A4F] px-1 select-none shrink-0">
                               +
                             </span>
                             <div className="flex flex-col items-center gap-1.5">
                               {splitIntoBalancedRows(
                                 Array.from({ length: numberVisual.secondGroupCount }, (_, i) => i),
-                                additionGroupMaxPerRow
+                                numberLayout.additionGroupMaxPerRow
                               ).map((row, rowIdx) => (
-                                <div key={`a2r-${rowIdx}`} className="flex items-center justify-center gap-1.5">
+                                <div
+                                  key={`a2r-${rowIdx}`}
+                                  className={`flex items-center justify-center ${
+                                    numberLayout.additionSingleRow ? 'gap-2' : 'gap-1.5'
+                                  }`}
+                                >
                                   {row.map((i) => (
                                     <CountingObjectThumb
                                       key={`a2-${i}`}
                                       item={numberVisual.secondItem!}
-                                      className="w-10 h-10 sm:w-12 sm:h-12 md:w-13 md:h-13"
+                                      className={numberLayout.thumbClassName}
                                     />
                                   ))}
                                 </div>
@@ -442,7 +577,7 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
                                   i,
                                 })),
                               ],
-                              singleGroupMaxPerRow
+                              numberLayout.singleGroupMaxPerRow
                             ).map((row, rowIdx) => (
                               <div key={`subr-${rowIdx}`} data-row-index={rowIdx} className="flex items-center justify-center gap-2">
                                 {row.map((entry) =>
@@ -450,7 +585,7 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
                                     <CountingObjectThumb
                                       key={`sub-keep-${entry.i}`}
                                       item={numberVisual.firstItem}
-                                      className="w-10 h-10 sm:w-12 sm:h-12 md:w-13 md:h-13"
+                                      className={numberLayout.thumbClassName}
                                     />
                                   ) : (
                                     <span
@@ -461,7 +596,7 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
                                       <CountingObjectThumb
                                         item={numberVisual.firstItem}
                                         dimmed
-                                        className="w-10 h-10 sm:w-12 sm:h-12 md:w-13 md:h-13"
+                                        className={numberLayout.thumbClassName}
                                       />
                                       <svg
                                         viewBox="0 0 40 40"
@@ -515,7 +650,7 @@ export function AlphabetPlaygroundModal({ onClose }: AlphabetPlaygroundModalProp
 
               {/* Scrollable Numbers 1–10 Grid */}
               <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3.5 sm:px-6 sm:py-5">
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="max-w-6xl w-full mx-auto grid grid-cols-2 sm:grid-cols-5 gap-3">
                   {NUMBERS.map((num) => {
                     const isActive = num === selectedNumber;
                     return (

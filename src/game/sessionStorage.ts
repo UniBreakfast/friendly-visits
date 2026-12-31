@@ -355,9 +355,11 @@ function writePuzzleDraftsMap(map: Record<string, PuzzleDraftState>): void {
   }
 }
 
-export function loadPuzzleDraft(puzzleId: string, expectedPieces: number): PuzzleDraftState | null {
-  const map = readPuzzleDraftsMap();
-  const draft = map[puzzleId];
+function normalizePuzzleDraft(
+  puzzleId: string,
+  draft: PuzzleDraftState | undefined,
+  expectedPieces?: number
+): PuzzleDraftState | null {
   if (!draft || draft.puzzleId !== puzzleId) return null;
   if (
     !Number.isFinite(draft.tableW) ||
@@ -371,14 +373,18 @@ export function loadPuzzleDraft(puzzleId: string, expectedPieces: number): Puzzl
   ) {
     return null;
   }
+  if (!Array.isArray(draft.positions) || draft.positions.length === 0) {
+    return null;
+  }
+  const pieceCount = expectedPieces ?? draft.positions.length;
   if (
-    !Array.isArray(draft.positions) ||
-    draft.positions.length !== expectedPieces ||
+    pieceCount <= 0 ||
+    draft.positions.length !== pieceCount ||
     !Array.isArray(draft.groupIds) ||
-    draft.groupIds.length !== expectedPieces ||
+    draft.groupIds.length !== pieceCount ||
     !Array.isArray(draft.groupOrder) ||
     draft.groupOrder.length === 0 ||
-    draft.groupOrder.length > expectedPieces
+    draft.groupOrder.length > pieceCount
   ) {
     return null;
   }
@@ -386,10 +392,10 @@ export function loadPuzzleDraft(puzzleId: string, expectedPieces: number): Puzzl
     (p) => p && typeof p.x === 'number' && Number.isFinite(p.x) && typeof p.y === 'number' && Number.isFinite(p.y)
   );
   const validGroupIds = draft.groupIds.every(
-    (id) => typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < expectedPieces
+    (id) => typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < pieceCount
   );
   const validGroupOrder = draft.groupOrder.every(
-    (id) => typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < expectedPieces
+    (id) => typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < pieceCount
   );
   if (!validPositions || !validGroupIds || !validGroupOrder) {
     return null;
@@ -421,6 +427,16 @@ export function loadPuzzleDraft(puzzleId: string, expectedPieces: number): Puzzl
     showHint: draft.showHint === true,
     updatedAt: typeof draft.updatedAt === 'number' ? draft.updatedAt : Date.now(),
   };
+}
+
+export function loadPuzzleDraft(puzzleId: string, expectedPieces: number): PuzzleDraftState | null {
+  const map = readPuzzleDraftsMap();
+  return normalizePuzzleDraft(puzzleId, map[puzzleId], expectedPieces);
+}
+
+export function loadAnyPuzzleDraft(puzzleId: string): PuzzleDraftState | null {
+  const map = readPuzzleDraftsMap();
+  return normalizePuzzleDraft(puzzleId, map[puzzleId]);
 }
 
 export function savePuzzleDraft(draft: PuzzleDraftState): void {

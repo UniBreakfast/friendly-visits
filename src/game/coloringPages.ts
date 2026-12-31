@@ -1,4 +1,4 @@
-import type { AnimalId } from './data';
+import { type AnimalId, getAnimalById } from './data';
 
 export type ColoringPrimitive =
   | {
@@ -43,11 +43,11 @@ export interface ColoringRegionShadeSpec {
 }
 
 const SHADE_SKIP_RE =
-  /^(bg|ground|nose|tongue|cheek|cheeks-?dot|btn-|.*-button|.*-knot|.*-berry|berry-|hole-|.*-stem|mini-carrot|tag-carrot|tag-leaf|fringe-|lens-|jar-label|beak-mouth|book-star|book-pages|scarf-fringe|vest-placket|cloud-|stream|path|meadow|sky|.*-pane|.*-center|.*-petal|daisy-|poppy-|clover-|rose-|geranium-|.*-flame|.*-knob|keyhole|hinge|stepping-|flagstone-|cobble-|stone-|pebble-|plank-|grass-|leaf-|vine-|ivy-|brow-ivy-|herb-|sprig-|carrot-|apple-|curtain-|smoke-|bluebell-|bell-r-|buttercup-|forget-|fern-|porch-fern|foxglove-|log-end-|handle|door-handle|chimney-stone-|porch-gap|straw-flower-|strawberry-|straw-leaf-|timber-|lantern-glass|lantern-bracket|acorn-wire|acorn-bulb|falling-leaf|roof-leaf|water-leaf|aster-|heather-|mush-spot|bridge-cobble|step-stone-|hang-apple|shrub-|flower-|star-|garland-rose|baluster|wall-moss|rock-moss|tower-ivy|thatch-moss|moss-eave|moss-patch|broom-band|hill-fern-|hill-flower-)/;
+  /^(bg|ground|nose|tongue|cheek|cheeks-?dot|btn-|.*-button|.*-knot|.*-berry|berry-|hole-|.*-stem|mini-carrot|tag-carrot|tag-leaf|fringe-|lens-|jar-label|beak-mouth|book-star|book-pages|scarf-fringe|vest-placket|cloud-|stream|path|meadow|sky|.*-pane|.*-center|.*-petal|daisy-|poppy-|clover-|rose-|geranium-|.*-flame|.*-knob|keyhole|hinge|stepping-|flagstone-|cobble-|stone-|pebble-|plank-|grass-|leaf-|vine-|ivy-|brow-ivy-|herb-|sprig-|carrot-|apple-|curtain-|smoke-|bluebell-|bell-r-|buttercup-|forget-|fern-|porch-fern|foxglove-|lupine-|hydrangea-|lavender-|box-.*-bloom|box-.*-leaves|log-end-|handle|door-handle|chimney-stone-|porch-gap|straw-flower-|strawberry-|straw-leaf-|timber-|lantern-glass|lantern-bracket|acorn-wire|acorn-bulb|falling-leaf|roof-leaf|water-leaf|aster-|heather-|mush-spot|bridge-cobble|step-stone-|hang-apple|shrub-|flower-|star-|garland-rose|baluster|wall-moss|rock-moss|tower-ivy|thatch-moss|moss-eave|moss-patch|broom-band|hill-fern-|hill-flower-|welcome-mat|watering-can-spout|porch-rail-|bee-)/;
 const SHADE_LARGE_RE =
-  /^(head|body|belly|chest|vest|tail|quills|basket|gift-box|jar-body|book-cover|cheese-front|face-disc|thatch|roof-hill|roof-slope-|roof-l-slope|roof-r-slope|roof-main|roof-right-wing|f-roof-slope-l|door-frame|door-panel|door-lower|door-upper|door-interior|door-open|door-arch-stone|wall-main|cabin-wall-|fox-wall-|sq-wall-|l-wall-|tower-wall|turret-wall|dome-main|gable|porch-deck|porch-interior|porch-gable|porch-roof-|tree-l-canopy-|tree-r-canopy-|tree-m-canopy-1|pine-main|pine-far-|pine-mid-|oak-canopy-|maple-canopy-|autumn-canopy-|apple-canopy-|bush-|bridge-deck|oak-trunk-main|stump-main|forest-bg-|bg-forest-|birch-canopy-|stone-wall-|rock-l|hill-slope-|front-stone-wall|upper-wall|patio-main)/;
+  /^(head|body|belly|chest|vest|tail|quills|basket|gift-box|jar-body|book-cover|cheese-front|face-disc|thatch|roof-hill|roof-slope-|roof-l-slope|roof-r-slope|roof-main|roof-right-wing|f-roof-slope-l|door-frame|door-panel|door-lower|door-upper|door-interior|door-open|door-arch-stone|door-main|wall-main|wall-front|wall-side|cabin-wall-|fox-wall-|sq-wall-|l-wall-|tower-wall|turret-wall|dome-main|gable|porch-deck|porch-interior|porch-gable|porch-roof-|tree-l-canopy-|tree-r-canopy-|tree-m-canopy-1|pine-main|pine-far-|pine-mid-|oak-canopy-|maple-canopy-|autumn-canopy-|apple-canopy-|bush-|bridge-deck|oak-trunk-main|stump-main|forest-bg-|bg-forest-|bg-bush-|birch-canopy-|birch-trunk|stone-wall-|rock-l|hill-slope-|hill-far|front-stone-wall|upper-wall|patio-main)/;
 const SHADE_SMALL_RE =
-  /(ear-.*-in|inner-ear|sleeve-|bow-l|bow-r|bow-tail|ribbon-|hoof-|beak$|strap|basket-rim|basket-handle|gift-tag|jar-ribbon|cake-cream|cake-jam|pot-.*-rim|lantern-.*-cap|window-frame|win-.*-frame|win-.*-sill|window-sill|window-lintel|porthole-frame|corbel-|bargeboard|chimney-cap|chimney-pot-|doorstep|porch-step-|porch-beam|porch-post-|post-base-|step-.*-riser|honey-.*-cloth|acorn-cap|cattail-head|pumpkin-stem|wreath-|dormer-.*-roof|sill-pot-|door-jug|door-pot|moon-crescent|dome-rim|dome-slit|balcony-deck|l-awning|awn-bracket|door-brow-arch|bench-top|broom-bristles|pot-geranium|pot-herb|pot-fern|pot-bench|pot-side|log-\d)/;
+  /(ear-.*-in|inner-ear|sleeve-|bow-l|bow-r|bow-tail|ribbon-|hoof-|beak$|strap|basket-rim|basket-handle|basket-body|gift-tag|jar-ribbon|cake-cream|cake-jam|pot-.*-rim|lantern-.*-cap|window-frame|win-.*-frame|win-.*-sill|window-sill|window-lintel|porthole-frame|corbel-|bargeboard|chimney-cap|chimney-pot-|doorstep|porch-step-|porch-beam|porch-post-|post-base-|step-.*-riser|honey-.*-cloth|acorn-cap|cattail-head|pumpkin-stem|wreath-|dormer-.*-roof|sill-pot-|door-jug|door-pot|moon-crescent|dome-rim|dome-slit|balcony-deck|l-awning|awn-bracket|door-brow-arch|bench-top|broom-bristles|pot-geranium|pot-herb|pot-fern|pot-bench|pot-side|pot-l|pot-r|log-\d|shutter-|box-up|box-f|box-side|watering-can-body)/;
 
 /**
  * Returns top-right-lit cel-shading parameters (shadow along left & bottom edges)
@@ -111,8 +111,20 @@ export interface ColoringPageDefinition {
   ownerOverlay?: ColoringOwnerOverlay;
 }
 
+export const ANIMAL_COLORING_STAR_COST = 2;
+export const COTTAGE_COLORING_STAR_COST = 3;
+
 export function getColoringPageKey(page: ColoringPageDefinition): string {
   return page.id ?? page.animalId;
+}
+
+export function getColoringStarCost(page: ColoringPageDefinition): number {
+  return page.kind === 'cottage' ? COTTAGE_COLORING_STAR_COST : ANIMAL_COLORING_STAR_COST;
+}
+
+export function getColoringPageDisplayTitle(page: ColoringPageDefinition): string {
+  const animal = getAnimalById(page.animalId);
+  return page.kind === 'cottage' ? animal.houseName : animal.name;
 }
 
 export interface ColoringPaletteSwatch {
@@ -8124,6 +8136,686 @@ export const COTTAGE_COLORING_PAGES: ReadonlyArray<ColoringPageDefinition> = [
       { shape: p('M 364 286 L 364.5 286 M 375 284 L 375.5 284 M 362 294 L 362.5 294 M 373 292 L 373.5 292 M 384 290 L 384.5 290'), strokeWidth: 1.5, opacity: 0.55, afterRegionId: 'log-end-5' },
     ],
   },
+
+  /* -------------------------------------------------------------------------
+   * ХАТИНКА ОЛЕНЯТКА (cottage-deer) — детальна версія за cottages/deer.webp
+   * (без самого оленятка: воно накладається автоматично з розмальовки оленятка)
+   * ------------------------------------------------------------------------- */
+  {
+    id: 'cottage-deer',
+    kind: 'cottage',
+    animalId: 'deer',
+    title: 'Хатинка оленятка',
+    referenceImageUrl: '/src/assets/images/cottages/deer.webp',
+    viewBox: '0 0 400 400',
+    ownerOverlay: {
+      animalId: 'deer',
+      x: 294,
+      bottomY: 312,
+      scale: 0.295,
+      ownerCenterX: 201,
+      ownerBottomY: 358,
+    },
+    regions: [
+      /* --- 1. SUNLIT SKY, CLOUDS, DISTANT HILLS & SPRUCE/BIRCH TREES --- */
+      {
+        id: 'sky-main',
+        label: 'Ранкове небо',
+        strokeWidth: 0,
+        shape: p('M 0 0 L 400 0 L 400 220 L 0 220 Z'),
+      },
+      {
+        id: 'cloud-l',
+        label: 'Хмарка',
+        strokeWidth: 0.9,
+        shape: p('M 92 64 Q 96 44 118 46 Q 134 26 164 34 Q 186 24 202 44 Q 218 46 218 64 Q 204 76 184 72 Q 160 78 138 72 Q 108 78 92 64 Z'),
+      },
+      {
+        id: 'cloud-r',
+        label: 'Хмарка',
+        strokeWidth: 0.9,
+        shape: p('M 206 96 Q 214 80 232 84 Q 248 72 268 82 Q 288 80 292 98 Q 290 112 272 114 Q 252 122 232 114 Q 210 116 206 96 Z'),
+      },
+
+      /* Distant sunlit forest pines on right */
+      {
+        id: 'pine-far-1',
+        label: 'Дальня ялинка',
+        strokeWidth: 1.0,
+        shape: p('M 282 114 L 268 140 L 276 140 L 260 168 L 270 168 L 254 196 L 310 196 L 294 168 L 304 168 L 288 140 L 296 140 Z'),
+      },
+      {
+        id: 'pine-far-2',
+        label: 'Дальня ялинка',
+        strokeWidth: 1.0,
+        shape: p('M 318 122 L 306 144 L 313 144 L 300 168 L 308 168 L 296 196 L 340 196 L 328 168 L 336 168 L 323 144 L 330 144 Z'),
+      },
+      {
+        id: 'pine-far-3',
+        label: 'Дальня ялинка',
+        strokeWidth: 1.0,
+        shape: p('M 358 128 L 348 148 L 354 148 L 342 172 L 350 172 L 338 196 L 378 196 L 366 172 L 374 172 L 362 148 L 368 148 Z'),
+      },
+      {
+        id: 'pine-far-4',
+        label: 'Дальня ялинка',
+        strokeWidth: 1.0,
+        shape: p('M 388 106 L 378 130 L 384 130 L 372 158 L 380 158 L 368 188 L 400 188 L 400 106 Z'),
+      },
+      /* Soft distant woodland foliage behind the cottage */
+      {
+        id: 'bg-bush-m',
+        label: 'Дальній ліс',
+        strokeWidth: 1.05,
+        shape: p('M 196 112 Q 212 96 232 104 Q 250 96 266 118 Q 278 136 270 168 L 196 168 Z'),
+      },
+      {
+        id: 'bg-forest-r',
+        label: 'Дальні кущі',
+        strokeWidth: 1.05,
+        shape: p('M 244 190 Q 258 164 282 168 Q 298 152 322 166 Q 344 156 364 174 Q 382 162 400 174 L 400 212 L 244 212 Z'),
+      },
+      {
+        id: 'bg-forest-l',
+        label: 'Дальні кущі',
+        strokeWidth: 1.05,
+        shape: p('M 0 120 Q 16 106 32 116 Q 48 102 68 122 L 68 220 L 0 220 Z'),
+      },
+
+      /* Hero oak tree on left */
+      {
+        id: 'tree-l-trunk',
+        label: 'Дуб зліва',
+        strokeWidth: 1.75,
+        shape: p(
+          'M 14 0 L 44 0 C 40 36 42 74 44 108 C 56 96 70 82 88 76 C 72 90 54 112 42 132 C 36 158 34 190 36 226 L 6 226 C 12 184 14 144 10 108 C 6 94 2 84 0 76 L 14 78 C 16 54 16 26 14 0 Z'
+        ),
+      },
+      {
+        id: 'oak-canopy-1',
+        label: 'Крона дерева',
+        strokeWidth: 1.2,
+        shape: p(
+          'M 0 0 L 146 0 Q 146 18 128 24 Q 124 44 106 42 Q 94 60 76 52 Q 62 66 44 60 Q 28 74 12 66 Q 2 70 0 58 Z'
+        ),
+      },
+      {
+        id: 'oak-canopy-2',
+        label: 'Листя зліва',
+        strokeWidth: 1.15,
+        shape: p('M 0 92 Q 16 84 26 98 Q 36 112 22 126 Q 10 136 0 128 Z'),
+      },
+      {
+        id: 'oak-canopy-3',
+        label: 'Листя за хатинкою',
+        strokeWidth: 1.1,
+        shape: p('M 98 62 Q 112 48 128 56 Q 142 50 148 66 Q 146 82 128 84 Q 104 86 98 62 Z'),
+      },
+
+      /* Right framing white birch trunk & overhanging canopy */
+      {
+        id: 'birch-trunk',
+        label: 'Береза справа',
+        strokeWidth: 1.35,
+        shape: p('M 378 0 L 392 0 C 386 64 380 134 374 206 L 362 206 C 368 136 374 64 378 0 Z'),
+      },
+      {
+        id: 'birch-branch',
+        label: 'Гілка справа',
+        strokeWidth: 1.45,
+        shape: p(
+          'M 340 0 L 352 0 C 360 16 376 28 400 32 L 400 44 C 378 40 364 34 352 24 C 344 30 336 34 328 38 C 334 26 338 14 340 0 Z'
+        ),
+      },
+      {
+        id: 'birch-canopy-1',
+        label: 'Листя берези',
+        strokeWidth: 1.15,
+        shape: p(
+          'M 272 0 L 400 0 L 400 72 Q 382 78 368 62 Q 350 68 338 52 Q 320 56 308 38 Q 290 42 280 24 Q 266 18 272 0 Z'
+        ),
+      },
+      {
+        id: 'birch-canopy-2',
+        label: 'Гілка з листям',
+        strokeWidth: 1.1,
+        shape: p('M 308 66 Q 320 52 336 58 Q 352 50 362 66 Q 354 84 334 80 Q 312 84 308 66 Z'),
+      },
+
+      /* Distant sunlit rolling meadow hill */
+      {
+        id: 'hill-far',
+        label: 'Сонячний пагорб',
+        strokeWidth: 1.1,
+        shape: p('M 230 222 C 282 204 342 184 400 176 L 400 256 L 230 256 Z'),
+      },
+
+      /* --- 2. MEADOW & WINDING STEPPING-STONE PATH --- */
+      {
+        id: 'meadow-main',
+        label: 'Квітуча галявина',
+        strokeWidth: 1.25,
+        shape: p('M 0 218 L 400 202 L 400 400 L 0 400 Z'),
+      },
+      {
+        id: 'path-dirt',
+        label: 'Стежка до ганку',
+        strokeWidth: 1.25,
+        shape: p(
+          'M 206 276 L 258 276 C 254 306 228 334 212 362 C 218 378 244 390 278 400 L 106 400 C 102 374 114 348 142 330 C 172 312 198 296 206 276 Z'
+        ),
+      },
+
+      /* --- 3. CHIMNEY & SMOKE --- */
+      {
+        id: 'smoke-plume',
+        label: 'Димок із комина',
+        strokeWidth: 0.95,
+        shape: p('M 84 58 Q 76 44 86 30 Q 86 14 96 0 L 116 0 Q 112 18 104 32 Q 100 48 94 58 Z'),
+      },
+      { id: 'chimney-pot-1', label: 'Труба комина', strokeWidth: 1.1, shape: p('M 81 58 L 89 58 L 89 72 L 81 72 Z') },
+      { id: 'chimney-pot-2', label: 'Труба комина', strokeWidth: 1.1, shape: p('M 91 60 L 98 60 L 98 72 L 91 72 Z') },
+      { id: 'chimney-cap', label: 'Шапка комина', strokeWidth: 1.35, shape: p('M 74 72 L 104 70 L 104 78 L 74 80 Z') },
+      { id: 'chimney-body', label: 'Кам’яний комин', strokeWidth: 1.55, shape: p('M 77 79 L 101 77 L 104 134 L 78 138 Z') },
+
+      /* --- 4. HALF-TIMBERED THATCHED COTTAGE --- */
+      /* Left receding plaster wall + stone plinth */
+      { id: 'wall-side', label: 'Бічна стіна', strokeWidth: 1.8, shape: p('M 46 172 L 106 164 L 106 282 L 46 266 Z') },
+      { id: 'stone-wall-l', label: 'Кам’яний цоколь', strokeWidth: 1.45, shape: p('M 46 244 L 106 254 L 106 282 L 46 266 Z') },
+
+      /* Side window with wooden shutters & flower box */
+      { id: 'win-s-frame', label: 'Рама вікна', strokeWidth: 1.25, shape: p('M 60 198 L 78 196 L 78 232 L 60 232 Z') },
+      { id: 'win-s-pane', label: 'Шибка', strokeWidth: 0.85, shape: p('M 62 201 L 76 199 L 76 229 L 62 229 Z') },
+      { id: 'shutter-s-l', label: 'Віконниця', strokeWidth: 1.05, shape: p('M 52 199 L 60 198 L 60 232 L 52 231 Z') },
+      { id: 'shutter-s-r', label: 'Віконниця', strokeWidth: 1.05, shape: p('M 78 196 L 85 196 L 85 231 L 78 232 Z') },
+      { id: 'box-s-leaves', label: 'Зелень у ящику', strokeWidth: 0.9, shape: p('M 54 228 Q 58 220 66 224 Q 72 218 80 226 L 80 234 L 54 234 Z') },
+      { id: 'box-s-bloom-1', label: 'Квіти', strokeWidth: 0.8, shape: c(61, 226, 2.8) },
+      { id: 'box-s-bloom-2', label: 'Квіти', strokeWidth: 0.8, shape: c(68, 224, 2.8) },
+      { id: 'box-s-bloom-3', label: 'Квіти', strokeWidth: 0.8, shape: c(74, 227, 2.6) },
+      { id: 'box-side', label: 'Ящик для квітів', strokeWidth: 1.05, shape: p('M 55 232 L 80 232 L 79 240 L 56 239 Z') },
+
+      /* Front gable plaster wall + stone plinth */
+      { id: 'wall-front', label: 'Передня стіна хатинки', strokeWidth: 2.0, shape: p('M 102 152 L 166 78 L 236 164 L 236 286 L 102 284 Z') },
+      { id: 'stone-wall-f', label: 'Кам’яний фундамент', strokeWidth: 1.5, shape: p('M 102 254 L 188 258 L 188 286 L 102 284 Z') },
+
+      /* Half-timbering framing beams on front & side walls */
+      { id: 'timber-side-v', label: 'Дерев’яна балка', strokeWidth: 1.15, shape: p('M 46 172 L 52 171 L 52 245 L 46 244 Z') },
+      { id: 'timber-side-top', label: 'Дерев’яна балка', strokeWidth: 1.1, shape: p('M 46 241 L 106 250 L 106 256 L 46 246 Z') },
+      { id: 'timber-corner-l', label: 'Кутова балка', strokeWidth: 1.25, shape: p('M 100 156 L 107 156 L 107 256 L 100 256 Z') },
+      { id: 'timber-mid-h', label: 'Поперечна балка', strokeWidth: 1.2, shape: p('M 102 164 L 228 164 L 228 171 L 102 171 Z') },
+      { id: 'timber-up-h', label: 'Поперечна балка', strokeWidth: 1.15, shape: p('M 124 128 L 204 128 L 204 134 L 124 134 Z') },
+      { id: 'timber-low-h', label: 'Балка цоколю', strokeWidth: 1.2, shape: p('M 102 251 L 188 255 L 188 261 L 102 257 Z') },
+      { id: 'timber-gable-l', label: 'Балка фронтону', strokeWidth: 1.15, shape: p('M 128 128 L 135 128 L 160 88 L 154 85 Z') },
+      { id: 'timber-gable-r', label: 'Балка фронтону', strokeWidth: 1.15, shape: p('M 194 128 L 201 128 L 176 85 L 170 88 Z') },
+      { id: 'timber-f-v1', label: 'Дерев’яна балка', strokeWidth: 1.15, shape: p('M 122 171 L 128 171 L 128 254 L 122 254 Z') },
+      { id: 'timber-f-v2', label: 'Дерев’яна балка', strokeWidth: 1.15, shape: p('M 168 171 L 174 171 L 174 256 L 168 256 Z') },
+
+      /* Upper gable window, shutters & red geranium box */
+      { id: 'win-up-frame', label: 'Рама верхнього вікна', strokeWidth: 1.35, shape: r(154, 114, 28, 30, 1) },
+      { id: 'win-up-pane-1', label: 'Шибка', strokeWidth: 0.85, shape: r(157, 117, 10, 22, 0.5) },
+      { id: 'win-up-pane-2', label: 'Шибка', strokeWidth: 0.85, shape: r(169, 117, 10, 22, 0.5) },
+      { id: 'shutter-up-l', label: 'Віконниця', strokeWidth: 1.15, shape: r(142, 114, 12, 29, 1) },
+      { id: 'shutter-up-r', label: 'Віконниця', strokeWidth: 1.15, shape: r(182, 114, 12, 29, 1) },
+      {
+        id: 'box-up-leaves',
+        label: 'Листя у ящику',
+        strokeWidth: 0.95,
+        shape: p('M 142 142 Q 148 134 156 138 Q 166 132 176 138 Q 186 134 192 142 Q 194 150 184 152 Q 174 156 164 152 Q 152 156 142 150 Z'),
+      },
+      { id: 'box-up-bloom-1', label: 'Червона квітка', strokeWidth: 0.8, shape: c(153, 140, 3.0) },
+      { id: 'box-up-bloom-2', label: 'Червона квітка', strokeWidth: 0.8, shape: c(162, 138, 3.2) },
+      { id: 'box-up-bloom-3', label: 'Червона квітка', strokeWidth: 0.8, shape: c(172, 139, 3.2) },
+      { id: 'box-up-bloom-4', label: 'Червона квітка', strokeWidth: 0.8, shape: c(181, 141, 2.8) },
+      { id: 'box-up', label: 'Ящик для квітів', strokeWidth: 1.1, shape: p('M 145 144 L 190 144 L 188 153 L 147 153 Z') },
+
+      /* Lower front window, wooden shutters & flower box */
+      { id: 'win-f-frame', label: 'Рама вікна', strokeWidth: 1.45, shape: r(132, 198, 32, 34, 1) },
+      { id: 'win-f-pane-1', label: 'Шибка', strokeWidth: 0.9, shape: r(135, 201, 12, 27, 0.5) },
+      { id: 'win-f-pane-2', label: 'Шибка', strokeWidth: 0.9, shape: r(149, 201, 12, 27, 0.5) },
+      { id: 'shutter-f-l', label: 'Віконниця', strokeWidth: 1.2, shape: r(118, 198, 14, 34, 1) },
+      { id: 'shutter-f-r', label: 'Віконниця', strokeWidth: 1.2, shape: r(164, 198, 14, 34, 1) },
+      {
+        id: 'box-f-leaves',
+        label: 'Листя у ящику',
+        strokeWidth: 0.95,
+        shape: p('M 122 230 Q 130 220 140 226 Q 148 218 158 226 Q 168 220 174 230 Q 174 240 162 242 Q 148 246 134 242 Q 120 240 122 230 Z'),
+      },
+      { id: 'box-f-bloom-1', label: 'Червона квітка', strokeWidth: 0.8, shape: c(134, 228, 3.2) },
+      { id: 'box-f-bloom-2', label: 'Червона квітка', strokeWidth: 0.8, shape: c(144, 226, 3.4) },
+      { id: 'box-f-bloom-3', label: 'Червона квітка', strokeWidth: 0.8, shape: c(154, 227, 3.2) },
+      { id: 'box-f-bloom-4', label: 'Червона квітка', strokeWidth: 0.8, shape: c(163, 229, 3.0) },
+      { id: 'box-f', label: 'Ящик для квітів', strokeWidth: 1.15, shape: p('M 124 233 L 172 233 L 170 244 L 126 244 Z') },
+
+      /* Solid golden thatched roof sloping steeply both sides (zero sky gaps) */
+      {
+        id: 'roof-l-slope',
+        label: 'Солом’яний дах',
+        strokeWidth: 2.15,
+        shape: p('M 20 184 C 48 140 88 94 164 56 L 174 68 L 106 168 L 46 184 Q 32 192 20 184 Z'),
+      },
+      {
+        id: 'roof-r-slope',
+        label: 'Солом’яний дах',
+        strokeWidth: 2.0,
+        shape: p('M 164 56 L 174 58 C 216 96 248 134 274 172 Q 264 184 252 178 L 226 172 L 166 72 Z'),
+      },
+      {
+        id: 'thatch-front-l',
+        label: 'Схил стріхи',
+        strokeWidth: 1.85,
+        shape: p('M 94 166 C 118 128 142 94 164 56 L 170 72 C 148 106 126 138 108 172 Q 98 174 94 166 Z'),
+      },
+      {
+        id: 'thatch-front-r',
+        label: 'Схил стріхи',
+        strokeWidth: 1.85,
+        shape: p('M 164 56 L 172 56 C 194 94 218 128 242 168 Q 236 176 226 172 C 206 138 186 106 168 72 Z'),
+      },
+
+      /* Climbing pink roses hugging the left corner beam & lower thatch edge */
+      {
+        id: 'rose-leaves-1',
+        label: 'Листя троянд',
+        strokeWidth: 0.9,
+        shape: p('M 84 242 Q 78 232 88 228 Q 92 218 102 222 Q 112 224 108 236 Q 100 248 84 242 Z'),
+      },
+      {
+        id: 'rose-leaves-2',
+        label: 'Листя троянд',
+        strokeWidth: 0.9,
+        shape: p('M 88 212 Q 84 200 94 196 Q 102 186 112 194 Q 122 192 120 204 Q 114 216 98 214 Z'),
+      },
+      {
+        id: 'rose-leaves-3',
+        label: 'Листя троянд',
+        strokeWidth: 0.9,
+        shape: p('M 102 182 Q 98 170 110 166 Q 118 158 128 166 Q 140 164 140 176 Q 130 186 112 184 Z'),
+      },
+      { id: 'rose-bloom-1', label: 'Троянда', strokeWidth: 0.85, shape: c(92, 236, 4.0) },
+      { id: 'rose-bloom-2', label: 'Троянда', strokeWidth: 0.85, shape: c(102, 226, 3.8) },
+      { id: 'rose-bloom-3', label: 'Троянда', strokeWidth: 0.85, shape: c(94, 204, 4.0) },
+      { id: 'rose-bloom-4', label: 'Троянда', strokeWidth: 0.85, shape: c(109, 198, 4.2) },
+      { id: 'rose-bloom-5', label: 'Троянда', strokeWidth: 0.85, shape: c(116, 174, 3.8) },
+      { id: 'rose-bloom-6', label: 'Троянда', strokeWidth: 0.85, shape: c(131, 171, 3.6) },
+      { id: 'rose-bloom-7', label: 'Троянда', strokeWidth: 0.85, shape: c(109, 168, 3.4) },
+
+      /* --- 5. THATCHED FRONT PORCH, ARCHED DOOR, LANTERN & PROPS --- */
+      { id: 'porch-interior', label: 'Стіна всередині ганку', strokeWidth: 1.5, shape: p('M 188 194 L 246 194 L 246 278 L 188 278 Z') },
+      {
+        id: 'door-frame',
+        label: 'Дверна арка',
+        strokeWidth: 1.5,
+        shape: p('M 200 274 L 200 214 Q 216 196 232 214 L 232 274 Z'),
+      },
+      {
+        id: 'door-main',
+        label: 'Дерев’яні двері',
+        strokeWidth: 1.45,
+        shape: p('M 204 274 L 204 218 Q 216 202 228 218 L 228 274 Z'),
+      },
+      { id: 'door-win-pane', label: 'Віконце дверей', strokeWidth: 0.85, shape: p('M 212 222 L 220 222 L 220 236 L 212 236 Z') },
+
+      /* Porch side railings & carved timber posts */
+      { id: 'porch-rail-l', label: 'Бильця ганку', strokeWidth: 1.15, shape: p('M 188 248 L 200 248 L 200 274 L 188 274 Z') },
+      { id: 'porch-rail-r', label: 'Бильця ганку', strokeWidth: 1.15, shape: p('M 232 248 L 248 248 L 248 274 L 232 274 Z') },
+      { id: 'porch-post-l', label: 'Стовп ганку', strokeWidth: 1.5, shape: p('M 182 198 L 190 198 L 190 278 L 182 278 Z') },
+      { id: 'porch-post-r', label: 'Стовп ганку', strokeWidth: 1.5, shape: p('M 244 198 L 252 198 L 252 278 L 244 278 Z') },
+
+      /* Half-timbered porch gable & thatched canopy */
+      { id: 'porch-gable', label: 'Фронтон ганку', strokeWidth: 1.7, shape: p('M 182 196 L 218 158 L 254 196 Z') },
+      { id: 'porch-beam-h', label: 'Балка ганку', strokeWidth: 1.3, shape: p('M 178 192 L 258 192 L 258 200 L 178 200 Z') },
+      { id: 'timber-porch-c', label: 'Балка фронтону', strokeWidth: 1.1, shape: p('M 215 162 L 221 162 L 221 192 L 215 192 Z') },
+      { id: 'timber-porch-l', label: 'Балка фронтону', strokeWidth: 1.05, shape: p('M 196 178 L 216 191 L 211 194 L 191 181 Z') },
+      { id: 'timber-porch-r', label: 'Балка фронтону', strokeWidth: 1.05, shape: p('M 240 178 L 220 191 L 225 194 L 245 181 Z') },
+      {
+        id: 'porch-roof-l',
+        label: 'Дашок ганку',
+        strokeWidth: 1.85,
+        shape: p('M 170 192 C 186 174 202 158 218 144 L 220 158 C 204 172 190 186 178 200 Z'),
+      },
+      {
+        id: 'porch-roof-r',
+        label: 'Дашок ганку',
+        strokeWidth: 1.85,
+        shape: p('M 218 144 C 234 158 250 174 266 192 L 256 200 C 244 186 232 172 218 158 Z'),
+      },
+
+      /* Hanging wrought-iron lantern on left wall */
+      { id: 'lantern-cap', label: 'Дашок ліхтарика', strokeWidth: 1.05, shape: p('M 174 218 L 180 212 L 186 218 Z') },
+      { id: 'lantern-glass', label: 'Світло ліхтарика', strokeWidth: 0.95, shape: p('M 176 218 L 184 218 L 183 228 L 177 228 Z') },
+      { id: 'lantern-base', label: 'Дно ліхтарика', strokeWidth: 0.9, shape: p('M 177 228 L 183 228 L 181 232 L 179 232 Z') },
+
+      /* Doorstep, welcome mat, potted plants, watering can & basket */
+      { id: 'doorstep', label: 'Поріг ганку', strokeWidth: 1.35, shape: p('M 186 272 L 256 272 L 256 280 L 186 280 Z') },
+      { id: 'welcome-mat', label: 'Килимок', strokeWidth: 1.15, shape: p('M 210 278 L 256 278 L 260 288 L 204 288 Z') },
+
+      { id: 'pot-l-leaves', label: 'Квіти в горщику', strokeWidth: 0.9, shape: p('M 178 274 Q 176 264 184 266 Q 190 258 196 266 Q 204 264 200 274 Z') },
+      { id: 'pot-l-bloom', label: 'Квіточка', strokeWidth: 0.8, shape: c(190, 266, 3.0) },
+      { id: 'pot-l', label: 'Горщик', strokeWidth: 1.15, shape: p('M 182 276 L 198 276 L 196 290 L 184 290 Z') },
+      { id: 'pot-l-rim', label: 'Обідок горщика', strokeWidth: 1.0, shape: r(180, 273, 20, 4, 1) },
+
+      { id: 'pot-r-leaves', label: 'Квіти в горщику', strokeWidth: 0.9, shape: p('M 232 262 Q 230 252 238 254 Q 244 248 250 256 Q 256 254 252 264 Z') },
+      { id: 'pot-r-bloom', label: 'Квіточка', strokeWidth: 0.8, shape: c(242, 256, 2.8) },
+      { id: 'pot-r', label: 'Горщик', strokeWidth: 1.1, shape: p('M 235 264 L 249 264 L 247 276 L 237 276 Z') },
+      { id: 'pot-r-rim', label: 'Обідок горщика', strokeWidth: 0.95, shape: r(233, 261, 18, 3.5, 1) },
+
+      /* Cute blue-grey watering can on grass left of steps */
+      { id: 'watering-can-spout', label: 'Носик лійки', strokeWidth: 1.05, shape: p('M 156 286 L 144 274 L 147 271 L 158 282 Z') },
+      { id: 'watering-can-body', label: 'Лійка', strokeWidth: 1.2, shape: p('M 155 276 L 171 276 L 173 292 L 153 292 Z') },
+
+      /* Wicker basket resting beside porch right */
+      { id: 'basket-body', label: 'Кошик', strokeWidth: 1.15, shape: p('M 252 270 Q 252 284 263 284 Q 274 284 274 270 Z') },
+
+      /* --- 6. STEPPING STONES --- */
+      { id: 'step-stone-1', label: 'Камінець', strokeWidth: 0.95, shape: e(222, 294, 8, 2.8) },
+      { id: 'step-stone-2', label: 'Камінець', strokeWidth: 0.95, shape: e(238, 296, 8.5, 3.0) },
+      { id: 'step-stone-3', label: 'Камінець', strokeWidth: 0.95, shape: e(216, 304, 10, 3.2) },
+      { id: 'step-stone-4', label: 'Камінець', strokeWidth: 0.95, shape: e(233, 308, 9.5, 3.2) },
+      { id: 'step-stone-5', label: 'Камінець', strokeWidth: 1.0, shape: e(206, 318, 11, 3.5) },
+      { id: 'step-stone-6', label: 'Камінець', strokeWidth: 1.0, shape: e(222, 326, 10, 3.4) },
+      { id: 'step-stone-7', label: 'Камінець', strokeWidth: 1.0, shape: e(186, 336, 12, 3.8) },
+      { id: 'step-stone-8', label: 'Камінець', strokeWidth: 1.0, shape: e(166, 354, 13, 4.0) },
+      { id: 'step-stone-9', label: 'Камінець', strokeWidth: 1.05, shape: e(194, 372, 13, 4.2) },
+      { id: 'step-stone-10', label: 'Камінець', strokeWidth: 1.1, shape: e(158, 386, 14, 4.5) },
+      { id: 'step-stone-11', label: 'Камінець', strokeWidth: 1.05, shape: e(228, 390, 12, 4.0) },
+
+      /* --- 7. GARDEN BORDERS, HYDRANGEAS, FOXGLOVES, LUPINES & DAISIES --- */
+      /* Left hydrangea bush, yellow shrub & soft lavender clump */
+      { id: 'hydrangea-bush', label: 'Кущ гортензії', strokeWidth: 1.15, shape: p('M 0 228 Q 28 224 46 244 Q 68 248 74 274 L 0 284 Z') },
+      { id: 'hydrangea-1', label: 'Гортензія', strokeWidth: 0.9, shape: p('M 12 248 Q 10 238 20 238 Q 28 234 30 244 Q 34 252 24 256 Q 14 258 12 248 Z') },
+      { id: 'hydrangea-2', label: 'Гортензія', strokeWidth: 0.9, shape: p('M 34 246 Q 34 236 42 238 Q 50 236 52 246 Q 52 256 42 256 Q 34 256 34 246 Z') },
+      { id: 'hydrangea-3', label: 'Гортензія', strokeWidth: 0.9, shape: p('M 26 266 Q 24 258 34 256 Q 42 256 44 266 Q 42 276 34 274 Q 24 276 26 266 Z') },
+      { id: 'hydrangea-4', label: 'Гортензія', strokeWidth: 0.9, shape: p('M 48 264 Q 48 256 56 256 Q 64 256 64 264 Q 64 272 56 272 Q 48 272 48 264 Z') },
+      { id: 'bush-yellow-l', label: 'Кущик із квітами', strokeWidth: 1.05, shape: p('M 54 274 Q 66 258 82 268 Q 92 268 88 286 L 54 286 Z') },
+      {
+        id: 'lavender-clump',
+        label: 'Лаванда',
+        strokeWidth: 0.9,
+        shape: p('M 88 290 Q 82 274 88 266 Q 94 274 92 286 Q 96 262 100 258 Q 104 262 102 286 Q 106 262 110 262 Q 114 268 110 286 Q 116 268 120 272 Q 122 280 118 290 Z'),
+      },
+
+      /* Left foreground tiered foxgloves & lupines */
+      {
+        id: 'foxglove-l-1',
+        label: 'Наперстянка',
+        strokeWidth: 0.9,
+        shape: p('M 14 316 Q 10 310 14 304 Q 8 298 14 292 Q 10 286 16 278 Q 22 286 18 292 Q 24 298 18 304 Q 22 310 18 316 Z'),
+      },
+      {
+        id: 'foxglove-l-2',
+        label: 'Наперстянка',
+        strokeWidth: 0.9,
+        shape: p('M 30 326 Q 26 320 30 314 Q 24 308 30 302 Q 26 296 32 286 Q 38 296 34 302 Q 40 308 34 314 Q 38 320 34 326 Z'),
+      },
+      {
+        id: 'lupine-l-1',
+        label: 'Люпин',
+        strokeWidth: 0.9,
+        shape: p('M 54 322 Q 48 314 52 306 Q 48 298 54 290 Q 52 282 58 272 Q 64 282 62 290 Q 68 298 64 306 Q 68 314 62 322 Z'),
+      },
+
+      /* Mid-right foxglove near porch & far-right lupines (clear of deer!) */
+      {
+        id: 'foxglove-r-1',
+        label: 'Рожева квітка',
+        strokeWidth: 0.9,
+        shape: p('M 260 258 Q 254 250 258 242 Q 254 234 260 226 Q 258 218 264 210 Q 270 218 268 226 Q 274 234 270 242 Q 274 250 268 258 Z'),
+      },
+      {
+        id: 'lupine-r-1',
+        label: 'Рожевий люпин',
+        strokeWidth: 0.9,
+        shape: p('M 342 266 Q 336 258 340 250 Q 336 242 342 234 Q 340 224 346 218 Q 352 224 350 234 Q 356 242 352 250 Q 356 258 350 266 Z'),
+      },
+      {
+        id: 'lupine-r-2',
+        label: 'Блакитний люпин',
+        strokeWidth: 0.9,
+        shape: p('M 362 264 Q 356 254 360 246 Q 356 236 362 228 Q 360 218 366 208 Q 372 218 370 228 Q 376 236 372 246 Q 376 254 370 264 Z'),
+      },
+      {
+        id: 'lupine-r-3',
+        label: 'Блакитний люпин',
+        strokeWidth: 0.9,
+        shape: p('M 382 262 Q 376 252 380 244 Q 376 234 382 226 Q 380 216 386 206 Q 392 216 390 226 Q 396 234 392 244 Q 396 252 390 262 Z'),
+      },
+
+      /* Foreground leafy garden beds */
+      {
+        id: 'bush-r-mid',
+        label: 'Кущик справа',
+        strokeWidth: 1.05,
+        shape: p('M 352 344 Q 346 296 360 278 Q 374 264 388 268 Q 396 258 400 266 L 400 344 Z'),
+      },
+      {
+        id: 'bush-fg-l',
+        label: 'Квіткова зелень',
+        strokeWidth: 1.1,
+        shape: p('M 0 330 Q 28 320 50 342 Q 76 348 88 378 Q 104 382 108 400 L 0 400 Z'),
+      },
+      {
+        id: 'bush-fg-r',
+        label: 'Квіткова зелень',
+        strokeWidth: 1.1,
+        shape: p('M 272 400 Q 288 372 316 364 Q 344 338 368 334 Q 388 310 400 302 L 400 400 Z'),
+      },
+
+      /* Foreground scalloped white daisies framing left & right corners */
+      { id: 'daisy-1-petal', label: 'Ромашка', strokeWidth: 0.85, shape: p('M 10 347 Q 13 339 18 343 Q 24 341 22 348 Q 26 354 20 355 Q 17 361 12 356 Q 6 355 10 347 Z') },
+      { id: 'daisy-1-center', label: 'Серединка ромашки', strokeWidth: 0.7, shape: c(16, 350, 2.5) },
+      { id: 'daisy-2-petal', label: 'Ромашка', strokeWidth: 0.85, shape: p('M 32 363 Q 35 355 40 359 Q 46 357 44 364 Q 48 370 42 371 Q 39 377 34 372 Q 28 371 32 363 Z') },
+      { id: 'daisy-2-center', label: 'Серединка ромашки', strokeWidth: 0.7, shape: c(38, 366, 2.5) },
+      { id: 'daisy-3-petal', label: 'Ромашка', strokeWidth: 0.85, shape: p('M 62 355 Q 65 347 70 351 Q 76 349 74 356 Q 78 362 72 363 Q 69 369 64 364 Q 58 363 62 355 Z') },
+      { id: 'daisy-3-center', label: 'Серединка ромашки', strokeWidth: 0.7, shape: c(68, 358, 2.4) },
+      { id: 'daisy-4-petal', label: 'Ромашка', strokeWidth: 0.85, shape: p('M 78 379 Q 81 371 86 375 Q 92 373 90 380 Q 94 386 88 387 Q 85 393 80 388 Q 74 387 78 379 Z') },
+      { id: 'daisy-4-center', label: 'Серединка ромашки', strokeWidth: 0.7, shape: c(84, 382, 2.4) },
+
+      { id: 'daisy-5-petal', label: 'Ромашка', strokeWidth: 0.85, shape: p('M 280 333 Q 283 325 288 329 Q 294 327 292 334 Q 296 340 290 341 Q 287 347 282 342 Q 276 341 280 333 Z') },
+      { id: 'daisy-5-center', label: 'Серединка ромашки', strokeWidth: 0.7, shape: c(286, 336, 2.3) },
+      { id: 'daisy-6-petal', label: 'Ромашка', strokeWidth: 0.85, shape: p('M 312 341 Q 315 333 320 337 Q 326 335 324 342 Q 328 348 322 349 Q 319 355 314 350 Q 308 349 312 341 Z') },
+      { id: 'daisy-6-center', label: 'Серединка ромашки', strokeWidth: 0.7, shape: c(318, 344, 2.4) },
+      { id: 'daisy-7-petal', label: 'Ромашка', strokeWidth: 0.85, shape: p('M 340 325 Q 343 317 348 321 Q 354 319 352 326 Q 356 332 350 333 Q 347 339 342 334 Q 336 333 340 325 Z') },
+      { id: 'daisy-7-center', label: 'Серединка ромашки', strokeWidth: 0.7, shape: c(346, 328, 2.3) },
+      { id: 'daisy-8-petal', label: 'Ромашка', strokeWidth: 0.85, shape: p('M 368 353 Q 371 345 376 349 Q 382 347 380 354 Q 384 360 378 361 Q 375 367 370 362 Q 364 361 368 353 Z') },
+      { id: 'daisy-8-center', label: 'Серединка ромашки', strokeWidth: 0.7, shape: c(374, 356, 2.4) },
+      { id: 'daisy-9-petal', label: 'Ромашка', strokeWidth: 0.85, shape: p('M 332 373 Q 335 365 340 369 Q 346 367 344 374 Q 348 380 342 381 Q 339 387 334 382 Q 328 381 332 373 Z') },
+      { id: 'daisy-9-center', label: 'Серединка ромашки', strokeWidth: 0.7, shape: c(338, 376, 2.4) },
+      { id: 'daisy-10-petal', label: 'Ромашка', strokeWidth: 0.85, shape: p('M 300 383 Q 303 375 308 379 Q 314 377 312 384 Q 316 390 310 391 Q 307 397 302 392 Q 296 391 300 383 Z') },
+      { id: 'daisy-10-center', label: 'Серединка ромашки', strokeWidth: 0.7, shape: c(306, 386, 2.3) },
+
+      /* Soft scalloped pink & yellow blossoms in bottom corners */
+      { id: 'flower-pink-l', label: 'Рожева квітка', strokeWidth: 0.85, shape: p('M 48 379 Q 51 371 56 375 Q 62 373 60 380 Q 64 386 58 387 Q 55 393 50 388 Q 44 387 48 379 Z') },
+      { id: 'flower-pink-r1', label: 'Рожева квітка', strokeWidth: 0.85, shape: p('M 358 379 Q 361 371 366 375 Q 372 373 370 380 Q 374 386 368 387 Q 365 393 360 388 Q 354 387 358 379 Z') },
+      { id: 'flower-pink-r2', label: 'Рожева квітка', strokeWidth: 0.85, shape: p('M 382 369 Q 385 361 390 365 Q 396 363 394 370 Q 398 376 392 377 Q 389 383 384 378 Q 378 377 382 369 Z') },
+      { id: 'flower-yel-r', label: 'Жовта квітка', strokeWidth: 0.8, shape: p('M 274 365 Q 277 357 282 361 Q 288 359 286 366 Q 290 372 284 373 Q 281 379 276 374 Q 270 373 274 365 Z') },
+    ],
+    details: [
+      /* Oak bark texture */
+      {
+        shape: p('M 24 20 Q 28 84 22 146 M 32 150 Q 26 184 24 218 M 44 114 Q 62 96 80 84'),
+        strokeWidth: 0.95,
+        opacity: 0.34,
+        afterRegionId: 'tree-l-trunk',
+        clipToRegion: true,
+      },
+      /* Characteristic dark horizontal birch bark dashes */
+      {
+        shape: p(
+          'M 378 24 L 386 24 M 374 52 L 383 52 M 373 84 L 382 84 M 369 116 L 378 116 M 366 146 L 375 146 M 364 176 L 372 176'
+        ),
+        strokeWidth: 1.5,
+        opacity: 0.72,
+        afterRegionId: 'birch-trunk',
+        clipToRegion: true,
+      },
+      /* Chimney stonework courses */
+      {
+        shape: p('M 78 90 L 102 88 M 78 102 L 102 100 M 78 114 L 103 112 M 78 126 L 103 124 M 90 78 L 90 90 M 85 90 L 85 102 M 94 102 L 94 114 M 87 114 L 87 126'),
+        strokeWidth: 0.85,
+        opacity: 0.44,
+        afterRegionId: 'chimney-body',
+        clipToRegion: true,
+      },
+      /* Stone plinth masonry courses on side & front foundation */
+      {
+        shape: p('M 48 256 L 104 264 M 48 266 L 104 274 M 68 248 L 68 260 M 88 260 L 88 272'),
+        strokeWidth: 0.85,
+        opacity: 0.42,
+        afterRegionId: 'stone-wall-l',
+        clipToRegion: true,
+      },
+      {
+        shape: p('M 104 266 L 186 270 M 104 276 L 186 280 M 126 256 L 126 266 M 156 258 L 156 268 M 118 266 L 118 276 M 146 268 L 146 278 M 172 269 L 172 279'),
+        strokeWidth: 0.85,
+        opacity: 0.42,
+        afterRegionId: 'stone-wall-f',
+        clipToRegion: true,
+      },
+      /* Golden thatched roof straw strokes */
+      {
+        shape: p(
+          'M 148 70 Q 108 116 64 166 M 156 80 Q 118 126 78 172 M 136 66 Q 92 110 42 168 M 118 82 Q 80 120 34 176'
+        ),
+        strokeWidth: 0.9,
+        opacity: 0.36,
+        afterRegionId: 'roof-l-slope',
+        clipToRegion: true,
+      },
+      {
+        shape: p(
+          'M 176 66 Q 214 106 250 156 M 186 78 Q 222 116 258 164 M 198 102 Q 228 134 256 172'
+        ),
+        strokeWidth: 0.9,
+        opacity: 0.36,
+        afterRegionId: 'roof-r-slope',
+        clipToRegion: true,
+      },
+      {
+        shape: p('M 186 184 Q 198 168 214 152 M 194 188 Q 206 174 218 160'),
+        strokeWidth: 0.85,
+        opacity: 0.36,
+        afterRegionId: 'porch-roof-l',
+        clipToRegion: true,
+      },
+      {
+        shape: p('M 224 152 Q 240 168 252 184 M 220 160 Q 232 174 244 188'),
+        strokeWidth: 0.85,
+        opacity: 0.36,
+        afterRegionId: 'porch-roof-r',
+        clipToRegion: true,
+      },
+      /* Diamond leadlight mullions inside cottage windows */
+      {
+        shape: p('M 62 212 L 72 200 M 62 226 L 76 210 M 64 200 L 76 214 M 62 214 L 74 228'),
+        strokeWidth: 0.75,
+        opacity: 0.62,
+        afterRegionId: 'win-s-pane',
+        clipToRegion: true,
+      },
+      {
+        shape: p('M 157 128 L 166 117 M 158 139 L 167 127 M 158 118 L 167 129 M 157 128 L 166 139'),
+        strokeWidth: 0.75,
+        opacity: 0.62,
+        afterRegionId: 'win-up-pane-1',
+        clipToRegion: true,
+      },
+      {
+        shape: p('M 169 128 L 178 117 M 170 139 L 179 127 M 170 118 L 179 129 M 169 128 L 178 139'),
+        strokeWidth: 0.75,
+        opacity: 0.62,
+        afterRegionId: 'win-up-pane-2',
+        clipToRegion: true,
+      },
+      {
+        shape: p('M 135 212 L 146 201 M 135 224 L 147 211 M 137 201 L 147 212 M 135 213 L 146 226'),
+        strokeWidth: 0.8,
+        opacity: 0.62,
+        afterRegionId: 'win-f-pane-1',
+        clipToRegion: true,
+      },
+      {
+        shape: p('M 149 212 L 160 201 M 149 224 L 161 211 M 151 201 L 161 212 M 149 213 L 160 226'),
+        strokeWidth: 0.8,
+        opacity: 0.62,
+        afterRegionId: 'win-f-pane-2',
+        clipToRegion: true,
+      },
+      /* Wooden shutter vertical planks & cute diamond cutouts */
+      { shape: p('M 148 114 L 148 142 M 146 122 L 148 124 L 146 126 L 144 124 Z'), strokeWidth: 0.8, opacity: 0.45, afterRegionId: 'shutter-up-l', clipToRegion: true },
+      { shape: p('M 188 114 L 188 142 M 188 122 L 190 124 L 188 126 L 186 124 Z'), strokeWidth: 0.8, opacity: 0.45, afterRegionId: 'shutter-up-r', clipToRegion: true },
+      { shape: p('M 124 198 L 124 232 M 122 208 L 125 211 L 122 214 L 119 211 Z'), strokeWidth: 0.85, opacity: 0.45, afterRegionId: 'shutter-f-l', clipToRegion: true },
+      { shape: p('M 171 198 L 171 232 M 171 208 L 174 211 L 171 214 L 168 211 Z'), strokeWidth: 0.85, opacity: 0.45, afterRegionId: 'shutter-f-r', clipToRegion: true },
+      /* Arched door planks, window leadlight & handle */
+      {
+        shape: p('M 212 208 L 212 274 M 220 208 L 220 274 M 208 248 L 208.5 248'),
+        strokeWidth: 0.85,
+        opacity: 0.42,
+        afterRegionId: 'door-main',
+        clipToRegion: true,
+      },
+      {
+        shape: p('M 212 229 L 220 229 M 216 222 L 216 236'),
+        strokeWidth: 0.75,
+        opacity: 0.65,
+        afterRegionId: 'door-win-pane',
+        clipToRegion: true,
+      },
+      /* Wrought-iron lantern wall bracket & central bar */
+      { shape: p('M 176 208 Q 180 206 180 214'), strokeWidth: 1.25, opacity: 0.85, afterRegionId: 'wall-front' },
+      { shape: p('M 180 218 L 180 228'), strokeWidth: 0.8, opacity: 0.6, afterRegionId: 'lantern-glass', clipToRegion: true },
+      /* Delicate climbing rose stem curving gently along left wall corner */
+      {
+        shape: p('M 96 254 C 90 234 94 216 102 198 C 110 182 118 172 132 170'),
+        strokeWidth: 1.15,
+        opacity: 0.52,
+        afterRegionId: 'rose-leaves-3',
+      },
+      /* Porch railing pickets */
+      { shape: p('M 192 252 L 192 274 M 196 252 L 196 274'), strokeWidth: 0.85, opacity: 0.45, afterRegionId: 'porch-rail-l', clipToRegion: true },
+      { shape: p('M 237 252 L 237 274 M 242 252 L 242 274'), strokeWidth: 0.85, opacity: 0.45, afterRegionId: 'porch-rail-r', clipToRegion: true },
+      /* Watering can curved handle & wicker basket weave */
+      { shape: p('M 157 276 Q 163 268 169 276 M 171 278 Q 178 282 172 288'), strokeWidth: 1.15, opacity: 0.82, afterRegionId: 'watering-can-body' },
+      { shape: p('M 253 274 Q 263 277 273 274 M 255 279 Q 263 282 271 279 M 254 270 Q 263 256 272 270'), strokeWidth: 0.95, opacity: 0.65, afterRegionId: 'basket-body' },
+      /* Welcome mat subtle inner border */
+      { shape: p('M 212 281 L 254 281 L 256 285 L 208 285 Z'), strokeWidth: 0.75, opacity: 0.45, afterRegionId: 'welcome-mat' },
+      /* Delicate green stems grounding the foxgloves and lupines */
+      {
+        shape: p('M 16 314 L 16 334 M 32 324 L 32 344 M 58 320 L 58 346 M 264 256 L 264 274 M 346 264 L 346 294 M 366 262 L 366 286 M 386 260 L 386 282'),
+        strokeWidth: 1.25,
+        opacity: 0.52,
+        afterRegionId: 'meadow-main',
+      },
+      /* Two tiny fluttering honeybees above the sunlit meadow (clear of clouds) */
+      {
+        shape: p('M 304 82 Q 300 77 305 76 Q 308 79 306 82 M 310 82 Q 314 77 309 76 Q 306 79 308 82'),
+        strokeWidth: 0.75,
+        fill: '#ffffff',
+        opacity: 0.9,
+        afterRegionId: 'cloud-r',
+      },
+      {
+        shape: e(307, 85, 3.6, 2.5),
+        strokeWidth: 0.8,
+        fill: '#f5d259',
+        opacity: 0.95,
+        afterRegionId: 'cloud-r',
+      },
+      {
+        shape: p('M 320 107 Q 316 102 321 101 Q 324 104 322 107 M 326 107 Q 330 102 325 101 Q 322 104 324 107'),
+        strokeWidth: 0.75,
+        fill: '#ffffff',
+        opacity: 0.9,
+        afterRegionId: 'cloud-r',
+      },
+      {
+        shape: e(323, 110, 3.6, 2.5),
+        strokeWidth: 0.8,
+        fill: '#f5d259',
+        opacity: 0.95,
+        afterRegionId: 'cloud-r',
+      },
+    ],
+  },
 ];
 
 export type ColoringStateMap = Partial<Record<string, Record<string, string>>>;
@@ -8205,3 +8897,74 @@ export function saveCustomColors(colors: ReadonlyArray<string>): void {
     // ignore storage quota errors
   }
 }
+
+export function getAllColoringPages(): ColoringPageDefinition[] {
+  return [...COLORING_PAGES, ...COTTAGE_COLORING_PAGES];
+}
+
+export function getAllColoringPageKeys(): string[] {
+  return getAllColoringPages().map(getColoringPageKey);
+}
+
+export function getColoringPageByKey(pageKey: string): ColoringPageDefinition | null {
+  return getAllColoringPages().find((p) => getColoringPageKey(p) === pageKey) ?? null;
+}
+
+export function normalizePurchasedColoringKeys(saved: unknown): string[] {
+  if (!Array.isArray(saved)) return [];
+  const valid = new Set(getAllColoringPageKeys());
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of saved) {
+    if (typeof item === 'string' && valid.has(item) && !seen.has(item)) {
+      seen.add(item);
+      result.push(item);
+    }
+  }
+  return result;
+}
+
+export interface PurchaseColoringResult {
+  ok: boolean;
+  reason?: 'not_found' | 'not_enough_stars';
+  nextStars: number;
+  nextPurchasedColoringKeys: string[];
+}
+
+export function tryPurchaseColoringPage(
+  stars: number,
+  purchasedColoringKeys: readonly string[],
+  pageKey: string
+): PurchaseColoringResult {
+  const page = getColoringPageByKey(pageKey);
+  if (!page) {
+    return {
+      ok: false,
+      reason: 'not_found',
+      nextStars: stars,
+      nextPurchasedColoringKeys: [...purchasedColoringKeys],
+    };
+  }
+  if (purchasedColoringKeys.includes(pageKey)) {
+    return {
+      ok: true,
+      nextStars: stars,
+      nextPurchasedColoringKeys: [...purchasedColoringKeys],
+    };
+  }
+  const cost = getColoringStarCost(page);
+  if (stars < cost) {
+    return {
+      ok: false,
+      reason: 'not_enough_stars',
+      nextStars: stars,
+      nextPurchasedColoringKeys: [...purchasedColoringKeys],
+    };
+  }
+  return {
+    ok: true,
+    nextStars: stars - cost,
+    nextPurchasedColoringKeys: [...purchasedColoringKeys, pageKey],
+  };
+}
+
