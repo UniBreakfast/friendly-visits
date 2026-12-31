@@ -132,6 +132,7 @@ export interface PlayerProgress {
   unlockedAnimals: AnimalId[];
   giftShelf: CollectedGiftEntry[];
   readStoryIds: string[];
+  completedVisitPairs?: string[];
   unlockedMemoryIds: string[];
   purchasedPuzzles: PurchasedPuzzle[];
   purchasedColoringKeys?: string[];
@@ -344,6 +345,7 @@ export function createInitialProgress(
     unlockedAnimals: getUnlockedAnimalsForVisits(0, animalOrder),
     giftShelf: [],
     readStoryIds: [],
+    completedVisitPairs: [],
     unlockedMemoryIds: [],
     purchasedPuzzles: [],
     purchasedColoringKeys: [],
@@ -2032,6 +2034,10 @@ export function evaluateHostPrepTap(
   };
 }
 
+export function makeVisitPairKey(guestId: AnimalId, hostId: AnimalId): string {
+  return `${guestId}_${hostId}`;
+}
+
 export function applyVisitCompletion(
   progress: PlayerProgress,
   mission: VisitMission,
@@ -2071,6 +2077,12 @@ export function applyVisitCompletion(
     timestamp: now + 1,
   };
 
+  const pairKey = makeVisitPairKey(mission.guestId, mission.hostId);
+  const prevPairs = progress.completedVisitPairs ?? [];
+  const nextCompletedVisitPairs = prevPairs.includes(pairKey)
+    ? prevPairs
+    : [...prevPairs, pairKey];
+
   return {
     nextProgress: {
       ...progress,
@@ -2078,6 +2090,7 @@ export function applyVisitCompletion(
       stars: nextStars,
       unlockedAnimals: updatedUnlocked,
       giftShelf: [receivedEntry, givenEntry, ...progress.giftShelf],
+      completedVisitPairs: nextCompletedVisitPairs,
     },
     newlyUnlockedAnimalId,
   };
@@ -2321,6 +2334,14 @@ export function unlockAllAnimalsAndStories(
     }
   }
 
+  const allVisitPairs: string[] = [];
+  for (const guest of ANIMALS) {
+    for (const host of ANIMALS) {
+      if (guest.id === host.id) continue;
+      allVisitPairs.push(makeVisitPairKey(guest.id, host.id));
+    }
+  }
+
   return {
     ...progress,
     stars: 300,
@@ -2328,6 +2349,9 @@ export function unlockAllAnimalsAndStories(
     unlockedAnimals,
     giftShelf: [...progress.giftShelf, ...addedGifts],
     readStoryIds,
+    completedVisitPairs: Array.from(
+      new Set([...(progress.completedVisitPairs ?? []), ...allVisitPairs])
+    ),
     unlockedMemoryIds: unlockMemoryIds(progress.unlockedMemoryIds, getAllMemoryIds()),
     purchasedColoringKeys: allColoringKeys
       ? Array.from(new Set([...(progress.purchasedColoringKeys ?? []), ...allColoringKeys]))

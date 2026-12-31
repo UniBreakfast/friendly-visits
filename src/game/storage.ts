@@ -5,6 +5,7 @@ import {
   createInitialProgress,
   createRandomAnimalOrder,
   getUnlockedAnimalsForVisits,
+  makeVisitPairKey,
   normalizeUiScale,
 } from './engine';
 
@@ -29,6 +30,56 @@ function normalizeReadStoryIds(savedIds: unknown): string[] {
       normalized.push(id);
     }
   }
+  return normalized;
+}
+
+const STORY_BY_ID = new Map(ANIMAL_STORIES.map((s) => [s.id, s]));
+
+function isValidVisitPairKey(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const parts = value.split('_');
+  if (parts.length !== 2) return false;
+  const [guestId, hostId] = parts;
+  return (
+    guestId !== hostId &&
+    VALID_ANIMAL_IDS.has(guestId) &&
+    VALID_ANIMAL_IDS.has(hostId)
+  );
+}
+
+function normalizeCompletedVisitPairs(
+  savedPairs: unknown,
+  unlockedMemoryIds: readonly string[],
+  readStoryIds: readonly string[]
+): string[] {
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  const add = (key: string) => {
+    if (isValidVisitPairKey(key) && !seen.has(key)) {
+      seen.add(key);
+      normalized.push(key);
+    }
+  };
+
+  if (Array.isArray(savedPairs)) {
+    for (const entry of savedPairs) {
+      if (isValidVisitPairKey(entry)) add(entry);
+    }
+  } else {
+    // Legacy save migration: infer completed visits from recorded visit memories and read stories
+    for (const memId of unlockedMemoryIds) {
+      if (memId.startsWith('visit:')) {
+        add(memId.slice('visit:'.length));
+      }
+    }
+    for (const storyId of readStoryIds) {
+      const story = STORY_BY_ID.get(storyId);
+      if (story) {
+        add(makeVisitPairKey(story.guestId, story.hostId));
+      }
+    }
+  }
+
   return normalized;
 }
 
@@ -75,6 +126,11 @@ export function loadProgress(): PlayerProgress {
     const giftShelf = Array.isArray(parsed.giftShelf) ? parsed.giftShelf.slice(0, 200) : [];
     const readStoryIds = normalizeReadStoryIds(parsed.readStoryIds);
     const unlockedMemoryIds = normalizeUnlockedMemoryIds(parsed.unlockedMemoryIds, readStoryIds);
+    const completedVisitPairs = normalizeCompletedVisitPairs(
+      parsed.completedVisitPairs,
+      unlockedMemoryIds,
+      readStoryIds
+    );
     const purchasedPuzzles = normalizePurchasedPuzzles(parsed.purchasedPuzzles);
     const purchasedColoringKeys = normalizePurchasedColoringKeys(parsed.purchasedColoringKeys);
     const uiScale = normalizeUiScale(parsed.uiScale);
@@ -107,6 +163,7 @@ export function loadProgress(): PlayerProgress {
       unlockedAnimals,
       giftShelf,
       readStoryIds,
+      completedVisitPairs,
       unlockedMemoryIds,
       purchasedPuzzles,
       purchasedColoringKeys,

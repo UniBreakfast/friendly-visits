@@ -52,12 +52,14 @@ export type AppRoute =
   | { type: 'puzzle'; puzzleId: string }
   | { type: 'music' }
   | { type: 'visit' }
+  | { type: 'knowledge' }
   | { type: 'story'; storyId: string };
 
 export interface ResolvedRouteState {
   screen: 'title' | 'playing';
   showGallery: boolean;
   galleryFilters: GalleryRouteFilters;
+  showKnowledge: boolean;
   showColoring: boolean;
   coloringPageKey: string | null;
   showGiftAlbum: boolean;
@@ -184,6 +186,9 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute | null {
   if (normalized === '/visit') {
     return { type: 'visit' };
   }
+  if (normalized === '/knowledge') {
+    return { type: 'knowledge' };
+  }
   if (normalized.startsWith('/story/')) {
     const segment = normalized.slice('/story/'.length);
     if (!segment || segment.includes('/')) return null;
@@ -241,6 +246,8 @@ export function formatAppRoute(route: AppRoute): string {
       return '/music';
     case 'visit':
       return '/visit';
+    case 'knowledge':
+      return '/knowledge';
     case 'story':
       return `/story/${encodeURIComponent(route.storyId)}`;
   }
@@ -263,6 +270,7 @@ export function resolveInitialRoute(
     screen: 'playing',
     showGallery: false,
     galleryFilters: createDefaultGalleryFilters(),
+    showKnowledge: false,
     showColoring: false,
     coloringPageKey: null,
     showGiftAlbum: false,
@@ -347,6 +355,11 @@ export function resolveInitialRoute(
       return {
         ...base,
         activeMission: savedActiveMission,
+      };
+    case 'knowledge':
+      return {
+        ...base,
+        showKnowledge: true,
       };
     case 'story': {
       const story = ANIMAL_STORIES.find((s) => s.id === route.storyId) ?? null;

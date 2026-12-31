@@ -103,6 +103,7 @@ import {
   normalizePendingIntroduction,
 } from './introductions';
 import {
+  PlayerProgress,
   UI_SCALE_CHOICES,
   aggregateGiftShelf,
   applyVisitCompletion,
@@ -123,6 +124,7 @@ import {
   getLetterMatchMode,
   getNextAlphabetVariantMap,
   getNextLockedAnimal,
+  makeVisitPairKey,
   moveTrayTreatToBasket,
   SECRET_UNLOCK_SCALE_SEQUENCE,
   normalizeUiScale,
@@ -153,6 +155,10 @@ import {
   shouldShowStoryButton,
   updateReadStoryIds,
 } from './stories';
+import {
+  buildKnowledgeMatrix,
+  getStoriesForRolePerspective,
+} from './knowledge';
 import {
   EDIBLE_TREAT_IDS,
   createCompareChallenge,
@@ -4438,6 +4444,141 @@ test('Purchased non-classic puzzles record and compute exact piece counts and re
     const recovered = loadAnyPuzzleDraft(circleBuy.puzzle!.id);
     assert.ok(recovered);
     assert.equal(recovered.positions.length, 3);
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  }
+});
+
+test('Knowledge Collection matrix, portrait highlights, role stories, legacy migration, and /knowledge route', () => {
+  // Route support
+  assert.deepEqual(parseAppRoute('/knowledge'), { type: 'knowledge' });
+  assert.equal(formatAppRoute({ type: 'knowledge' }), '/knowledge');
+  const fresh = createInitialProgress('toddler', () => 0.1);
+  const resolved = resolveInitialRoute(parseAppRoute('/knowledge'), fresh, null);
+  assert.equal(resolved.showKnowledge, true);
+  assert.equal(resolved.didFallback, false);
+
+  // Use exactly 3 unlocked animals to test highlights cleanly
+  const [a, b, c] = fresh.animalOrder.slice(0, 3);
+  let prog: PlayerProgress = {
+    ...fresh,
+    unlockedAnimals: [a, b, c],
+    completedVisitPairs: [],
+    readStoryIds: [],
+  };
+
+  let matrix = buildKnowledgeMatrix(prog);
+  assert.equal(matrix.animals.length, 3);
+  assert.equal(matrix.totalPossibleVisits, 6);
+  assert.equal(matrix.completedVisitsCount, 0);
+  assert.equal(matrix.guestSummaries[a].highlight, 'none');
+  assert.equal(matrix.hostSummaries[b].highlight, 'none');
+
+  // Visit a -> b and a -> c (guest row `a` should turn green, host column `b` not yet)
+  const missionAB = createVisitMission(a, b, 'toddler', 0, () => 0.2);
+  const missionAC = createVisitMission(a, c, 'toddler', 1, () => 0.2);
+  prog = {
+    ...applyVisitCompletion(prog, missionAB).nextProgress,
+    unlockedAnimals: [a, b, c],
+  };
+  prog = {
+    ...applyVisitCompletion(prog, missionAC).nextProgress,
+    unlockedAnimals: [a, b, c],
+  };
+  // Duplicate completion does not duplicate pair key
+  const duped = applyVisitCompletion(prog, missionAB).nextProgress;
+  assert.equal(duped.completedVisitPairs?.length, 2);
+
+  matrix = buildKnowledgeMatrix(prog);
+  assert.equal(matrix.completedVisitsCount, 2);
+  assert.equal(matrix.guestSummaries[a].highlight, 'green');
+  assert.equal(matrix.hostSummaries[b].highlight, 'none');
+  assert.equal(matrix.rows[0][1].isVisited, true);
+  assert.equal(matrix.rows[0][1].isGuestStoryRead, false);
+  assert.equal(matrix.rows[0][1].isHostStoryRead, false);
+
+  // Read both guest stories for row `a` -> guest highlight becomes gold!
+  const abGuestStory = getStoryForVisit(a, b, 'guest')!;
+  const acGuestStory = getStoryForVisit(a, c, 'guest')!;
+  prog = { ...prog, readStoryIds: [abGuestStory.id, acGuestStory.id] };
+  matrix = buildKnowledgeMatrix(prog);
+  assert.equal(matrix.guestSummaries[a].highlight, 'gold');
+  assert.equal(matrix.rows[0][1].isGuestStoryRead, true);
+  assert.equal(matrix.rows[0][1].isHostStoryRead, false);
+
+  // Role-perspective story queries: guest perspective for `a` includes both told & heard (2 partners * 2 = 4)
+  const aAsGuest = getStoriesForRolePerspective(prog, a, 'guest');
+  assert.equal(aAsGuest.length, 4);
+  assert.ok(aAsGuest.every((e) => e.story.guestId === a));
+  assert.equal(aAsGuest.filter((e) => e.isNarrator).length, 2);
+  assert.equal(aAsGuest.filter((e) => !e.isNarrator).length, 2);
+  assert.equal(aAsGuest.filter((e) => e.isRead).length, 2);
+
+  // Host perspective for `b` includes both told & heard (2 partners * 2 = 4)
+  const bAsHost = getStoriesForRolePerspective(prog, b, 'host');
+  assert.equal(bAsHost.length, 4);
+  assert.ok(bAsHost.every((e) => e.story.hostId === b));
+
+  // Complete host column `b` (add c -> b) -> host `b` turns green
+  const missionCB = createVisitMission(c, b, 'toddler', 2, () => 0.2);
+  prog = {
+    ...applyVisitCompletion(prog, missionCB).nextProgress,
+    unlockedAnimals: [a, b, c],
+  };
+  matrix = buildKnowledgeMatrix(prog);
+  assert.equal(matrix.hostSummaries[b].highlight, 'green');
+
+  // Read both host stories for column `b` -> host `b` turns gold
+  const abHostStory = getStoryForVisit(a, b, 'host')!;
+  const cbHostStory = getStoryForVisit(c, b, 'host')!;
+  prog = { ...prog, readStoryIds: [...prog.readStoryIds, abHostStory.id, cbHostStory.id] };
+  matrix = buildKnowledgeMatrix(prog);
+  assert.equal(matrix.hostSummaries[b].highlight, 'gold');
+
+  // unlockAllAnimalsAndStories unlocks all 72 directional pairs
+  const allUnlocked = unlockAllAnimalsAndStories(fresh, ANIMAL_STORIES.map((s) => s.id));
+  assert.equal(allUnlocked.completedVisitPairs?.length, 72);
+  const fullMatrix = buildKnowledgeMatrix(allUnlocked);
+  assert.equal(fullMatrix.completedVisitsCount, 72);
+  assert.equal(fullMatrix.readStoriesCount, 144);
+  assert.ok(fullMatrix.animals.every((id) => fullMatrix.guestSummaries[id].highlight === 'gold'));
+  assert.ok(fullMatrix.animals.every((id) => fullMatrix.hostSummaries[id].highlight === 'gold'));
+
+  // Legacy save migration infers completedVisitPairs from visit: memories and readStoryIds
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    },
+  };
+  try {
+    const sampleStory = getStoryForVisit('fox', 'owl', 'host')!;
+    store.set(
+      'zviryata_v_gosti_progress_v1',
+      JSON.stringify({
+        difficulty: 'toddler',
+        visitsCompleted: 2,
+        stars: 2,
+        animalOrder: fresh.animalOrder,
+        giftShelf: [],
+        readStoryIds: [sampleStory.id],
+        unlockedMemoryIds: [makeVisitMemoryId('bunny', 'bear')],
+      })
+    );
+    const loaded = loadProgress();
+    assert.ok(loaded.completedVisitPairs?.includes(makeVisitPairKey('bunny', 'bear')));
+    assert.ok(loaded.completedVisitPairs?.includes(makeVisitPairKey('fox', 'owl')));
   } finally {
     if (prevWindow === undefined) {
       delete (globalThis as { window?: unknown }).window;

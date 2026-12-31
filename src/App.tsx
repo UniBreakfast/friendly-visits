@@ -8,6 +8,7 @@ import { GameHud } from './components/GameHud';
 import { GiftAlbumModal } from './components/GiftAlbumModal';
 import { ImageZoomProvider } from './components/ImageZoomModal';
 import { IntroductionModal } from './components/IntroductionModal';
+import { KnowledgeCollectionScreen } from './components/KnowledgeCollectionScreen';
 import { MemoriesGallery } from './components/MemoriesGallery';
 import { MemoryTrackerProvider } from './components/MemoryTrackerContext';
 import { MusicLabModal } from './components/MusicLabModal';
@@ -116,6 +117,7 @@ export default function App() {
         newlyUnlockedAnimalId: null as AnimalId | null,
         showGallery: resolved.showGallery,
         galleryFilters: resolved.galleryFilters,
+        showKnowledge: resolved.showKnowledge,
         showColoring: resolved.showColoring,
         coloringPageKey: resolved.coloringPageKey,
         showGiftAlbum: resolved.showGiftAlbum,
@@ -142,6 +144,7 @@ export default function App() {
       newlyUnlockedAnimalId: hasAutoStart ? null : (savedSession?.newlyUnlockedAnimalId ?? null),
       showGallery: hasAutoStart ? false : (savedSession?.showGallery ?? false),
       galleryFilters: createDefaultGalleryFilters(),
+      showKnowledge: false,
       showColoring: false,
       coloringPageKey: null as string | null,
       showGiftAlbum: false,
@@ -184,6 +187,8 @@ export default function App() {
   const [galleryFilters, setGalleryFilters] = React.useState<GalleryRouteFilters>(
     initialBoot.galleryFilters
   );
+  const [showKnowledge, setShowKnowledge] = React.useState(initialBoot.showKnowledge);
+  const [knowledgeActiveStoryId, setKnowledgeActiveStoryId] = React.useState<string | null>(null);
   const [showColoring, setShowColoring] = React.useState(initialBoot.showColoring);
   const [coloringPageKey, setColoringPageKey] = React.useState<string | null>(
     initialBoot.coloringPageKey
@@ -268,12 +273,21 @@ export default function App() {
 
   const hasPlayedInitialTitleRef = React.useRef(false);
   const titleMusicBlockedByOverlay =
-    showAlphabet || showMusicLab || showAudioSettings || showControlPanel || showColoring || standaloneStory !== null;
+    showAlphabet ||
+    showMusicLab ||
+    showAudioSettings ||
+    showControlPanel ||
+    showColoring ||
+    showKnowledge ||
+    standaloneStory !== null;
 
   // Keep the visible URL synced to the active screen/overlay while preserving backNavigation's history.state.
   const currentRoute = React.useMemo<AppRoute>(() => {
     if (standaloneStory) {
       return { type: 'story', storyId: standaloneStory.id };
+    }
+    if (showKnowledge && knowledgeActiveStoryId) {
+      return { type: 'story', storyId: knowledgeActiveStoryId };
     }
     if (showGiftAlbum && albumActiveStoryId) {
       return { type: 'story', storyId: albumActiveStoryId };
@@ -293,6 +307,9 @@ export default function App() {
     if (showColoring) {
       return { type: 'coloring', pageKey: coloringPageKey };
     }
+    if (showKnowledge) {
+      return { type: 'knowledge' };
+    }
     if (screen === 'title') {
       return { type: 'title' };
     }
@@ -309,6 +326,8 @@ export default function App() {
     return { type: 'village' };
   }, [
     standaloneStory,
+    showKnowledge,
+    knowledgeActiveStoryId,
     showGiftAlbum,
     albumActiveStoryId,
     activePuzzle,
@@ -347,6 +366,22 @@ export default function App() {
 
   const handleAlbumActiveStoryChange = React.useCallback((story: AnimalStory | null) => {
     setAlbumActiveStoryId(story?.id ?? null);
+  }, []);
+
+  const handleKnowledgeActiveStoryChange = React.useCallback((story: AnimalStory | null) => {
+    setKnowledgeActiveStoryId(story?.id ?? null);
+  }, []);
+
+  const handleOpenKnowledge = React.useCallback(() => {
+    soundEngine.playPageFlip();
+    setKnowledgeActiveStoryId(null);
+    setShowKnowledge(true);
+  }, []);
+
+  const handleCloseKnowledge = React.useCallback(() => {
+    soundEngine.playPop();
+    setKnowledgeActiveStoryId(null);
+    setShowKnowledge(false);
   }, []);
 
   const handleOpenGiftAlbum = React.useCallback(() => {
@@ -506,6 +541,7 @@ export default function App() {
       screen === 'playing' &&
       !activeMission &&
       !showGallery &&
+      !showKnowledge &&
       !showColoring &&
       !activePuzzle &&
       !standaloneStory &&
@@ -523,6 +559,7 @@ export default function App() {
     screen,
     activeMission,
     showGallery,
+    showKnowledge,
     showColoring,
     activePuzzle,
     standaloneStory,
@@ -560,6 +597,8 @@ export default function App() {
     setActiveIntroduction(null);
     setActiveMission(null);
     setShowGallery(false);
+    setShowKnowledge(false);
+    setKnowledgeActiveStoryId(null);
     setShowColoring(false);
     setColoringPageKey(null);
     setShowGiftAlbum(false);
@@ -619,6 +658,7 @@ export default function App() {
     setAlbumActiveStoryId(null);
     setShowGiftAlbum(false);
   });
+  useBackHandler(showKnowledge, handleCloseKnowledge);
   useBackHandler(showAlphabet, () => setShowAlphabet(false));
   useBackHandler(showMusicLab, () => setShowMusicLab(false));
   useBackHandler(activePuzzle !== null, () => {
@@ -678,7 +718,7 @@ export default function App() {
           setShowAlphabet(false);
           return;
         }
-        if (showColoring) {
+        if (showColoring || showKnowledge) {
           return;
         }
         if (showGallery && !activeMission) {
@@ -700,6 +740,7 @@ export default function App() {
     activePuzzle,
     standaloneStory,
     showColoring,
+    showKnowledge,
     showAlphabet,
     showMusicLab,
     showAudioSettings,
@@ -772,6 +813,9 @@ export default function App() {
       receivedGiftVisuals,
       progress.taskSettings
     );
+    setSelectedVisitPair({ guestId, hostId });
+    setKnowledgeActiveStoryId(null);
+    setShowKnowledge(false);
     setNewlyUnlockedAnimalId(null);
     if (!(audioSettings.musicEnabled && audioSettings.speechEnabled)) {
       musicPreviewEngine.playCue('guitar_strum_sunny', 'Початок візиту', {
@@ -1052,6 +1096,7 @@ export default function App() {
                 setGalleryFilters(createDefaultGalleryFilters());
                 setShowGallery(true);
               }}
+              onOpenKnowledge={handleOpenKnowledge}
             />
           )}
         </div>
@@ -1069,6 +1114,16 @@ export default function App() {
           onResume={() => setScreen('playing')}
           onRestartProgress={handleRestartProgress}
           onBackToTitle={handleReturnToTitle}
+        />
+      )}
+
+      {showKnowledge && (
+        <KnowledgeCollectionScreen
+          progress={progress}
+          onStartVisit={handleStartVisit}
+          onToggleStoryRead={handleToggleStoryRead}
+          onActiveStoryChange={handleKnowledgeActiveStoryChange}
+          onClose={handleCloseKnowledge}
         />
       )}
 

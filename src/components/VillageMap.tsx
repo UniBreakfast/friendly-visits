@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Image as ImageIcon, Lock, Puzzle, Sparkles } from 'lucide-react';
+import { ArrowRight, BookMarked, Image as ImageIcon, Lock, Puzzle, Sparkles } from 'lucide-react';
 import { AnimalId, getAnimalById, getTreatForAnimalVisit } from '../game/data';
 import {
   PlayerProgress,
@@ -9,6 +9,7 @@ import {
   getUnlockThresholdForPosition,
 } from '../game/engine';
 import { getAllMemoryItems } from '../game/puzzles';
+import { ANIMAL_STORIES } from '../game/stories';
 import { AnimalPortrait, MysteryFriendBadge, TreatSvg } from './StoryIcons';
 
 interface VillageMapProps {
@@ -19,6 +20,7 @@ interface VillageMapProps {
   onSelectHost: (id: AnimalId) => void;
   onStartVisit: (guestId: AnimalId, hostId: AnimalId) => void;
   onOpenGallery: () => void;
+  onOpenKnowledge: () => void;
 }
 
 export function VillageMap({
@@ -29,6 +31,7 @@ export function VillageMap({
   onSelectHost,
   onStartVisit,
   onOpenGallery,
+  onOpenKnowledge,
 }: VillageMapProps) {
   const totalMemories = React.useMemo(() => getAllMemoryItems().length, []);
   const guest = getAnimalById(selectedGuestId);
@@ -244,12 +247,15 @@ export function VillageMap({
         })}
       </section>
 
-      <section aria-label="Галерея спогадів" className="pt-2 flex justify-center">
+      <section
+        aria-label="Галерея спогадів та Колекція знань"
+        className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 max-w-4xl mx-auto w-full"
+      >
         <button
           type="button"
           data-testid="open-memories-gallery-btn"
           onClick={onOpenGallery}
-          className="w-full sm:w-auto sm:min-w-[26rem] rounded-3xl bg-[#FFF9EE] hover:bg-white border-3 border-[#E9961A]/65 hover:border-[#E9961A] px-6 py-4 shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-between gap-4 cursor-pointer"
+          className="w-full rounded-3xl bg-[#FFF9EE] hover:bg-white border-3 border-[#E9961A]/65 hover:border-[#E9961A] px-5 sm:px-6 py-4 shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-between gap-4 cursor-pointer"
         >
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-12 h-12 rounded-2xl bg-[#FDF4E3] border-2 border-[#E9961A]/60 flex items-center justify-center shrink-0">
@@ -272,6 +278,28 @@ export function VillageMap({
             </div>
           </div>
           <ArrowRight className="w-6 h-6 text-[#E9961A] shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          data-testid="open-knowledge-collection-btn"
+          onClick={onOpenKnowledge}
+          className="w-full rounded-3xl bg-[#FFF9EE] hover:bg-white border-3 border-[#2D6A4F]/50 hover:border-[#2D6A4F] px-5 sm:px-6 py-4 shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-between gap-4 cursor-pointer"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#E2F3EA] border-2 border-[#2D6A4F]/45 flex items-center justify-center shrink-0">
+              <BookMarked className="w-6 h-6 text-[#2D6A4F]" />
+            </div>
+            <div className="text-left min-w-0">
+              <div className="font-display text-xl sm:text-2xl font-bold text-[#3B281E] leading-tight">
+                Колекція знань
+              </div>
+              <div className="text-xs sm:text-sm font-bold text-[#6E5849] tabular-nums">
+                Історії: <strong className="text-[#3B281E]">{progress.readStoryIds.length}</strong> / {ANIMAL_STORIES.length}
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="w-6 h-6 text-[#2D6A4F] shrink-0" />
         </button>
       </section>
     </main>
