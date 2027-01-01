@@ -309,6 +309,46 @@ export const MUSIC_SAMPLES: MusicSampleDef[] = [
     tempoBpm: 74,
     loopable: true,
   },
+  {
+    id: 'puzzle_ambient_sims_sunroom',
+    title: 'Сонячна вітальня',
+    category: 'ambient',
+    instrumentsLabel: 'Сольне фортепіано',
+    moodNote: 'Мрійливе нью-ейдж фортепіано в мі-бемоль мажорі з плинними арпеджіо',
+    durationSec: 40.0,
+    tempoBpm: 72,
+    loopable: true,
+  },
+  {
+    id: 'puzzle_ambient_sims_attic',
+    title: 'Тиха мансарда',
+    category: 'ambient',
+    instrumentsLabel: 'Фортепіано · Челеста',
+    moodNote: 'Ніжний задумливий вальс 3/4 у ля мінорі з прозорими відлуннями',
+    durationSec: 36.0,
+    tempoBpm: 80,
+    loopable: true,
+  },
+  {
+    id: 'puzzle_ambient_sims_porch',
+    title: 'Прогулянка верандою',
+    category: 'ambient',
+    instrumentsLabel: 'Фортепіано · Теплий фон',
+    moodNote: 'Світла лірична мелодія у ля-бемоль мажорі з м’якими переливами',
+    durationSec: 36.9,
+    tempoBpm: 78,
+    loopable: true,
+  },
+  {
+    id: 'puzzle_ambient_sims_garden',
+    title: 'Замальовки в саду',
+    category: 'ambient',
+    instrumentsLabel: 'Фортепіано · Арфа',
+    moodNote: 'Прозоре імпресіоністичне фортепіано в мі мажорі з краплями арфи',
+    durationSec: 43.6,
+    tempoBpm: 66,
+    loopable: true,
+  },
 ];
 
 export const PUZZLE_AMBIENT_IDS: readonly string[] = [
@@ -316,6 +356,10 @@ export const PUZZLE_AMBIENT_IDS: readonly string[] = [
   'puzzle_ambient_hearth',
   'puzzle_ambient_stream',
   'puzzle_ambient_ukulele',
+  'puzzle_ambient_sims_sunroom',
+  'puzzle_ambient_sims_attic',
+  'puzzle_ambient_sims_porch',
+  'puzzle_ambient_sims_garden',
 ];
 
 interface LoopBarSpec {
@@ -650,6 +694,14 @@ class MusicPreviewEngine {
         return { barDurationSec: (60 / 70) * 4, totalBars: 8 };
       case 'puzzle_ambient_ukulele':
         return { barDurationSec: (60 / 74) * 4, totalBars: 8 };
+      case 'puzzle_ambient_sims_sunroom':
+        return { barDurationSec: (60 / 72) * 4, totalBars: 12 };
+      case 'puzzle_ambient_sims_attic':
+        return { barDurationSec: (60 / 80) * 3, totalBars: 16 };
+      case 'puzzle_ambient_sims_porch':
+        return { barDurationSec: (60 / 78) * 4, totalBars: 12 };
+      case 'puzzle_ambient_sims_garden':
+        return { barDurationSec: (60 / 66) * 4, totalBars: 12 };
       default:
         return null;
     }
@@ -1999,6 +2051,212 @@ class MusicPreviewEngine {
         if (bar.cel) {
           this.playCelesta(bus, bar.cel[0], bar.cel[1] * b, 1.8, 0.08);
         }
+        return;
+      }
+
+      case 'puzzle_ambient_sims_sunroom': {
+        // 12 bars, 4/4, 72 BPM (40.0s seamless loop) — New Age solo piano in Eb major (Jerry Martin feel)
+        const b = 60 / 72;
+        const bars: {
+          lh: string[];
+          mel: [string, number, number, number?][];
+          grace?: string[];
+        }[] = [
+          // Ebmaj9
+          { lh: ['Eb2', 'Bb2', 'F3', 'G3', 'Bb3', 'D4', 'Bb3', 'G3'], mel: [['G5', 0.5, 1.8], ['F5', 2.25, 0.75], ['D5', 3.0, 1.5]] },
+          // Cm9
+          { lh: ['C2', 'G2', 'D3', 'Eb3', 'G3', 'Bb3', 'G3', 'Eb3'], mel: [['Eb5', 0.25, 1.75], ['D5', 2.0, 1.0], ['Bb4', 3.0, 1.4]] },
+          // Abmaj9
+          { lh: ['Ab2', 'Eb3', 'G3', 'Bb3', 'C4', 'Eb4', 'C4', 'Bb3'], mel: [['C5', 0.0, 1.4], ['Eb5', 1.5, 1.0], ['G5', 2.5, 1.9]] },
+          // Bb6sus4
+          { lh: ['Bb2', 'F3', 'G3', 'C4', 'Eb4', 'F4', 'Eb4', 'C4'], mel: [['F5', 0.0, 1.6], ['Eb5', 1.75, 0.9], ['D5', 2.75, 1.6]] },
+          // Gm7
+          { lh: ['G2', 'D3', 'F3', 'Bb3', 'D4', 'F4', 'D4', 'Bb3'], mel: [['Bb4', 0.5, 1.0], ['D5', 1.5, 1.0], ['G5', 2.5, 1.6, 0.16]], grace: ['D4', 'F4'] },
+          // Cm9
+          { lh: ['C3', 'G3', 'Bb3', 'D4', 'Eb4', 'G4', 'Eb4', 'D4'], mel: [['Ab5', 0.0, 1.2, 0.16], ['G5', 1.25, 1.25], ['F5', 2.5, 0.85], ['Eb5', 3.25, 1.2]] },
+          // Fm9
+          { lh: ['F2', 'C3', 'Eb3', 'G3', 'Ab3', 'C4', 'Ab3', 'G3'], mel: [['Eb5', 0.0, 1.5], ['C5', 1.5, 1.25], ['G5', 2.75, 1.4]] },
+          // Ab/Bb
+          { lh: ['Bb2', 'F3', 'Ab3', 'C4', 'Eb4', 'C4', 'Ab3', 'F3'], mel: [['F5', 0.25, 1.5], ['Eb5', 1.75, 1.0], ['C5', 2.75, 1.6]] },
+          // Ebmaj7
+          { lh: ['Eb2', 'Bb2', 'D3', 'G3', 'Bb3', 'D4', 'Eb4', 'Bb3'], mel: [['Bb5', 0.0, 1.6, 0.165], ['G5', 1.6, 1.1], ['F5', 2.75, 1.5]], grace: ['Bb3', 'D4'] },
+          // Abmaj7(#11)
+          { lh: ['Ab2', 'Eb3', 'G3', 'C4', 'D4', 'Eb4', 'C4', 'G3'], mel: [['G5', 0.25, 1.5], ['D5', 1.75, 1.2], ['Eb5', 3.0, 1.4]] },
+          // Fm7
+          { lh: ['F2', 'C3', 'Eb3', 'Ab3', 'C4', 'Eb4', 'C4', 'Ab3'], mel: [['C5', 0.0, 1.25], ['Eb5', 1.25, 1.1], ['F5', 2.5, 1.6]] },
+          // Bb9sus4 (resolves softly back into Ebmaj9)
+          { lh: ['Bb2', 'F3', 'Ab3', 'C4', 'Eb4', 'F4', 'Eb4', 'C4'], mel: [['F5', 0.0, 1.4], ['Eb5', 1.5, 0.9], ['D5', 2.5, 1.6]] },
+        ];
+        const bar = bars[barIndex % bars.length];
+        const phraseSwell = barIndex === 4 || barIndex === 8 ? 1.08 : barIndex === 11 ? 0.9 : 1.0;
+        bar.lh.forEach((note, step) => {
+          const baseVel = step === 0 ? 0.165 : step === 4 ? 0.125 : step % 2 === 0 ? 0.105 : 0.09;
+          const micro = (step % 4) * 0.008;
+          this.playPiano(bus, note, step * 0.5 * b + micro, step === 0 ? b * 3.4 : b * 2.1, baseVel * phraseSwell);
+        });
+        if (bar.grace) {
+          bar.grace.forEach((n, i) => {
+            this.playPiano(bus, n, i * 0.026, b * 2.4, 0.075);
+          });
+        }
+        bar.mel.forEach(([note, beat, durBeats, customVel]) => {
+          this.playPiano(
+            bus,
+            note,
+            beat * b + 0.012,
+            durBeats * b + 0.45,
+            (customVel ?? 0.145) * phraseSwell
+          );
+        });
+        return;
+      }
+
+      case 'puzzle_ambient_sims_attic': {
+        // 16 bars, 3/4 waltz, 80 BPM (36.0s seamless loop) — bittersweet Am / C New Age piano + celesta echoes
+        const b = 60 / 80;
+        const bars: {
+          lh: [string, string, string, string, string, string];
+          mel: [string, number, number][];
+          cel?: [string, number];
+        }[] = [
+          // Am9
+          { lh: ['A2', 'E3', 'B3', 'C4', 'E4', 'B3'], mel: [['E5', 0.0, 2.2], ['D5', 2.0, 1.3]] },
+          // Fmaj7
+          { lh: ['F2', 'C3', 'E3', 'A3', 'C4', 'A3'], mel: [['C5', 0.0, 2.5]] },
+          // Cmaj9
+          { lh: ['C3', 'G3', 'B3', 'D4', 'E4', 'B3'], mel: [['G5', 0.0, 1.8], ['E5', 2.0, 1.2]], cel: ['B5', 0.5] },
+          // G6
+          { lh: ['G2', 'D3', 'E3', 'B3', 'D4', 'B3'], mel: [['D5', 0.0, 2.6]] },
+          // Dm9
+          { lh: ['D2', 'A2', 'C3', 'E3', 'F3', 'A3'], mel: [['F5', 0.0, 1.7], ['E5', 1.5, 0.9], ['D5', 2.25, 1.1]] },
+          // Am7
+          { lh: ['A2', 'E3', 'G3', 'C4', 'E4', 'C4'], mel: [['C5', 0.0, 1.6], ['B4', 1.75, 1.4]] },
+          // E7sus4
+          { lh: ['E2', 'B2', 'D3', 'A3', 'B3', 'A3'], mel: [['A4', 0.0, 2.6]] },
+          // E7/G#
+          { lh: ['G#2', 'D3', 'E3', 'B3', 'D4', 'E4'], mel: [['B4', 0.0, 1.8], ['G#4', 2.0, 1.2]], cel: ['E5', 2.0] },
+          // Fmaj9
+          { lh: ['F2', 'C3', 'E3', 'G3', 'A3', 'C4'], mel: [['A5', 0.0, 2.0], ['G5', 2.0, 1.2]], cel: ['C6', 0.0] },
+          // Em7
+          { lh: ['E2', 'B2', 'D3', 'G3', 'B3', 'G3'], mel: [['G5', 0.0, 1.8], ['F#5', 1.75, 1.3]] },
+          // Dm9
+          { lh: ['D2', 'A2', 'C3', 'E3', 'F3', 'A3'], mel: [['E5', 0.0, 2.0], ['D5', 2.0, 1.2]] },
+          // C/E
+          { lh: ['E2', 'C3', 'G3', 'B3', 'C4', 'G3'], mel: [['C5', 0.0, 2.5]], cel: ['G5', 1.0] },
+          // Fmaj7
+          { lh: ['F2', 'C3', 'E3', 'A3', 'C4', 'E4'], mel: [['A5', 0.0, 1.6], ['E5', 1.5, 1.5]] },
+          // G6sus4
+          { lh: ['G2', 'D3', 'E3', 'C4', 'D4', 'C4'], mel: [['D5', 0.0, 2.0], ['C5', 2.0, 1.2]] },
+          // Dm9
+          { lh: ['D2', 'A2', 'C3', 'E3', 'F3', 'A3'], mel: [['F5', 0.0, 1.6], ['E5', 1.5, 1.6]] },
+          // E7sus4 -> loops smoothly to Am9
+          { lh: ['E2', 'B2', 'D3', 'A3', 'B3', 'D4'], mel: [['B4', 0.0, 1.6], ['D5', 1.5, 1.8]], cel: ['E5', 2.0] },
+        ];
+        const bar = bars[barIndex % bars.length];
+        bar.lh.forEach((note, step) => {
+          const vel = step === 0 ? 0.155 : step === 3 ? 0.115 : 0.092;
+          this.playPiano(bus, note, step * 0.5 * b + (step % 3) * 0.008, step === 0 ? b * 2.9 : b * 1.9, vel);
+        });
+        bar.mel.forEach(([note, beat, durBeats]) => {
+          this.playPiano(bus, note, beat * b + 0.015, durBeats * b + 0.45, 0.145);
+        });
+        if (bar.cel) {
+          this.playCelesta(bus, bar.cel[0], bar.cel[1] * b, 2.1, 0.075);
+        }
+        return;
+      }
+
+      case 'puzzle_ambient_sims_porch': {
+        // 12 bars, 4/4, 78 BPM (36.9s seamless loop) — warm sunlit Ab major piano + soft pad breath
+        const b = 60 / 78;
+        const bars: {
+          lh: string[];
+          mel: [string, number, number][];
+          pad?: string[];
+        }[] = [
+          // Abmaj9
+          { lh: ['Ab2', 'Eb3', 'G3', 'Bb3', 'C4', 'Eb4', 'C4', 'Bb3'], mel: [['C5', 0.0, 1.25], ['Eb5', 1.25, 1.25], ['G5', 2.5, 1.75]], pad: ['Ab3', 'C4', 'G4'] },
+          // Eb/G
+          { lh: ['G2', 'Eb3', 'G3', 'Bb3', 'Eb4', 'Bb3', 'G3', 'Eb3'], mel: [['F5', 0.5, 1.25], ['Eb5', 1.75, 1.5], ['Bb4', 3.25, 1.0]] },
+          // Fm9
+          { lh: ['F2', 'C3', 'Eb3', 'G3', 'Ab3', 'C4', 'Ab3', 'G3'], mel: [['C5', 0.0, 1.6], ['Ab4', 1.75, 1.1], ['Eb5', 2.85, 1.5]] },
+          // Dbadd9
+          { lh: ['Db2', 'Ab2', 'Eb3', 'F3', 'Ab3', 'C4', 'Ab3', 'F3'], mel: [['F5', 0.0, 1.8], ['Eb5', 2.0, 0.9], ['C5', 3.0, 1.25]] },
+          // Abmaj7/C
+          { lh: ['C3', 'Eb3', 'G3', 'Ab3', 'C4', 'Eb4', 'C4', 'Ab3'], mel: [['G5', 0.25, 1.5], ['F5', 1.75, 1.1], ['Eb5', 2.9, 1.4]], pad: ['C4', 'Eb4', 'G4'] },
+          // Dbmaj7
+          { lh: ['Db2', 'Ab2', 'C3', 'F3', 'Ab3', 'C4', 'Ab3', 'F3'], mel: [['Ab5', 0.0, 1.4], ['F5', 1.5, 1.2], ['Eb5', 2.75, 1.5]] },
+          // Bbm9
+          { lh: ['Bb2', 'F3', 'Ab3', 'C4', 'Db4', 'F4', 'Db4', 'C4'], mel: [['Db5', 0.25, 1.6], ['C5', 1.9, 1.0], ['Ab4', 2.9, 1.4]] },
+          // Eb9sus4
+          { lh: ['Eb2', 'Bb2', 'Db3', 'F3', 'Ab3', 'Bb3', 'Ab3', 'F3'], mel: [['Bb4', 0.0, 1.8], ['C5', 2.0, 1.1], ['Db5', 3.1, 1.1]] },
+          // Fm9
+          { lh: ['F2', 'C3', 'Eb3', 'G3', 'Ab3', 'C4', 'Eb4', 'C4'], mel: [['Ab5', 0.0, 1.7], ['G5', 1.75, 1.0], ['F5', 2.75, 1.4]], pad: ['F3', 'Ab3', 'Eb4'] },
+          // Dbmaj9
+          { lh: ['Db2', 'Ab2', 'C3', 'Eb3', 'F3', 'Ab3', 'F3', 'Eb3'], mel: [['Eb5', 0.25, 1.6], ['F5', 1.9, 1.0], ['Ab5', 2.9, 1.4]] },
+          // Bbm7
+          { lh: ['Bb2', 'F3', 'Ab3', 'Db4', 'F4', 'Db4', 'Ab3', 'F3'], mel: [['F5', 0.0, 1.5], ['Eb5', 1.6, 1.0], ['Db5', 2.75, 1.5]] },
+          // Eb11 -> loops softly back to Abmaj9
+          { lh: ['Eb2', 'Bb2', 'Db3', 'F3', 'Ab3', 'C4', 'Ab3', 'F3'], mel: [['Eb5', 0.0, 1.5], ['C5', 1.6, 1.1], ['Bb4', 2.8, 1.6]] },
+        ];
+        const bar = bars[barIndex % bars.length];
+        if (bar.pad) {
+          this.playPad(bus, bar.pad, 0, b * 8.2, 0.024);
+        }
+        bar.lh.forEach((note, step) => {
+          const vel = step === 0 ? 0.155 : step === 4 ? 0.12 : step % 2 === 0 ? 0.102 : 0.088;
+          this.playPiano(bus, note, step * 0.5 * b + (step % 4) * 0.007, step === 0 ? b * 3.1 : b * 1.9, vel);
+        });
+        bar.mel.forEach(([note, beat, durBeats]) => {
+          this.playPiano(bus, note, beat * b + 0.01, durBeats * b + 0.4, 0.142);
+        });
+        return;
+      }
+
+      case 'puzzle_ambient_sims_garden': {
+        // 12 bars, 4/4, 66 BPM (43.6s seamless loop) — impressionistic E major piano + delicate harp harmonics
+        const b = 60 / 66;
+        const bars: {
+          lh: string[];
+          mel: [string, number, number][];
+          harp: [string, number][];
+        }[] = [
+          // Emaj9
+          { lh: ['E2', 'B2', 'F#3', 'G#3', 'B3', 'D#4', 'B3', 'G#3'], mel: [['G#5', 0.5, 2.0], ['F#5', 2.5, 1.6]], harp: [['B4', 1.0], ['D#5', 3.0]] },
+          // C#m9
+          { lh: ['C#2', 'G#2', 'D#3', 'E3', 'G#3', 'B3', 'G#3', 'E3'], mel: [['E5', 0.25, 1.8], ['D#5', 2.1, 1.0], ['B4', 3.1, 1.3]], harp: [['G#4', 1.5], ['B5', 3.25]] },
+          // Amaj9
+          { lh: ['A2', 'E3', 'G#3', 'B3', 'C#4', 'E4', 'C#4', 'B3'], mel: [['C#5', 0.0, 1.6], ['E5', 1.75, 1.2], ['G#5', 3.0, 1.5]], harp: [['E4', 0.5], ['B4', 2.5]] },
+          // B6sus4
+          { lh: ['B2', 'F#3', 'G#3', 'C#4', 'E4', 'F#4', 'E4', 'C#4'], mel: [['F#5', 0.25, 1.8], ['E5', 2.2, 1.0], ['D#5', 3.15, 1.4]], harp: [['B4', 1.5]] },
+          // G#m7
+          { lh: ['G#2', 'D#3', 'F#3', 'B3', 'D#4', 'F#4', 'D#4', 'B3'], mel: [['B4', 0.5, 1.25], ['D#5', 1.75, 1.25], ['G#5', 3.0, 1.5]], harp: [['F#4', 1.0], ['B5', 2.75]] },
+          // C#m9
+          { lh: ['C#3', 'G#3', 'B3', 'D#4', 'E4', 'G#4', 'E4', 'D#4'], mel: [['A5', 0.0, 1.4], ['G#5', 1.5, 1.4], ['F#5', 3.0, 1.2]], harp: [['B4', 0.5], ['E5', 2.25]] },
+          // F#m9
+          { lh: ['F#2', 'C#3', 'E3', 'G#3', 'A3', 'C#4', 'A3', 'G#3'], mel: [['E5', 0.25, 1.75], ['C#5', 2.0, 1.1], ['G#5', 3.1, 1.4]], harp: [['A4', 1.5]] },
+          // B9sus4
+          { lh: ['B2', 'F#3', 'A3', 'C#4', 'E4', 'C#4', 'A3', 'F#3'], mel: [['F#5', 0.0, 1.6], ['E5', 1.75, 1.2], ['C#5', 3.0, 1.4]], harp: [['D#5', 2.5]] },
+          // Amaj9
+          { lh: ['A2', 'E3', 'G#3', 'B3', 'C#4', 'E4', 'G#4', 'E4'], mel: [['B5', 0.0, 1.8], ['G#5', 1.9, 1.1], ['E5', 3.0, 1.4]], harp: [['C#5', 1.0], ['G#5', 3.0]] },
+          // G#m7
+          { lh: ['G#2', 'D#3', 'F#3', 'B3', 'D#4', 'B3', 'F#3', 'D#3'], mel: [['F#5', 0.25, 1.7], ['D#5', 2.0, 1.2], ['B4', 3.2, 1.2]], harp: [['B4', 1.5]] },
+          // F#m9
+          { lh: ['F#2', 'C#3', 'E3', 'G#3', 'A3', 'C#4', 'E4', 'C#4'], mel: [['C#5', 0.0, 1.5], ['E5', 1.6, 1.3], ['F#5', 3.0, 1.4]], harp: [['A4', 0.5], ['E5', 2.5]] },
+          // B11 -> loops softly back to Emaj9
+          { lh: ['B2', 'F#3', 'A3', 'C#4', 'E4', 'F#4', 'E4', 'C#4'], mel: [['E5', 0.0, 1.5], ['D#5', 1.6, 1.2], ['B4', 2.9, 1.6]], harp: [['F#4', 1.0], ['C#5', 2.75]] },
+        ];
+        const bar = bars[barIndex % bars.length];
+        bar.lh.forEach((note, step) => {
+          const vel = step === 0 ? 0.145 : step === 4 ? 0.112 : step % 2 === 0 ? 0.095 : 0.082;
+          this.playPiano(bus, note, step * 0.5 * b + (step % 3) * 0.009, step === 0 ? b * 3.4 : b * 2.1, vel);
+        });
+        bar.mel.forEach(([note, beat, durBeats]) => {
+          this.playPiano(bus, note, beat * b + 0.015, durBeats * b + 0.55, 0.135);
+        });
+        bar.harp.forEach(([note, beat]) => {
+          this.playHarp(bus, note, beat * b, 2.0, 0.095);
+        });
         return;
       }
     }
