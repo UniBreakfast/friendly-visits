@@ -260,6 +260,14 @@ export function StoryReaderModal({
   const [wrongWordKey, setWrongWordKey] = React.useState<string | null>(null);
   const wrongTimerRef = React.useRef<number | null>(null);
   const prevStoryIdRef = React.useRef<string>(story.id);
+  const usedTaskIdsRef = React.useRef<Record<StoryTaskKind, Set<string>> | null>(null);
+  if (usedTaskIdsRef.current === null) {
+    usedTaskIdsRef.current = {
+      letter: new Set(tasksByKind.letter ? [tasksByKind.letter.id] : []),
+      combo: new Set(tasksByKind.combo ? [tasksByKind.combo.id] : []),
+      family: new Set(tasksByKind.family ? [tasksByKind.family.id] : []),
+    };
+  }
 
   const clearWrongTimer = React.useCallback(() => {
     if (wrongTimerRef.current !== null) {
@@ -271,11 +279,19 @@ export function StoryReaderModal({
   React.useEffect(() => {
     if (prevStoryIdRef.current === story.id) return;
     prevStoryIdRef.current = story.id;
+    const nextLetter = buildStorySearchTask(story, 'letter');
+    const nextCombo = buildStorySearchTask(story, 'combo');
+    const nextFamily = buildStorySearchTask(story, 'family');
     setTasksByKind({
-      letter: buildStorySearchTask(story, 'letter'),
-      combo: buildStorySearchTask(story, 'combo'),
-      family: buildStorySearchTask(story, 'family'),
+      letter: nextLetter,
+      combo: nextCombo,
+      family: nextFamily,
     });
+    usedTaskIdsRef.current = {
+      letter: new Set(nextLetter ? [nextLetter.id] : []),
+      combo: new Set(nextCombo ? [nextCombo.id] : []),
+      family: new Set(nextFamily ? [nextFamily.id] : []),
+    };
     setActiveKind(null);
     setDrawerOpen(false);
     setFoundByKind({
@@ -317,8 +333,17 @@ export function StoryReaderModal({
   const handleRerollTask = React.useCallback(() => {
     if (!activeKind || !activeTask) return;
     soundEngine.playPop();
-    const nextTask = buildStorySearchTask(story, activeKind, activeTask.id);
+    const usedMap = usedTaskIdsRef.current;
+    const used = usedMap ? usedMap[activeKind] : new Set<string>([activeTask.id]);
+    used.add(activeTask.id);
+    const nextTask = buildStorySearchTask(story, activeKind, used);
     if (!nextTask) return;
+    if (used.has(nextTask.id)) {
+      // Pool exhausted — restart cycle while keeping the previous task excluded for the next pick
+      used.clear();
+      used.add(activeTask.id);
+    }
+    used.add(nextTask.id);
     setTasksByKind((prev) => ({ ...prev, [activeKind]: nextTask }));
     setFoundByKind((prev) => ({ ...prev, [activeKind]: new Set() }));
     setRevealByKind((prev) => ({ ...prev, [activeKind]: false }));
@@ -881,12 +906,18 @@ export function StoryReaderModal({
                 aria-pressed={isSelected}
                 aria-label={`${tab.ariaPrefix} ${task.targetDisplay}`}
                 onClick={() => startOrSelectTaskKind(tab.kind)}
-                className={`flex items-center justify-center rounded-r-2xl border-2 border-l-0 px-2.5 py-2 sm:px-3 sm:py-2.5 min-w-[2.6rem] sm:min-w-[3rem] shadow-md transition-colors cursor-pointer whitespace-nowrap ${
-                  isSelected ? tab.activeClass : tab.idleClass
-                }`}
+                className={`flex items-center justify-center rounded-r-xl sm:rounded-r-2xl border-2 border-l-0 shadow-md transition-all cursor-pointer whitespace-nowrap ${
+                  drawerOpen
+                    ? 'px-2.5 py-2 sm:px-3 sm:py-2.5 min-w-[2.6rem] sm:min-w-[3rem]'
+                    : isSelected
+                      ? 'w-4 h-12 sm:w-auto sm:h-auto sm:px-3 sm:py-2.5 sm:min-w-[3rem]'
+                      : 'w-3.5 h-11 sm:w-auto sm:h-auto sm:px-3 sm:py-2.5 sm:min-w-[3rem]'
+                } ${isSelected ? tab.activeClass : tab.idleClass}`}
               >
                 <span
-                  className={`font-display font-extrabold leading-none ${
+                  className={`${
+                    drawerOpen ? 'inline' : 'hidden sm:inline'
+                  } font-display font-extrabold leading-none ${
                     tab.kind === 'family'
                       ? 'text-xs sm:text-sm'
                       : tab.kind === 'combo'

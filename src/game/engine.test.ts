@@ -4839,4 +4839,17 @@ test('storyReadingTasks covers all 144 stories for letter, vowel combo, and word
       }
     }
   }
+
+  // Excluding previously seen IDs prevents repeats across rerolls
+  const sampleStory = ANIMAL_STORIES[0];
+  const seen = new Set<string>();
+  const pickedIds: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const task = buildStorySearchTask(sampleStory, 'letter', seen, () => 0);
+    assert.ok(task);
+    assert.equal(seen.has(task.id), false, `Task ${task.id} repeated before pool exhausted`);
+    seen.add(task.id);
+    pickedIds.push(task.id);
+  }
+  assert.equal(new Set(pickedIds).size, 6);
 });

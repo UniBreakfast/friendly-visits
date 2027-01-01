@@ -499,6 +499,413 @@ export const STORY_WORD_FAMILIES: readonly StoryWordFamily[] = [
     pattern:
       /^(веселий|весела|веселе|веселі|веселого|веселої|веселому|весело|веселіше|веселощі|веселощів|веселитися|веселиться|повеселішало|звеселив)$/,
   },
+  {
+    id: 'den',
+    label: 'день',
+    description: 'день, дня, щодня',
+    pattern: /^(день|дня|дню|днем|дні|днів|днями|днях|денний|денна|денне|денні|удень|вдень|щодня|щоденний|півдня)$/,
+  },
+  {
+    id: 'halyavyna',
+    label: 'галявина',
+    description: 'галявина, галявині, галявинці',
+    pattern:
+      /^(галявина|галявини|галявині|галявину|галявиною|галявин|галявинка|галявинки|галявинці|галявинку)$/,
+  },
+  {
+    id: 'nebo',
+    label: 'небо',
+    description: 'небо, неба, небесний',
+    pattern: /^(небо|неба|небу|небі|небом|небеса|небесах|небесний|небесна|небесне|небесні|небесного|піднебесний)$/,
+  },
+  {
+    id: 'sertse',
+    label: 'серце',
+    description: 'серце, серця, сердечко',
+    pattern: /^(серце|серця|серцю|серці|серцем|сердець|сердечко|сердечка|сердечком|сердечний|сердечна|сердечно)$/,
+  },
+  {
+    id: 'povitrya',
+    label: 'повітря',
+    description: 'повітря, повітрям, повітряний',
+    pattern:
+      /^(повітря|повітрям|повітрю|повітрі|повітряний|повітряна|повітряне|повітряні|повітряного|повітряної|повітряну|повітряним)$/,
+  },
+  {
+    id: 'stil',
+    label: 'стіл',
+    description: 'стіл, столі, столик',
+    pattern: /^(стіл|столу|стола|столом|столі|столи|столів|столик|столика|столику|столиком|настільний|настільна|настільні)$/,
+  },
+  {
+    id: 'svit',
+    label: 'світ',
+    description: 'світ, світу, світі',
+    pattern: /^(світ|світу|світі|світом|світи|світів|світовий|світова|світові|всесвіт|всесвіту)$/,
+  },
+  {
+    id: 'doroha',
+    label: 'дорога',
+    description: 'дорога, доріжка, подорож',
+    pattern:
+      /^(дорога|дороги|дорозі|дорогу|дорогою|доріг|доріжка|доріжки|доріжці|доріжку|доріжкою|доріжок|подорож|подорожі|подорожувати|подорожує)$/,
+  },
+  {
+    id: 'koshyk',
+    label: 'кошик',
+    description: 'кошик, кошика, кошичок',
+    pattern:
+      /^(кошик|кошика|кошику|кошиком|кошики|кошиків|кошичок|кошичка|кошичку|кошичком|кошички)$/,
+  },
+  {
+    id: 'khatynka',
+    label: 'хатинка',
+    description: 'хата, хатинка, хатинці',
+    pattern:
+      /^(хата|хати|хаті|хату|хатою|хатинка|хатинки|хатинці|хатинку|хатинкою|хатинок|хатині)$/,
+  },
+  {
+    id: 'oselya',
+    label: 'оселя',
+    description: 'оселя, оселі, оселю',
+    pattern: /^(оселя|оселі|оселю|оселею|осель|оселився|оселилася|оселитися)$/,
+  },
+  {
+    id: 'dim',
+    label: 'дім',
+    description: 'дім, додому, домівка',
+    pattern:
+      /^(дім|дому|домі|домом|доми|домів|додому|домівка|домівки|домівці|домівку|домашній|домашня|домашнє|домашні|вдома|удома)$/,
+  },
+  {
+    id: 'hilka',
+    label: 'гілка',
+    description: 'гілка, гілки, гілочка',
+    pattern:
+      /^(гілка|гілки|гілці|гілку|гілкою|гілок|гілками|гілках|гілля|гілочка|гілочки|гілочці|гілочку|гілочок)$/,
+  },
+  {
+    id: 'sad',
+    label: 'сад',
+    description: 'сад, саду, садок',
+    pattern: /^(сад|саду|саді|садом|сади|садів|садок|садка|садку|садком|садовий|садова|садові|садівник|садівника)$/,
+  },
+  {
+    id: 'polyana',
+    label: 'поляна',
+    description: 'поляна, поляні, полянку',
+    pattern: /^(поляна|поляни|поляні|поляну|поляною|полянка|полянки|полянці|полянку)$/,
+  },
+  {
+    id: 'richka',
+    label: 'річка',
+    description: 'ріка, річка, річечка',
+    pattern:
+      /^(ріка|ріки|ріці|ріку|рікою|річка|річки|річці|річку|річкою|річок|річечка|річечки|річковий|річкова|річкові)$/,
+  },
+  {
+    id: 'kamin',
+    label: 'камінь',
+    description: 'камінь, камінчик, каміння',
+    pattern:
+      /^(камінь|каменя|каменю|каменем|камені|каменів|каміння|камінчик|камінчика|камінчику|камінчиком|камінці|камінців|кам’яний|кам’яна|кам’яні)$/,
+  },
+  {
+    id: 'trava',
+    label: 'трава',
+    description: 'трава, травичка, травинка',
+    pattern:
+      /^(трава|трави|траві|траву|травою|травичка|травички|травичці|травичку|травичкою|травинка|травинки|травинку|травинок|трав’яний)$/,
+  },
+  {
+    id: 'penok',
+    label: 'пеньок',
+    description: 'пень, пеньок, пенька',
+    pattern: /^(пень|пня|пню|пнем|пеньок|пенька|пеньку|пеньком|пеньки|пеньків|пеньочок)$/,
+  },
+  {
+    id: 'dub',
+    label: 'дуб',
+    description: 'дуб, дубі, дубовий',
+    pattern: /^(дуб|дуба|дубу|дубі|дубом|дуби|дубів|дубовий|дубова|дубове|дубові|дубового|дубової|дубочком|дубочок)$/,
+  },
+  {
+    id: 'yabluko',
+    label: 'яблуко',
+    description: 'яблуко, яблучко, яблучний',
+    pattern:
+      /^(яблуко|яблука|яблуку|яблуком|яблук|яблуками|яблучко|яблучка|яблучку|яблучком|яблучний|яблучна|яблучне|яблучні|яблучного|яблуня|яблуні)$/,
+  },
+  {
+    id: 'pyrih',
+    label: 'пиріг',
+    description: 'пиріг, пиріжок, пиріжки',
+    pattern:
+      /^(пиріг|пирога|пирогу|пирогом|пироги|пирогів|пиріжок|пиріжка|пиріжку|пиріжком|пиріжки|пиріжків|пиріжками)$/,
+  },
+  {
+    id: 'chai',
+    label: 'чай',
+    description: 'чай, чайник, чашка',
+    pattern:
+      /^(чай|чаю|чаєм|чайник|чайника|чайнику|чайником|чашка|чашки|чашці|чашку|чашкою|чашок|чашечка|чашечки|чашечку|чайний|чайна|чайне)$/,
+  },
+  {
+    id: 'med',
+    label: 'мед',
+    description: 'мед, медом, медовий',
+    pattern:
+      /^(мед|меду|медом|медовий|медова|медове|медові|медового|медової|медову|медовим|медівник|медівника|медок)$/,
+  },
+  {
+    id: 'misyats',
+    label: 'місяць',
+    description: 'місяць, місяця, місячний',
+    pattern:
+      /^(місяць|місяця|місяцю|місяцем|місяці|місяців|місячний|місячна|місячне|місячні|місячного|місячної)$/,
+  },
+  {
+    id: 'osin',
+    label: 'осінь',
+    description: 'осінь, восени, осінній',
+    pattern:
+      /^(осінь|осені|осінню|восени|осінній|осіння|осіннє|осінні|осіннього|осінньої|осінньому|осіннім|осінніми|осінніх)$/,
+  },
+  {
+    id: 'zyma',
+    label: 'зима',
+    description: 'зима, взимку, зимовий',
+    pattern:
+      /^(зима|зими|зимі|зиму|зимою|взимку|узимку|зимовий|зимова|зимове|зимові|зимового|зимової|зимовому|зимовим|зимовими|зимових)$/,
+  },
+  {
+    id: 'vesna',
+    label: 'весна',
+    description: 'весна, навесні, весняний',
+    pattern:
+      /^(весна|весни|весні|весну|весною|навесні|весняний|весняна|весняне|весняні|весняного|весняної|весняному|весняним|весняними|весняних)$/,
+  },
+  {
+    id: 'lito',
+    label: 'літо',
+    description: 'літо, влітку, літній',
+    pattern:
+      /^(літо|літа|літу|літом|влітку|улітку|літній|літня|літнє|літні|літнього|літньої|літньому|літнім|літніми|літніх)$/,
+  },
+  {
+    id: 'dobryi',
+    label: 'добрий',
+    description: 'добрий, добра, доброта',
+    pattern:
+      /^(добрий|добра|добре|добрі|доброго|доброї|доброму|добрій|добрим|добрими|добрих|добру|доброю|добро|доброта|доброти|доброту|добренький|добріший)$/,
+  },
+  {
+    id: 'shvydkyi',
+    label: 'швидко',
+    description: 'швидкий, швидко, швидше',
+    pattern:
+      /^(швидкий|швидка|швидке|швидкі|швидкого|швидкої|швидким|швидко|швидше|швидкість|швидкості|якнайшвидше)$/,
+  },
+  {
+    id: 'vysokyi',
+    label: 'високо',
+    description: 'високий, високо, вище',
+    pattern:
+      /^(високий|висока|високе|високі|високого|високої|високому|високій|високим|високими|високих|високу|високою|високо|вище|вищий|вища|найвищий|найвища|висота|висоти)$/,
+  },
+  {
+    id: 'uvazhnyi',
+    label: 'уважно',
+    description: 'увага, уважно, уважний',
+    pattern:
+      /^(увага|уваги|увазі|увагу|увагою|уважно|уважний|уважна|уважне|уважні|уважного|уважної|уважніший|уважніше|приуважитися)$/,
+  },
+  {
+    id: 'lahidnyi',
+    label: 'лагідно',
+    description: 'лагідний, лагідно, лагідна',
+    pattern:
+      /^(лагідний|лагідна|лагідне|лагідні|лагідного|лагідної|лагідним|лагідною|лагідно|лагідніше)$/,
+  },
+  {
+    id: 'oko',
+    label: 'очі',
+    description: 'око, очі, очима',
+    pattern: /^(око|ока|оку|оком|очі|очей|очима|очах|оченята|оченят|оченятами)$/,
+  },
+  {
+    id: 'ruka',
+    label: 'рука',
+    description: 'рука, руки, ручка',
+    pattern: /^(рука|руки|руці|руку|рукою|рук|руками|руках|ручка|ручки|ручці|ручку|ручкою|ручок|рученята)$/,
+  },
+  {
+    id: 'krylo',
+    label: 'крило',
+    description: 'крило, крила, крильця',
+    pattern: /^(крило|крила|крилу|крилом|крил|крилами|крилах|крильце|крильця|крильцями|крилатий|крилата)$/,
+  },
+  {
+    id: 'khvist',
+    label: 'хвіст',
+    description: 'хвіст, хвостик, хвостом',
+    pattern: /^(хвіст|хвоста|хвосту|хвостом|хвості|хвости|хвостів|хвостик|хвостика|хвостику|хвостиком|хвостики)$/,
+  },
+  {
+    id: 'holos',
+    label: 'голос',
+    description: 'голос, голоси, голосно',
+    pattern:
+      /^(голос|голосу|голосом|голоси|голосів|голосами|голосно|голосний|голосна|голосне|голосні|голосок|голоском|голосніше)$/,
+  },
+  {
+    id: 'pisnya',
+    label: 'пісня',
+    description: 'пісня, пісенька, співати',
+    pattern:
+      /^(пісня|пісні|пісню|піснею|пісень|пісенька|пісеньки|пісеньці|пісеньку|пісенькою|співати|співає|співають|співав|співала|заспівав|заспівала|спів|співу|співучий)$/,
+  },
+  {
+    id: 'hra',
+    label: 'гра',
+    description: 'гра, гратися, іграшка',
+    pattern:
+      /^(гра|гри|грі|гру|грою|ігор|ігри|іграшка|іграшки|іграшці|іграшку|іграшкою|іграшок|грати|грає|грають|гратися|грається|граються|погратися|пограємо|зіграти)$/,
+  },
+  {
+    id: 'hosti',
+    label: 'гості',
+    description: 'гість, гості, гостинець',
+    pattern:
+      /^(гість|гостя|гостю|гостем|гості|гостей|гостям|гостями|гостях|гостинець|гостинця|гостинці|гостинців|гостинцем|гостинний|гостинна|гостювати|гостює|гостюємо)$/,
+  },
+  {
+    id: 'pryroda',
+    label: 'природа',
+    description: 'природа, природі, природний',
+    pattern:
+      /^(природа|природи|природі|природу|природою|природний|природна|природне|природні|природного|природної|природних)$/,
+  },
+  {
+    id: 'khvylyna',
+    label: 'хвилина',
+    description: 'хвилина, хвилин, хвилинку',
+    pattern:
+      /^(хвилина|хвилини|хвилині|хвилину|хвилиною|хвилин|хвилинка|хвилинки|хвилинці|хвилинку|хвилинкою|хвилинок)$/,
+  },
+  {
+    id: 'zelenyi',
+    label: 'зелений',
+    description: 'зелений, зелена, зелень',
+    pattern:
+      /^(зелений|зелена|зелене|зелені|зеленого|зеленої|зеленому|зеленій|зеленим|зеленими|зелених|зелену|зеленою|зелень|зеленіє|зеленіють|зелененький)$/,
+  },
+  {
+    id: 'zolotyi',
+    label: 'золотий',
+    description: 'золотий, золота, золото',
+    pattern:
+      /^(золотий|золота|золоте|золоті|золотого|золотої|золотому|золотій|золотим|золотими|золотих|золоту|золотою|золото|золотистий|золотиста|золотисті)$/,
+  },
+  {
+    id: 'synii',
+    label: 'синій',
+    description: 'синій, синя, синє',
+    pattern:
+      /^(синій|синя|синє|сині|синього|синьої|синьому|синій|синім|синіми|синіх|синю|синьою|синька|синенький|синіє)$/,
+  },
+  {
+    id: 'chervonyi',
+    label: 'червоний',
+    description: 'червоний, червона, червоні',
+    pattern:
+      /^(червоний|червона|червоне|червоні|червоного|червоної|червоному|червоній|червоним|червоними|червоних|червону|червоною|червоненький|червоніє)$/,
+  },
+  {
+    id: 'sekret',
+    label: 'секрет',
+    description: 'секрет, секрети, секретик',
+    pattern:
+      /^(секрет|секрету|секрета|секретом|секрети|секретів|секретами|секретик|секретика|секретний|секретна|секретні|посекрету)$/,
+  },
+  {
+    id: 'kazka',
+    label: 'казка',
+    description: 'казка, казки, казковий',
+    pattern:
+      /^(казка|казки|казці|казку|казкою|казок|казками|казковий|казкова|казкове|казкові|казкового|казкової|казочка|казочки|казочку)$/,
+  },
+  {
+    id: 'dyvo',
+    label: 'диво',
+    description: 'диво, дивовижний, здивовано',
+    pattern:
+      /^(диво|дива|диву|дивом|дивовижний|дивовижна|дивовижне|дивовижні|дивовижного|дивовижної|здивований|здивована|здивовані|здивовано|здивувався|здивувалася|дивує|дивуються)$/,
+  },
+  {
+    id: 'krok',
+    label: 'крок',
+    description: 'крок, кроки, крокувати',
+    pattern:
+      /^(крок|кроку|кроком|кроки|кроків|кроками|крочок|крокує|крокують|крокувати|крокував|крокувала)$/,
+  },
+  {
+    id: 'malyunok',
+    label: 'малюнок',
+    description: 'малюнок, малювати, намалював',
+    pattern:
+      /^(малюнок|малюнка|малюнку|малюнком|малюнки|малюнків|малювати|малює|малюють|малював|малювала|малюємо|намалювати|намалював|намалювала|намальований|намальована|малюночок)$/,
+  },
+  {
+    id: 'slovo',
+    label: 'слово',
+    description: 'слово, слова, слів',
+    pattern: /^(слово|слова|слову|словом|слові|слів|словами|словах|словечко|словечка|словечком)$/,
+  },
+  {
+    id: 'vikno',
+    label: 'вікно',
+    description: 'вікно, вікна, віконце',
+    pattern:
+      /^(вікно|вікна|вікну|вікном|вікні|вікон|вікнами|вікнах|віконце|віконця|віконцем|віконці|віконечко|підвіконня|підвіконні)$/,
+  },
+  {
+    id: 'dveri',
+    label: 'двері',
+    description: 'двері, дверей, дверцята',
+    pattern: /^(двері|дверей|дверима|дверям|дверях|дверцята|дверцят|дверцятами|дверний)$/,
+  },
+  {
+    id: 'promin',
+    label: 'промінчик',
+    description: 'промінь, промінчик, промені',
+    pattern:
+      /^(промінь|променя|променем|промені|променів|променями|промінчик|промінчика|промінчику|промінчиком|промінчики|промінчиків|променистий|промениста|променисті)$/,
+  },
+  {
+    id: 'myt',
+    label: 'мить',
+    description: 'мить, миттю, миттєво',
+    pattern: /^(мить|миті|миттю|миттєво|миттєвий|миттєва|миттєве|миттєві|миттєвого)$/,
+  },
+  {
+    id: 'kukhnya',
+    label: 'кухня',
+    description: 'кухня, кухні, кухонний',
+    pattern: /^(кухня|кухні|кухню|кухнею|кухонь|кухонний|кухонна|кухонне|кухонні)$/,
+  },
+  {
+    id: 'vezha',
+    label: 'вежа',
+    description: 'вежа, вежі, вежу',
+    pattern: /^(вежа|вежі|вежу|вежею|веж|вежами|вежах)$/,
+  },
+  {
+    id: 'komirka',
+    label: 'комірка',
+    description: 'комірка, комірці, комірку',
+    pattern: /^(комірка|комірки|комірці|комірку|коміркою|комірок|комірчина)$/,
+  },
 ];
 
 function groupOccurrences(
@@ -647,7 +1054,7 @@ export function getLetterCandidates(paragraphs: string[]): Array<{ letter: strin
   const all = [...counts.entries()]
     .filter(([, c]) => c >= 2)
     .map(([letter, count]) => ({ letter, count }));
-  const ideal = all.filter((item) => item.count >= 4 && item.count <= 18);
+  const ideal = all.filter((item) => item.count >= 3 && item.count <= 20);
   return ideal.length > 0 ? ideal : all;
 }
 
@@ -692,7 +1099,7 @@ export function getComboCandidates(paragraphs: string[]): Array<{ combo: string;
   const verified: Array<{ combo: string; count: number }> = [];
   for (const combo of candidateSet) {
     const approx = approxCounts.get(combo) ?? 0;
-    if (approx > 16) continue;
+    if (approx > 20) continue;
     const len = combo.length;
     let realCount = 0;
     for (const lower of runs) {
@@ -701,24 +1108,24 @@ export function getComboCandidates(paragraphs: string[]): Array<{ combo: string;
         const found = lower.indexOf(combo, idx);
         if (found === -1) break;
         realCount += 1;
-        if (realCount > 16) break;
+        if (realCount > 20) break;
         idx = found + len;
       }
-      if (realCount > 16) break;
+      if (realCount > 20) break;
     }
-    if (realCount >= 2 && realCount <= 16) {
+    if (realCount >= 2 && realCount <= 20) {
       verified.push({ combo, count: realCount });
     }
   }
 
-  const ideal = verified.filter((item) => item.count >= 3 && item.count <= 10);
+  const ideal = verified.filter((item) => item.count >= 3 && item.count <= 20);
   if (ideal.length > 0) return ideal;
   return verified;
 }
 
 /**
  * Returns all curated word families that appear at least twice in the story,
- * prioritizing families with 2+ distinct word forms for richer learning.
+ * accepting both repeated identical forms and varied forms/cognates equally.
  */
 export function getFamilyCandidates(
   paragraphs: string[]
@@ -731,8 +1138,7 @@ export function getFamilyCandidates(
       hits.push({ family, count: occs.length, distinctForms });
     }
   }
-  const multiForm = hits.filter((h) => h.distinctForms >= 2);
-  return multiForm.length > 0 ? multiForm : hits;
+  return hits;
 }
 
 function pickRandom<T>(items: readonly T[], rng: () => number): T {
@@ -740,10 +1146,47 @@ function pickRandom<T>(items: readonly T[], rng: () => number): T {
   return items[idx];
 }
 
+function normalizeExcludeIds(
+  excludeIds?: string | ReadonlySet<string> | readonly string[]
+): { set: Set<string>; lastId?: string } {
+  if (!excludeIds) return { set: new Set() };
+  if (typeof excludeIds === 'string') {
+    return { set: new Set([excludeIds]), lastId: excludeIds };
+  }
+  const list = excludeIds instanceof Set ? [...excludeIds] : [...excludeIds];
+  return {
+    set: new Set(list),
+    lastId: list.length > 0 ? list[list.length - 1] : undefined,
+  };
+}
+
+function pickFromCandidates<T>(
+  candidates: readonly T[],
+  getId: (item: T) => string,
+  excludeIds: string | ReadonlySet<string> | readonly string[] | undefined,
+  rng: () => number
+): T {
+  if (candidates.length <= 1) return candidates[0];
+  const { set, lastId } = normalizeExcludeIds(excludeIds);
+  if (set.size > 0) {
+    const unseen = candidates.filter((c) => !set.has(getId(c)));
+    if (unseen.length > 0) {
+      return pickRandom(unseen, rng);
+    }
+    if (lastId) {
+      const notLast = candidates.filter((c) => getId(c) !== lastId);
+      if (notLast.length > 0) {
+        return pickRandom(notLast, rng);
+      }
+    }
+  }
+  return pickRandom(candidates, rng);
+}
+
 export function buildStorySearchTask(
   story: AnimalStory,
   kind: StoryTaskKind,
-  excludeId?: string,
+  excludeIds?: string | ReadonlySet<string> | readonly string[],
   rng: () => number = Math.random
 ): StorySearchTask | null {
   const paragraphs = getStoryParagraphTurns(story).map((t) => t.text);
@@ -751,11 +1194,7 @@ export function buildStorySearchTask(
   if (kind === 'letter') {
     const candidates = getLetterCandidates(paragraphs);
     if (candidates.length === 0) return null;
-    const pool =
-      excludeId && candidates.length > 1
-        ? candidates.filter((c) => `letter:${c.letter}` !== excludeId)
-        : candidates;
-    const picked = pickRandom(pool.length > 0 ? pool : candidates, rng);
+    const picked = pickFromCandidates(candidates, (c) => `letter:${c.letter}`, excludeIds, rng);
     const occurrences = collectLetterOccurrences(paragraphs, picked.letter);
     const grouped = groupOccurrences(occurrences);
     return {
@@ -771,11 +1210,7 @@ export function buildStorySearchTask(
   if (kind === 'combo') {
     const candidates = getComboCandidates(paragraphs);
     if (candidates.length === 0) return null;
-    const pool =
-      excludeId && candidates.length > 1
-        ? candidates.filter((c) => `combo:${c.combo}` !== excludeId)
-        : candidates;
-    const picked = pickRandom(pool.length > 0 ? pool : candidates, rng);
+    const picked = pickFromCandidates(candidates, (c) => `combo:${c.combo}`, excludeIds, rng);
     const occurrences = collectComboOccurrences(paragraphs, picked.combo);
     const grouped = groupOccurrences(occurrences);
     return {
@@ -791,11 +1226,7 @@ export function buildStorySearchTask(
   // family
   const candidates = getFamilyCandidates(paragraphs);
   if (candidates.length === 0) return null;
-  const pool =
-    excludeId && candidates.length > 1
-      ? candidates.filter((c) => `family:${c.family.id}` !== excludeId)
-      : candidates;
-  const picked = pickRandom(pool.length > 0 ? pool : candidates, rng);
+  const picked = pickFromCandidates(candidates, (c) => `family:${c.family.id}`, excludeIds, rng);
   const occurrences = collectFamilyOccurrences(paragraphs, picked.family);
   const grouped = groupOccurrences(occurrences);
   return {
