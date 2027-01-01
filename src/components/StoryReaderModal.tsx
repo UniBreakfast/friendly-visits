@@ -1,6 +1,14 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, BookOpen, Check, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  X,
+} from 'lucide-react';
 import { AnimalCharacter, getAnimalById } from '../game/data';
 import {
   AnimalStory,
@@ -8,6 +16,13 @@ import {
   getOrderedStoriesForVisitChooser,
   getStoryParagraphTurns,
 } from '../game/stories';
+import {
+  StorySearchTask,
+  StoryTaskKind,
+  StoryTextOccurrence,
+  buildStorySearchTask,
+  tokenizeStoryParagraph,
+} from '../game/storyReadingTasks';
 import { musicPreviewEngine } from '../utils/musicPreviewSynth';
 import { soundEngine } from '../utils/sound';
 import { AnimalPortrait } from './StoryIcons';
@@ -174,6 +189,35 @@ interface StoryReaderModalProps {
   onClose: () => void;
 }
 
+const EMPTY_ID_SET: ReadonlySet<string> = new Set();
+
+const RAINBOW_HINT_COLORS = [
+  '#E53935', // red
+  '#F57C00', // orange
+  '#C99700', // warm gold
+  '#2E7D32', // green
+  '#0288D1', // blue
+  '#5E35B1', // indigo
+  '#C2185B', // magenta
+] as const;
+
+function getRainbowHintStyle(seedKey: string): React.CSSProperties {
+  let h = 2166136261;
+  for (let i = 0; i < seedKey.length; i++) {
+    h ^= seedKey.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const unsigned = h >>> 0;
+  const color = RAINBOW_HINT_COLORS[unsigned % RAINBOW_HINT_COLORS.length];
+  const delaySec = -(((unsigned >>> 4) % 32) / 10); // -0.0s .. -3.1s out of sync
+  const durationSec = 1.9 + ((unsigned >>> 10) % 14) / 10; // 1.9s .. 3.2s
+  return {
+    '--hint-rainbow-color': color,
+    '--hint-rainbow-delay': `${delaySec.toFixed(1)}s`,
+    '--hint-rainbow-duration': `${durationSec.toFixed(1)}s`,
+  } as React.CSSProperties;
+}
+
 export function StoryReaderModal({
   story,
   isRead = false,
@@ -186,6 +230,147 @@ export function StoryReaderModal({
   const listener = getAnimalById(story.listenerId);
   const host = getAnimalById(story.hostId);
   const paragraphTurns = React.useMemo(() => getStoryParagraphTurns(story), [story]);
+
+  const buildInitialTasks = React.useCallback(
+    (): Record<StoryTaskKind, StorySearchTask | null> => ({
+      letter: buildStorySearchTask(story, 'letter'),
+      combo: buildStorySearchTask(story, 'combo'),
+      family: buildStorySearchTask(story, 'family'),
+    }),
+    [story]
+  );
+
+  const [tasksByKind, setTasksByKind] = React.useState<
+    Record<StoryTaskKind, StorySearchTask | null>
+  >(buildInitialTasks);
+  const [activeKind, setActiveKind] = React.useState<StoryTaskKind | null>(null);
+  const [drawerOpen, setDrawerOpen] = React.useState<boolean>(false);
+  const [foundByKind, setFoundByKind] = React.useState<
+    Record<StoryTaskKind, ReadonlySet<string>>
+  >(() => ({
+    letter: new Set(),
+    combo: new Set(),
+    family: new Set(),
+  }));
+  const [revealByKind, setRevealByKind] = React.useState<Record<StoryTaskKind, boolean>>({
+    letter: false,
+    combo: false,
+    family: false,
+  });
+  const [wrongWordKey, setWrongWordKey] = React.useState<string | null>(null);
+  const wrongTimerRef = React.useRef<number | null>(null);
+  const prevStoryIdRef = React.useRef<string>(story.id);
+
+  const clearWrongTimer = React.useCallback(() => {
+    if (wrongTimerRef.current !== null) {
+      window.clearTimeout(wrongTimerRef.current);
+      wrongTimerRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (prevStoryIdRef.current === story.id) return;
+    prevStoryIdRef.current = story.id;
+    setTasksByKind({
+      letter: buildStorySearchTask(story, 'letter'),
+      combo: buildStorySearchTask(story, 'combo'),
+      family: buildStorySearchTask(story, 'family'),
+    });
+    setActiveKind(null);
+    setDrawerOpen(false);
+    setFoundByKind({
+      letter: new Set(),
+      combo: new Set(),
+      family: new Set(),
+    });
+    setRevealByKind({
+      letter: false,
+      combo: false,
+      family: false,
+    });
+    setWrongWordKey(null);
+    clearWrongTimer();
+  }, [story, clearWrongTimer]);
+
+  React.useEffect(() => clearWrongTimer, [clearWrongTimer]);
+
+  const activeTask = activeKind ? tasksByKind[activeKind] : null;
+  const foundOccurrenceIds = activeKind ? foundByKind[activeKind] : EMPTY_ID_SET;
+  const revealRemaining = activeKind ? revealByKind[activeKind] : false;
+
+  const startOrSelectTaskKind = React.useCallback(
+    (kind: StoryTaskKind) => {
+      if (!tasksByKind[kind]) return;
+      soundEngine.playPop();
+      setWrongWordKey(null);
+      clearWrongTimer();
+      if (activeKind === kind) {
+        setDrawerOpen((prev) => !prev);
+        return;
+      }
+      setActiveKind(kind);
+      setDrawerOpen(true);
+    },
+    [tasksByKind, activeKind, clearWrongTimer]
+  );
+
+  const handleRerollTask = React.useCallback(() => {
+    if (!activeKind || !activeTask) return;
+    soundEngine.playPop();
+    const nextTask = buildStorySearchTask(story, activeKind, activeTask.id);
+    if (!nextTask) return;
+    setTasksByKind((prev) => ({ ...prev, [activeKind]: nextTask }));
+    setFoundByKind((prev) => ({ ...prev, [activeKind]: new Set() }));
+    setRevealByKind((prev) => ({ ...prev, [activeKind]: false }));
+    setWrongWordKey(null);
+    clearWrongTimer();
+  }, [activeKind, activeTask, story, clearWrongTimer]);
+
+  const handleClearTask = React.useCallback(() => {
+    soundEngine.playPop();
+    setActiveKind(null);
+    setDrawerOpen(false);
+    setWrongWordKey(null);
+    clearWrongTimer();
+  }, [clearWrongTimer]);
+
+  const handleWordTap = React.useCallback(
+    (wordKey: string) => {
+      if (!activeKind || !activeTask) return;
+      const matchIds = activeTask.wordKeysWithMatch[wordKey];
+      if (!matchIds || matchIds.length === 0) {
+        soundEngine.playSoftHint();
+        setWrongWordKey(wordKey);
+        clearWrongTimer();
+        wrongTimerRef.current = window.setTimeout(() => {
+          wrongTimerRef.current = null;
+          setWrongWordKey((prev) => (prev === wordKey ? null : prev));
+        }, 420);
+        return;
+      }
+
+      const currentFound = foundByKind[activeKind];
+      const unfoundInWord = matchIds.filter((id) => !currentFound.has(id));
+      if (unfoundInWord.length === 0) {
+        soundEngine.playPop();
+        return;
+      }
+
+      const nextFound = new Set(currentFound);
+      for (const id of unfoundInWord) nextFound.add(id);
+      setFoundByKind((prev) => ({ ...prev, [activeKind]: nextFound }));
+
+      if (nextFound.size >= activeTask.totalCount) {
+        soundEngine.playSuccessChime();
+      } else {
+        soundEngine.playPop();
+      }
+    },
+    [activeKind, activeTask, foundByKind, clearWrongTimer]
+  );
+
+  const foundCount = activeTask ? foundOccurrenceIds.size : 0;
+  const taskComplete = activeTask !== null && foundCount >= activeTask.totalCount;
 
   const handleClose = React.useCallback(() => {
     soundEngine.clearSpeechQueue();
@@ -219,12 +404,16 @@ export function StoryReaderModal({
         if (document.querySelector('[data-zoom-modal="true"]')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
+        if (drawerOpen) {
+          setDrawerOpen(false);
+          return;
+        }
         handleClose();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [handleClose]);
+  }, [handleClose, drawerOpen]);
 
   const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nextChecked = e.target.checked;
@@ -336,7 +525,119 @@ export function StoryReaderModal({
                   </div>
                 )}
 
-                <p>{turn.text}</p>
+                <p>
+                  {activeTask
+                    ? tokenizeStoryParagraph(turn.text, turn.index).map((token) => {
+                        if (!token.isWord) {
+                          return <React.Fragment key={token.key}>{token.text}</React.Fragment>;
+                        }
+                        const wordMatchIds = activeTask.wordKeysWithMatch[token.key] ?? [];
+                        const isWrong = wrongWordKey === token.key;
+                        const isFamily = activeTask.kind === 'family';
+                        const allInWordFound =
+                          wordMatchIds.length > 0 &&
+                          wordMatchIds.every((id) => foundOccurrenceIds.has(id));
+                        const anyInWordRevealed =
+                          revealRemaining &&
+                          wordMatchIds.some((id) => !foundOccurrenceIds.has(id));
+
+                        const wordClassName = isWrong
+                          ? 'inline cursor-pointer rounded-md bg-[#FCEEE9] text-[#A43E24] shadow-[0_0_0_1px_rgba(217,93,57,0.45)] animate-wiggle-soft transition-colors'
+                          : isFamily && allInWordFound
+                            ? 'inline cursor-pointer rounded-md bg-[#C8E6C9] text-[#1B4332] shadow-[0_0_0_2px_rgba(45,106,79,0.55)] transition-colors'
+                            : isFamily && anyInWordRevealed
+                              ? 'inline cursor-pointer animate-story-hint-rainbow'
+                              : 'inline cursor-pointer rounded-md hover:bg-[#FDF0D5]/75 active:bg-[#FCEACA] transition-colors';
+
+                        const wordStyle =
+                          !isWrong && isFamily && !allInWordFound && anyInWordRevealed
+                            ? getRainbowHintStyle(`${activeTask.id}:${token.key}`)
+                            : undefined;
+
+                        const renderWordContent = () => {
+                          if (isFamily || wordMatchIds.length === 0) {
+                            return token.text;
+                          }
+                          const paraOccs = activeTask.occurrencesByParagraph[turn.index] ?? [];
+                          const wordOccs: StoryTextOccurrence[] = paraOccs.filter(
+                            (o) => o.wordKey === token.key
+                          );
+                          if (wordOccs.length === 0) return token.text;
+
+                          const parts: React.ReactNode[] = [];
+                          let cursor = token.start;
+                          for (const occ of wordOccs) {
+                            if (occ.start > cursor) {
+                              parts.push(
+                                <React.Fragment key={`${occ.id}-pre`}>
+                                  {turn.text.slice(cursor, occ.start)}
+                                </React.Fragment>
+                              );
+                            }
+                            const isFound = foundOccurrenceIds.has(occ.id);
+                            const slice = turn.text.slice(occ.start, occ.end);
+                            if (isFound) {
+                              parts.push(
+                                <mark
+                                  key={occ.id}
+                                  data-testid="story-found-mark"
+                                  className="bg-[#F7C234]/85 text-[#3B281E] rounded-sm shadow-[0_0_0_1px_rgba(217,138,11,0.65)]"
+                                >
+                                  {slice}
+                                </mark>
+                              );
+                            } else if (revealRemaining) {
+                              parts.push(
+                                <span
+                                  key={occ.id}
+                                  data-testid="story-hint-mark"
+                                  style={getRainbowHintStyle(`${activeTask.id}:${occ.id}`)}
+                                  className="animate-story-hint-rainbow"
+                                >
+                                  {slice}
+                                </span>
+                              );
+                            } else {
+                              parts.push(
+                                <React.Fragment key={occ.id}>{slice}</React.Fragment>
+                              );
+                            }
+                            cursor = occ.end;
+                          }
+                          if (cursor < token.end) {
+                            parts.push(
+                              <React.Fragment key={`${token.key}-tail`}>
+                                {turn.text.slice(cursor, token.end)}
+                              </React.Fragment>
+                            );
+                          }
+                          return parts;
+                        };
+
+                        return (
+                          <span
+                            key={token.key}
+                            role="button"
+                            tabIndex={0}
+                            data-testid="story-task-word"
+                            data-has-match={wordMatchIds.length > 0 ? 'true' : 'false'}
+                            data-word-found={allInWordFound ? 'true' : 'false'}
+                            onClick={() => handleWordTap(token.key)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleWordTap(token.key);
+                              }
+                            }}
+                            style={wordStyle}
+                            className={wordClassName}
+                          >
+                            {renderWordContent()}
+                          </span>
+                        );
+                      })
+                    : turn.text}
+                </p>
                 </div>
                 {isLastParagraph && <StoryIllustrationFrame storyId={story.id} />}
               </React.Fragment>
@@ -398,6 +699,208 @@ export function StoryReaderModal({
           </button>
         </footer>
       </article>
+
+      {/* Left-Edge Optional Reading Task Buttons + Slide-Out Drawer Overlay */}
+      <div
+        data-testid="story-task-dock"
+        className="fixed left-0 top-[4.5rem] sm:top-1/2 sm:-translate-y-1/2 z-[95] flex items-start sm:items-center pointer-events-none"
+      >
+        {/* Slide-Out Task Drawer Overlay */}
+        {drawerOpen && activeTask && activeKind && (
+          <aside
+            data-testid="story-task-drawer"
+            aria-label="Завдання до історії"
+            className="pointer-events-auto w-[min(16.5rem,calc(100vw-4.75rem))] sm:w-[17.5rem] rounded-r-2xl bg-[#FFF9EE]/98 backdrop-blur-sm border-y-3 border-r-3 border-[#3B281E]/25 shadow-2xl p-4 flex flex-col gap-3 animate-pop-celebrate"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-[#6E5849] leading-tight">
+                  {activeTask.kind === 'letter'
+                    ? 'Знайди всі літери'
+                    : activeTask.kind === 'combo'
+                      ? 'Знайди всі поєднання'
+                      : 'Знайди однокореневі'}
+                </div>
+                <div className="text-[0.7rem] font-bold text-[#6E5849]/90 leading-snug mt-0.5">
+                  {activeTask.kind === 'family'
+                    ? 'Натискай на споріднені слова в тексті'
+                    : 'Натискай на слова, де воно є'}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-testid="story-task-close"
+                aria-label="Закрити панель і зняти підсвітку"
+                onClick={handleClearTask}
+                className="w-8 h-8 shrink-0 rounded-xl bg-white hover:bg-[#FCEEE9] border border-[#3B281E]/20 flex items-center justify-center text-[#3B281E] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Target display tile */}
+            <div
+              data-testid="story-task-target"
+              className={`rounded-2xl border-2 px-4 py-3 flex flex-col items-center justify-center text-center ${
+                activeTask.kind === 'letter'
+                  ? 'bg-[#FDF4E3] border-[#E9961A]'
+                  : activeTask.kind === 'combo'
+                    ? 'bg-[#EEF6E6] border-[#2D6A4F]'
+                    : 'bg-[#FCEEE9] border-[#D95D39]'
+              }`}
+            >
+              <span
+                className={`font-display font-extrabold tracking-wide leading-none ${
+                  activeTask.kind === 'family'
+                    ? 'text-2xl sm:text-3xl text-[#9B3B21]'
+                    : activeTask.kind === 'combo'
+                      ? 'text-3xl sm:text-4xl text-[#1B4332]'
+                      : 'text-4xl sm:text-5xl text-[#3B281E]'
+                }`}
+              >
+                {activeTask.targetDisplay}
+              </span>
+            </div>
+
+            {/* Progress counter & bar */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between text-xs font-extrabold">
+                <span className={taskComplete ? 'text-[#2D6A4F]' : 'text-[#5D473A]'}>
+                  {taskComplete ? 'Ура! Усе знайдено!' : 'Знайдено'}
+                </span>
+                <span
+                  data-testid="story-task-progress"
+                  className="font-display text-base font-bold text-[#3B281E] tabular-nums"
+                >
+                  {foundCount} / {activeTask.totalCount}
+                </span>
+              </div>
+              <div className="w-full h-2.5 rounded-full bg-[#EFE5D2] overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    taskComplete ? 'bg-[#2D6A4F]' : 'bg-[#E9961A]'
+                  }`}
+                  style={{
+                    width: `${
+                      activeTask.totalCount > 0
+                        ? Math.round((foundCount / activeTask.totalCount) * 100)
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Action buttons */}
+            <div className="flex items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                data-testid="story-task-reroll"
+                onClick={handleRerollTask}
+                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#FDF4E3] border-2 border-[#3B281E]/20 text-[#3B281E] font-extrabold text-xs sm:text-sm cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4 text-[#C97B1A]" />
+                <span>Інше</span>
+              </button>
+
+              {!taskComplete && (
+                <button
+                  type="button"
+                  data-testid="story-task-reveal"
+                  aria-pressed={revealRemaining}
+                  onClick={() => {
+                    soundEngine.playPop();
+                    setRevealByKind((prev) => ({
+                      ...prev,
+                      [activeKind]: !prev[activeKind],
+                    }));
+                  }}
+                  className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border-2 font-extrabold text-xs sm:text-sm cursor-pointer transition-colors ${
+                    revealRemaining
+                      ? 'bg-[#FFF0C2] border-[#E9961A] text-[#8F5306]'
+                      : 'bg-white hover:bg-[#FDF4E3] border-[#3B281E]/20 text-[#5D473A]'
+                  }`}
+                >
+                  {revealRemaining ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                  <span>Підказка</span>
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              data-testid="story-task-collapse"
+              onClick={() => {
+                soundEngine.playPop();
+                setDrawerOpen(false);
+              }}
+              className="w-full py-2.5 px-4 rounded-xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-lg border-b-3 border-[#1B4332] shadow-sm transition-colors cursor-pointer"
+            >
+              Я знайду
+            </button>
+          </aside>
+        )}
+
+        {/* Vertical handle tabs protruding rightward from the left edge */}
+        <div className="pointer-events-auto flex flex-col items-start gap-1.5 -ml-[2px] relative z-10">
+          {(
+            [
+              {
+                kind: 'letter' as const,
+                ariaPrefix: 'Завдання: знайти літеру',
+                activeClass: 'bg-[#F7C234] border-[#C97B1A] text-[#3B281E]',
+                idleClass: 'bg-[#FDF4E3] hover:bg-[#FCEACA] border-[#E9961A]/60 text-[#9A5B0A]',
+              },
+              {
+                kind: 'combo' as const,
+                ariaPrefix: 'Завдання: знайти буквосполучення',
+                activeClass: 'bg-[#2D6A4F] border-[#1B4332] text-white',
+                idleClass: 'bg-[#EEF6E6] hover:bg-[#E1EED4] border-[#2D6A4F]/50 text-[#1B4332]',
+              },
+              {
+                kind: 'family' as const,
+                ariaPrefix: 'Завдання: знайти однокореневі слова',
+                activeClass: 'bg-[#D95D39] border-[#A43E24] text-white',
+                idleClass: 'bg-[#FCEEE9] hover:bg-[#F7DDD3] border-[#D95D39]/55 text-[#9B3B21]',
+              },
+            ] as const
+          ).map((tab) => {
+            const task = tasksByKind[tab.kind];
+            if (!task) return null;
+            const isSelected = activeKind === tab.kind;
+            return (
+              <button
+                key={tab.kind}
+                type="button"
+                data-testid={`story-task-btn-${tab.kind}`}
+                aria-pressed={isSelected}
+                aria-label={`${tab.ariaPrefix} ${task.targetDisplay}`}
+                onClick={() => startOrSelectTaskKind(tab.kind)}
+                className={`flex items-center justify-center rounded-r-2xl border-2 border-l-0 px-2.5 py-2 sm:px-3 sm:py-2.5 min-w-[2.6rem] sm:min-w-[3rem] shadow-md transition-colors cursor-pointer whitespace-nowrap ${
+                  isSelected ? tab.activeClass : tab.idleClass
+                }`}
+              >
+                <span
+                  className={`font-display font-extrabold leading-none ${
+                    tab.kind === 'family'
+                      ? 'text-xs sm:text-sm'
+                      : tab.kind === 'combo'
+                        ? 'text-sm sm:text-base'
+                        : 'text-base sm:text-lg'
+                  }`}
+                >
+                  {task.targetDisplay}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 

@@ -2045,9 +2045,11 @@ export function applyVisitCompletion(
 ): {
   nextProgress: PlayerProgress;
   newlyUnlockedAnimalId: AnimalId | null;
+  starsEarned: number;
 } {
   const nextVisits = progress.visitsCompleted + 1;
-  const nextStars = progress.stars + 1;
+  const starsEarned = mission.isBlitz ? 2 : 1;
+  const nextStars = progress.stars + starsEarned;
   const order = progress.animalOrder?.length ? progress.animalOrder : ANIMALS.map((a) => a.id);
   const updatedUnlocked = getUnlockedAnimalsForVisits(nextVisits, order);
   const newlyUnlockedAnimalId =
@@ -2093,6 +2095,7 @@ export function applyVisitCompletion(
       completedVisitPairs: nextCompletedVisitPairs,
     },
     newlyUnlockedAnimalId,
+    starsEarned,
   };
 }
 

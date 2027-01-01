@@ -274,6 +274,135 @@ img:not([data-zoom-enlarged="true"]) {
   animation: goldSparklePop 1.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes starRewardPop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.25) rotate(-26deg);
+  }
+  48% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.18) rotate(8deg);
+  }
+  72% {
+    transform: translateY(1px) scale(0.94) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(var(--star-rest-rotate, 0deg));
+  }
+}
+
+@keyframes starHaloPulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  35% {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+  70% {
+    opacity: 0.65;
+    transform: scale(1.16);
+  }
+  100% {
+    opacity: 0.78;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes starRaySpin {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0deg);
+  }
+  20% {
+    opacity: 0.7;
+    transform: scale(1) rotate(12deg);
+  }
+  100% {
+    opacity: 0.55;
+    transform: scale(1.04) rotate(360deg);
+  }
+}
+
+@keyframes starSparkleFloat {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-18deg);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.15) rotate(0deg);
+  }
+  65% {
+    opacity: 0.85;
+    transform: scale(0.8) rotate(16deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.05) translateY(-10px) rotate(32deg);
+  }
+}
+
+@keyframes starOverlayLifecycle {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  74% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.06);
+  }
+}
+
+.animate-star-overlay-lifecycle {
+  animation: starOverlayLifecycle 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-star-reward-pop {
+  animation: starRewardPop 0.72s cubic-bezier(0.22, 1.32, 0.36, 1) both;
+}
+
+.animate-star-halo-pulse {
+  animation: starHaloPulse 2.4s ease-in-out infinite alternate;
+}
+
+.animate-star-ray-spin {
+  animation: starRaySpin 18s linear infinite;
+}
+
+.animate-star-sparkle {
+  animation: starSparkleFloat 1.9s ease-in-out infinite;
+}
+
+@keyframes storyHintRainbow {
+  0%,
+  16% {
+    color: #3b281e;
+  }
+  50% {
+    color: var(--hint-rainbow-color, #e53935);
+  }
+  84%,
+  100% {
+    color: #3b281e;
+  }
+}
+
+.animate-story-hint-rainbow {
+  animation: storyHintRainbow var(--hint-rainbow-duration, 2.4s) ease-in-out infinite;
+  animation-delay: var(--hint-rainbow-delay, 0s);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-gentle,
   .animate-hop-in,
@@ -282,8 +411,17 @@ img:not([data-zoom-enlarged="true"]) {
   .animate-gold-seam-glow,
   .animate-gold-seam-shimmer,
   .animate-gold-ray-burst,
-  .animate-gold-sparkle {
+  .animate-gold-sparkle,
+  .animate-star-overlay-lifecycle,
+  .animate-star-reward-pop,
+  .animate-star-halo-pulse,
+  .animate-star-ray-spin,
+  .animate-star-sparkle,
+  .animate-story-hint-rainbow {
     animation: none !important;
     transition: none !important;
+  }
+  .animate-story-hint-rainbow {
+    color: var(--hint-rainbow-color, #c62828);
   }
 }

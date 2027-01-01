@@ -22,6 +22,11 @@ import {
   inflectByGender,
 } from './data';
 import { prepareSpeechText, spokenLetterLabel, spokenNumberLabel } from '../utils/sound';
+import {
+  buildStorySearchTask,
+  getAvailableStoryTaskKinds,
+  tokenizeStoryParagraph,
+} from './storyReadingTasks';
 import { TtsCatalog, TtsManifest, normalizeTtsKey, resolveTtsAudioUrl } from '../utils/ttsManifest';
 import { applyWordMarkToComment, extractWordSelection } from '../utils/ttsMarkup';
 import {
@@ -4725,7 +4730,7 @@ test('parseAndValidateProgressImport and applyProgressImportToStorage validate s
   assert.equal(targetStore.has('unknown_extra_key'), false);
 });
 
-test('TTS stress hints cover сестричку and пухнастка and ANIMAL_HEAD_CENTERS stay edge-safe for all 9 animals', () => {
+test('TTS stress hints cover сестричку, пухнастка, and соковита and ANIMAL_HEAD_CENTERS stay edge-safe for all 9 animals', () => {
   assert.equal(prepareSpeechText('Знайди малу сестричку!'), 'Знайди малу сестри\u0301чку!');
   assert.equal(prepareSpeechText('Велика і мала сестрички'), 'Велика і мала сестри\u0301чки');
   assert.equal(prepareSpeechText('сестричкою'), 'сестри\u0301чкою');
@@ -4735,6 +4740,10 @@ test('TTS stress hints cover сестричку and пухнастка and ANIMA
   assert.equal(prepareSpeechText('Пухнастку'), 'Пухна\u0301стку');
   // Unrelated adjective stays untouched
   assert.equal(prepareSpeechText('пухнастий хвостик'), 'пухнастий хвостик');
+  assert.equal(prepareSpeechText('соковита груша'), 'сокови\u0301та груша');
+  assert.equal(prepareSpeechText('Соковитий персик'), 'Сокови\u0301тий персик');
+  assert.equal(prepareSpeechText('соковиті ягоди'), 'сокови\u0301ті ягоди');
+  assert.equal(prepareSpeechText('соковиту сливку'), 'сокови\u0301ту сливку');
 
   assert.equal(Object.keys(ANIMAL_HEAD_CENTERS).length, ANIMALS.length);
   for (const animal of ANIMALS) {
@@ -4752,4 +4761,82 @@ test('TTS stress hints cover сестричку and пухнастка and ANIMA
   // Directional sanity: deer and hedgehog faces sit to the right of image center
   assert.ok(ANIMAL_HEAD_CENTERS.deer.xPct > 55);
   assert.ok(ANIMAL_HEAD_CENTERS.hedgehog.xPct > 55);
+});
+
+test('applyVisitCompletion awards 1 star for normal visits and 2 stars for blitz visits', () => {
+  const initial = createInitialProgress('toddler', () => 0.25);
+  const startStars = initial.stars;
+  const normalMission = createVisitMission(
+    initial.unlockedAnimals[0],
+    initial.unlockedAnimals[1],
+    initial.difficulty,
+    initial.visitsCompleted,
+    () => 0.3
+  );
+  const regularResult = applyVisitCompletion(initial, { ...normalMission, isBlitz: false }, 1000);
+  assert.equal(regularResult.starsEarned, 1);
+  assert.equal(regularResult.nextProgress.stars, startStars + 1);
+
+  const blitzResult = applyVisitCompletion(
+    regularResult.nextProgress,
+    { ...normalMission, id: `${normalMission.id}-blitz`, isBlitz: true },
+    2000
+  );
+  assert.equal(blitzResult.starsEarned, 2);
+  assert.equal(blitzResult.nextProgress.stars, startStars + 3);
+});
+
+test('storyReadingTasks covers all 144 stories for letter, vowel combo, and word family tasks without overlaps', () => {
+  const vowelRe = /[аеєиіїоуюя]/i;
+
+  // Apostrophe words stay intact as single word tokens
+  const apTokens = tokenizeStoryParagraph('Це дерев’яний комп’ютер!', 0).filter((t) => t.isWord);
+  assert.deepEqual(
+    apTokens.map((t) => t.text),
+    ['Це', 'дерев’яний', 'комп’ютер']
+  );
+
+  for (const story of ANIMAL_STORIES) {
+    const avail = getAvailableStoryTaskKinds(story);
+    assert.equal(avail.letter, true, `Missing letter task for ${story.id}`);
+    assert.equal(avail.combo, true, `Missing combo task for ${story.id}`);
+    assert.equal(avail.family, true, `Missing family task for ${story.id}`);
+
+    const paragraphs = getStoryParagraphTurns(story).map((t) => t.text);
+    for (const kind of ['letter', 'combo', 'family'] as const) {
+      const task = buildStorySearchTask(story, kind, undefined, () => 0.37);
+      assert.ok(task, `Expected ${kind} task for ${story.id}`);
+      assert.equal(task.totalCount, task.occurrences.length);
+      assert.ok(task.totalCount >= 2, `Expected >=2 matches for ${kind} in ${story.id}`);
+
+      if (kind === 'combo') {
+        assert.ok(
+          task.targetDisplay.length === 2 || task.targetDisplay.length === 3,
+          `Combo must be 2-3 chars: ${task.targetDisplay}`
+        );
+        assert.ok(
+          vowelRe.test(task.targetDisplay),
+          `Combo must contain a vowel: ${task.targetDisplay}`
+        );
+      }
+
+      // Check spans are in-bounds, exact, and non-overlapping within every paragraph
+      const totalWordRefs = Object.values(task.wordKeysWithMatch).reduce(
+        (sum, list) => sum + list.length,
+        0
+      );
+      assert.equal(totalWordRefs, task.totalCount);
+
+      for (const [pIdxStr, list] of Object.entries(task.occurrencesByParagraph)) {
+        const pText = paragraphs[Number(pIdxStr)];
+        let prevEnd = -1;
+        for (const occ of list) {
+          assert.ok(occ.start >= prevEnd, `Overlapping match in ${story.id} (${kind})`);
+          assert.ok(occ.end <= pText.length && occ.end > occ.start);
+          assert.equal(pText.slice(occ.start, occ.end), occ.text);
+          prevEnd = occ.end;
+        }
+      }
+    }
+  }
 });

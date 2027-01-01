@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, BookOpen, Check, Eye, Gift, Home, Sparkles, Volume2 } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Eye, Gift, Home, Sparkles, Star, Volume2 } from 'lucide-react';
 import { AnimalId, getAnimalById, getLetterInfo, getTreatById, inflectByGender } from '../game/data';
 import {
   LetterPictureOption,
@@ -311,6 +311,7 @@ export function VisitFlow({
   const celebratedMissionRef = React.useRef<VisitMission | null>(
     initialDraft?.celebrated ? mission : null
   );
+  const [starBurstVisible, setStarBurstVisible] = React.useState<boolean>(false);
   const hydratedMissionIdRef = React.useRef<string | null>(
     initialDraft ? mission.id : null
   );
@@ -608,6 +609,7 @@ export function VisitFlow({
 
     pendingTransitionRef.current = null;
     celebratedMissionRef.current = null;
+    setStarBurstVisible(false);
     clearTransitionTimer();
     setActiveStageIndex(0);
     setCompletedStageIds([]);
@@ -1166,6 +1168,7 @@ export function VisitFlow({
     if (step !== 'celebrate' || !doorOpened) return;
     if (celebratedMissionRef.current === mission) return;
     celebratedMissionRef.current = mission;
+    setStarBurstVisible(true);
     let cancelled = false;
     const settings = soundEngine.getSettings();
     const speakGreeting = () => {
@@ -1205,6 +1208,16 @@ export function VisitFlow({
       cancelled = true;
     };
   }, [step, doorOpened, mission, newlyUnlockedAnimalId, host]);
+
+  React.useEffect(() => {
+    if (!starBurstVisible) return;
+    const timer = window.setTimeout(() => {
+      setStarBurstVisible(false);
+    }, 2150);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [starBurstVisible]);
 
   const handleDoorKnockTap = () => {
     if (doorOpened || knockCooldown) return;
@@ -2912,11 +2925,13 @@ export function VisitFlow({
         const chosenNarrator = chosenStoryForVisit
           ? getAnimalById(chosenStoryForVisit.narratorId)
           : null;
+        const starsEarned = mission.isBlitz ? 2 : 1;
 
         return (
           <section
             data-testid="visit-celebrate-section"
             data-mistakes-count={mistakesCount}
+            data-stars-earned={starsEarned}
             className="rounded-3xl bg-[#FFF9EE] border-4 border-[#2D6A4F] p-5 sm:p-8 shadow-lg animate-pop-celebrate flex flex-col items-center text-center gap-6"
           >
             <div>
@@ -3048,6 +3063,126 @@ export function VisitFlow({
               )}
             </div>
           </section>
+        );
+      })()}
+
+      {step === 'celebrate' && starBurstVisible && (() => {
+        const starsEarned = mission.isBlitz ? 2 : 1;
+        return (
+          <div
+            data-testid="visit-stars-reward"
+            data-stars-earned={starsEarned}
+            role="status"
+            aria-live="polite"
+            aria-label={
+              starsEarned === 2
+                ? 'Бліц-нагорода: плюс дві зірочки'
+                : 'Нагорода: плюс одна зірочка'
+            }
+            className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4 animate-star-overlay-lifecycle"
+          >
+            <div className="relative flex flex-col items-center justify-center">
+              {/* Soft radial sunburst rays */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 240 240"
+                className="absolute w-72 h-72 sm:w-88 sm:h-88 animate-star-ray-spin"
+              >
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <polygon
+                    key={i}
+                    points="120,120 106,4 134,4"
+                    fill={starsEarned === 2 ? '#F7C234' : '#F9D162'}
+                    opacity={i % 2 === 0 ? 0.55 : 0.25}
+                    transform={`rotate(${i * 30} 120 120)`}
+                  />
+                ))}
+              </svg>
+
+              {/* Glowing golden halo */}
+              <div
+                aria-hidden="true"
+                className={`absolute rounded-full blur-2xl animate-star-halo-pulse ${
+                  starsEarned === 2
+                    ? 'w-72 h-44 bg-[#F7C234]/70'
+                    : 'w-48 h-44 bg-[#F7C234]/65'
+                }`}
+              />
+
+              {/* Twinkling golden sparkles */}
+              <Sparkles
+                aria-hidden="true"
+                className="absolute -top-8 -left-10 sm:-left-16 w-8 h-8 text-[#F7C234] drop-shadow-[0_2px_6px_rgba(201,123,26,0.5)] animate-star-sparkle"
+                style={{ animationDelay: '0.08s' }}
+              />
+              <Sparkles
+                aria-hidden="true"
+                className="absolute -top-6 -right-10 sm:-right-16 w-8 h-8 text-[#E9961A] drop-shadow-[0_2px_6px_rgba(201,123,26,0.5)] animate-star-sparkle"
+                style={{ animationDelay: '0.32s' }}
+              />
+              <Sparkles
+                aria-hidden="true"
+                className="absolute bottom-6 -left-12 sm:-left-20 w-6 h-6 text-[#FFD24C] drop-shadow-[0_2px_6px_rgba(201,123,26,0.5)] animate-star-sparkle"
+                style={{ animationDelay: '0.52s' }}
+              />
+              <Sparkles
+                aria-hidden="true"
+                className="absolute bottom-6 -right-12 sm:-right-20 w-6 h-6 text-[#F7C234] drop-shadow-[0_2px_6px_rgba(201,123,26,0.5)] animate-star-sparkle"
+                style={{ animationDelay: '0.2s' }}
+              />
+
+              {/* Floating oversized star(s) */}
+              <div className="relative z-10 flex items-center justify-center gap-3 sm:gap-5">
+                {starsEarned === 2 ? (
+                  <>
+                    <div
+                      className="animate-star-reward-pop drop-shadow-[0_12px_24px_rgba(184,106,8,0.55)]"
+                      style={
+                        {
+                          animationDelay: '0.05s',
+                          '--star-rest-rotate': '-12deg',
+                        } as React.CSSProperties
+                      }
+                    >
+                      <Star
+                        className="w-28 h-28 sm:w-36 sm:h-36 fill-[#F7C234] text-[#FFFDF5]"
+                        strokeWidth={2.2}
+                      />
+                    </div>
+                    <div
+                      className="animate-star-reward-pop drop-shadow-[0_12px_24px_rgba(184,106,8,0.55)]"
+                      style={
+                        {
+                          animationDelay: '0.22s',
+                          '--star-rest-rotate': '12deg',
+                        } as React.CSSProperties
+                      }
+                    >
+                      <Star
+                        className="w-28 h-28 sm:w-36 sm:h-36 fill-[#FFD24C] text-[#FFFDF5]"
+                        strokeWidth={2.2}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div
+                    className="animate-star-reward-pop drop-shadow-[0_12px_24px_rgba(184,106,8,0.55)]"
+                    style={
+                      {
+                        animationDelay: '0.05s',
+                        '--star-rest-rotate': '0deg',
+                      } as React.CSSProperties
+                    }
+                  >
+                    <Star
+                      className="w-32 h-32 sm:w-40 sm:h-40 fill-[#F7C234] text-[#FFFDF5]"
+                      strokeWidth={2.2}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         );
       })()}
 

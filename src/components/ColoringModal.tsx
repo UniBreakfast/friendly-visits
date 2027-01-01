@@ -11,6 +11,8 @@ import {
   RotateCcw,
   Star,
   Undo2,
+  Volume2,
+  VolumeX,
   X,
   ZoomIn,
 } from 'lucide-react';
@@ -1064,6 +1066,11 @@ export function ColoringModal({
     null
   );
   const [confirmClear, setConfirmClear] = React.useState<boolean>(false);
+  const [bgMusicOn, setBgMusicOn] = React.useState<boolean>(
+    () => soundEngine.getSettings().musicEnabled
+  );
+  const bgMusicOnRef = React.useRef<boolean>(bgMusicOn);
+  bgMusicOnRef.current = bgMusicOn;
   const [undoStacks, setUndoStacks] = React.useState<
     Partial<Record<string, Array<Record<string, string>>>>
   >({});
@@ -1194,6 +1201,37 @@ export function ColoringModal({
   const activeOwnerFills = activeOwnerPage ? (savedStates[activeOwnerPage.animalId] ?? {}) : undefined;
 
   const activeDisplayTitle = activePage ? getColoringPageDisplayTitle(activePage) : '';
+
+  // Quiet looping ambient music chosen randomly while coloring modal is open
+  React.useEffect(() => {
+    if (bgMusicOnRef.current) {
+      musicPreviewEngine.playRandomPuzzleAmbient('Фон розмальовки', {
+        volume: 0.46,
+        priority: 1,
+      });
+    }
+    return () => {
+      musicPreviewEngine.stopLoop(0.45);
+    };
+  }, []);
+
+  const handleToggleBgMusic = () => {
+    soundEngine.playPop();
+    const label = activeDisplayTitle ? `Фон розмальовки (${activeDisplayTitle})` : 'Фон розмальовки';
+    setBgMusicOn((prev) => {
+      const next = !prev;
+      if (next) {
+        musicPreviewEngine.playRandomPuzzleAmbient(label, {
+          volume: 0.46,
+          priority: 2,
+          ignoreMusicSetting: true,
+        });
+      } else {
+        musicPreviewEngine.stopLoop(0.35);
+      }
+      return next;
+    });
+  };
 
   const activeColorLabel = React.useMemo(() => {
     const upper = activeColor.toUpperCase();
@@ -1448,6 +1486,21 @@ export function ColoringModal({
               </span>
             </div>
           )}
+          <button
+            type="button"
+            onClick={handleToggleBgMusic}
+            aria-pressed={bgMusicOn}
+            aria-label={bgMusicOn ? 'Вимкнути фонову мелодію' : 'Увімкнути фонову мелодію'}
+            data-testid="coloring-music-toggle"
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border-2 font-extrabold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+              bgMusicOn
+                ? 'bg-[#EEF6E6] border-[#2D6A4F]/60 text-[#1B4332] hover:bg-[#E1EED4]'
+                : 'bg-white border-[#3B281E]/20 text-[#6E5849] hover:bg-[#FDF4E3]'
+            }`}
+          >
+            {bgMusicOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            <span className="hidden sm:inline">Мелодія</span>
+          </button>
           <button
             type="button"
             onClick={handleBackOrClose}
