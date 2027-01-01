@@ -1252,9 +1252,25 @@ class MusicPreviewEngine {
     breath.stop(t + dur + 0.05);
   }
 
-  private playPiano(bus: VoiceBus, note: string, startSec: number, dur = 1.6, vel = 0.22) {
+  private playPiano(
+    bus: VoiceBus,
+    note: string,
+    startSec: number,
+    dur = 1.6,
+    vel = 0.22,
+    warmFelt = false
+  ) {
     const freq = noteToFreq(note);
     const t = bus.baseTime + startSec;
+    const isLow = warmFelt && freq < 260;
+    const isHigh = warmFelt && freq > 440;
+    const effVel = !warmFelt
+      ? vel
+      : freq < 260
+        ? vel * Math.min(1.75, Math.pow(260 / freq, 0.58))
+        : freq > 330
+          ? vel * Math.pow(330 / freq, 0.95)
+          : vel;
 
     // Felt piano: slight warm unison detune
     const o1 = bus.ctx.createOscillator();
@@ -1266,21 +1282,46 @@ class MusicPreviewEngine {
     o2.frequency.setValueAtTime(freq * 1.0018, t);
 
     const o2Gain = bus.ctx.createGain();
-    o2Gain.gain.value = 0.16;
+    o2Gain.gain.value = !warmFelt ? 0.16 : isLow ? 0.15 : isHigh ? 0.014 : 0.065;
 
     const lp = bus.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(Math.min(3000, freq * 6.5), t);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(460, freq * 1.6), t + Math.min(dur, 1.3));
+    if (warmFelt) {
+      if (isHigh) {
+        const startCut = Math.min(1150, freq * 2.1);
+        const endCut = Math.min(startCut * 0.9, Math.max(320, freq * 1.15));
+        lp.frequency.setValueAtTime(startCut, t);
+        lp.frequency.exponentialRampToValueAtTime(
+          endCut,
+          t + Math.min(dur, 1.4)
+        );
+      } else {
+        lp.frequency.setValueAtTime(Math.max(580, Math.min(1750, freq * 4.6)), t);
+        lp.frequency.exponentialRampToValueAtTime(
+          Math.max(300, freq * 1.65),
+          t + Math.min(dur, 1.6)
+        );
+      }
+    } else {
+      lp.frequency.setValueAtTime(Math.min(3000, freq * 6.5), t);
+      lp.frequency.exponentialRampToValueAtTime(
+        Math.max(460, freq * 1.6),
+        t + Math.min(dur, 1.3)
+      );
+    }
 
+    const attackSec = !warmFelt ? 0.012 : isHigh ? 0.052 : 0.022;
     const env = bus.ctx.createGain();
     env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(vel, t + 0.012);
-    env.gain.exponentialRampToValueAtTime(vel * 0.45, t + Math.min(0.35, dur * 0.45));
+    env.gain.linearRampToValueAtTime(effVel, t + attackSec);
+    env.gain.exponentialRampToValueAtTime(
+      effVel * (warmFelt && isLow ? 0.56 : 0.45),
+      t + Math.min(warmFelt ? 0.48 : 0.35, dur * 0.45)
+    );
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
     const rev = bus.ctx.createGain();
-    rev.gain.value = 0.55;
+    rev.gain.value = !warmFelt ? 0.55 : isHigh ? 0.85 : isLow ? 0.46 : 0.6;
 
     o1.connect(lp);
     o2.connect(o2Gain);
@@ -2088,15 +2129,15 @@ class MusicPreviewEngine {
           { lh: ['Bb2', 'F3', 'Ab3', 'C4', 'Eb4', 'F4', 'Eb4', 'C4'], mel: [['F5', 0.0, 1.4], ['Eb5', 1.5, 0.9], ['D5', 2.5, 1.6]] },
         ];
         const bar = bars[barIndex % bars.length];
-        const phraseSwell = barIndex === 4 || barIndex === 8 ? 1.08 : barIndex === 11 ? 0.9 : 1.0;
+        const phraseSwell = barIndex === 4 || barIndex === 8 ? 1.04 : barIndex === 11 ? 0.92 : 1.0;
         bar.lh.forEach((note, step) => {
-          const baseVel = step === 0 ? 0.165 : step === 4 ? 0.125 : step % 2 === 0 ? 0.105 : 0.09;
+          const baseVel = step === 0 ? 0.22 : step === 4 ? 0.175 : step % 2 === 0 ? 0.15 : 0.135;
           const micro = (step % 4) * 0.008;
-          this.playPiano(bus, note, step * 0.5 * b + micro, step === 0 ? b * 3.4 : b * 2.1, baseVel * phraseSwell);
+          this.playPiano(bus, note, step * 0.5 * b + micro, step === 0 ? b * 3.8 : b * 2.3, baseVel * phraseSwell, true);
         });
         if (bar.grace) {
           bar.grace.forEach((n, i) => {
-            this.playPiano(bus, n, i * 0.026, b * 2.4, 0.075);
+            this.playPiano(bus, n, i * 0.026, b * 2.6, 0.095, true);
           });
         }
         bar.mel.forEach(([note, beat, durBeats, customVel]) => {
@@ -2104,8 +2145,9 @@ class MusicPreviewEngine {
             bus,
             note,
             beat * b + 0.012,
-            durBeats * b + 0.45,
-            (customVel ?? 0.145) * phraseSwell
+            durBeats * b + 0.5,
+            (customVel ? customVel * 0.46 : 0.072) * phraseSwell,
+            true
           );
         });
         return;
@@ -2154,14 +2196,14 @@ class MusicPreviewEngine {
         ];
         const bar = bars[barIndex % bars.length];
         bar.lh.forEach((note, step) => {
-          const vel = step === 0 ? 0.155 : step === 3 ? 0.115 : 0.092;
-          this.playPiano(bus, note, step * 0.5 * b + (step % 3) * 0.008, step === 0 ? b * 2.9 : b * 1.9, vel);
+          const vel = step === 0 ? 0.21 : step === 3 ? 0.165 : 0.14;
+          this.playPiano(bus, note, step * 0.5 * b + (step % 3) * 0.008, step === 0 ? b * 3.3 : b * 2.1, vel, true);
         });
         bar.mel.forEach(([note, beat, durBeats]) => {
-          this.playPiano(bus, note, beat * b + 0.015, durBeats * b + 0.45, 0.145);
+          this.playPiano(bus, note, beat * b + 0.015, durBeats * b + 0.5, 0.068, true);
         });
         if (bar.cel) {
-          this.playCelesta(bus, bar.cel[0], bar.cel[1] * b, 2.1, 0.075);
+          this.playCelesta(bus, bar.cel[0], bar.cel[1] * b, 2.2, 0.022);
         }
         return;
       }
@@ -2201,14 +2243,14 @@ class MusicPreviewEngine {
         ];
         const bar = bars[barIndex % bars.length];
         if (bar.pad) {
-          this.playPad(bus, bar.pad, 0, b * 8.2, 0.024);
+          this.playPad(bus, bar.pad, 0, b * 8.2, 0.03);
         }
         bar.lh.forEach((note, step) => {
-          const vel = step === 0 ? 0.155 : step === 4 ? 0.12 : step % 2 === 0 ? 0.102 : 0.088;
-          this.playPiano(bus, note, step * 0.5 * b + (step % 4) * 0.007, step === 0 ? b * 3.1 : b * 1.9, vel);
+          const vel = step === 0 ? 0.21 : step === 4 ? 0.168 : step % 2 === 0 ? 0.145 : 0.13;
+          this.playPiano(bus, note, step * 0.5 * b + (step % 4) * 0.007, step === 0 ? b * 3.4 : b * 2.1, vel, true);
         });
         bar.mel.forEach(([note, beat, durBeats]) => {
-          this.playPiano(bus, note, beat * b + 0.01, durBeats * b + 0.4, 0.142);
+          this.playPiano(bus, note, beat * b + 0.01, durBeats * b + 0.45, 0.068, true);
         });
         return;
       }
@@ -2248,14 +2290,14 @@ class MusicPreviewEngine {
         ];
         const bar = bars[barIndex % bars.length];
         bar.lh.forEach((note, step) => {
-          const vel = step === 0 ? 0.145 : step === 4 ? 0.112 : step % 2 === 0 ? 0.095 : 0.082;
-          this.playPiano(bus, note, step * 0.5 * b + (step % 3) * 0.009, step === 0 ? b * 3.4 : b * 2.1, vel);
+          const vel = step === 0 ? 0.205 : step === 4 ? 0.162 : step % 2 === 0 ? 0.142 : 0.125;
+          this.playPiano(bus, note, step * 0.5 * b + (step % 3) * 0.009, step === 0 ? b * 3.8 : b * 2.3, vel, true);
         });
         bar.mel.forEach(([note, beat, durBeats]) => {
-          this.playPiano(bus, note, beat * b + 0.015, durBeats * b + 0.55, 0.135);
+          this.playPiano(bus, note, beat * b + 0.015, durBeats * b + 0.6, 0.065, true);
         });
         bar.harp.forEach(([note, beat]) => {
-          this.playHarp(bus, note, beat * b, 2.0, 0.095);
+          this.playHarp(bus, note, beat * b, 2.1, 0.03);
         });
         return;
       }
