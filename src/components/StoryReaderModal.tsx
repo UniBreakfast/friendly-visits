@@ -259,6 +259,7 @@ export function StoryReaderModal({
   });
   const [wrongWordKey, setWrongWordKey] = React.useState<string | null>(null);
   const wrongTimerRef = React.useRef<number | null>(null);
+  const readerContainerRef = React.useRef<HTMLDivElement | null>(null);
   const prevStoryIdRef = React.useRef<string>(story.id);
   const usedTaskIdsRef = React.useRef<Record<StoryTaskKind, Set<string>> | null>(null);
   if (usedTaskIdsRef.current === null) {
@@ -387,6 +388,7 @@ export function StoryReaderModal({
 
       if (nextFound.size >= activeTask.totalCount) {
         soundEngine.playSuccessChime();
+        setDrawerOpen(true);
       } else {
         soundEngine.playPop();
       }
@@ -395,7 +397,83 @@ export function StoryReaderModal({
   );
 
   const foundCount = activeTask ? foundOccurrenceIds.size : 0;
+  const remainingInActiveTask = activeTask ? Math.max(0, activeTask.totalCount - foundCount) : 0;
   const taskComplete = activeTask !== null && foundCount >= activeTask.totalCount;
+
+  React.useEffect(() => {
+    if (!activeTask || !revealRemaining || remainingInActiveTask !== 1) return;
+    const container = readerContainerRef.current;
+    if (!container) return;
+
+    let idleTimerId: number | null = null;
+    let ignoreScrollUntil = 0;
+    let hasScrolledWhileIdle = false;
+
+    const clearIdleTimer = () => {
+      if (idleTimerId !== null) {
+        window.clearTimeout(idleTimerId);
+        idleTimerId = null;
+      }
+    };
+
+    const scheduleAutoScroll = () => {
+      clearIdleTimer();
+      if (hasScrolledWhileIdle) return;
+      idleTimerId = window.setTimeout(() => {
+        idleTimerId = null;
+        const target = container.querySelector<HTMLElement>(
+          '[data-testid="story-hint-mark"], [data-story-hint-word="true"]'
+        );
+        if (!target) return;
+
+        const containerRect = container.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        const alreadyVisible =
+          targetRect.top >= containerRect.top + 80 &&
+          targetRect.bottom <= containerRect.bottom - 48;
+
+        hasScrolledWhileIdle = true;
+        if (alreadyVisible) return;
+
+        const prefersReducedMotion =
+          typeof window !== 'undefined' &&
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        ignoreScrollUntil = Date.now() + 1200;
+        target.scrollIntoView({
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+          block: 'center',
+          inline: 'nearest',
+        });
+      }, 12_000);
+    };
+
+    const onManualActivity = () => {
+      hasScrolledWhileIdle = false;
+      scheduleAutoScroll();
+    };
+
+    const onContainerScroll = () => {
+      if (Date.now() < ignoreScrollUntil) return;
+      hasScrolledWhileIdle = false;
+      scheduleAutoScroll();
+    };
+
+    scheduleAutoScroll();
+    container.addEventListener('pointerdown', onManualActivity, { passive: true });
+    container.addEventListener('touchstart', onManualActivity, { passive: true });
+    container.addEventListener('wheel', onManualActivity, { passive: true });
+    container.addEventListener('keydown', onManualActivity);
+    container.addEventListener('scroll', onContainerScroll, { passive: true });
+
+    return () => {
+      clearIdleTimer();
+      container.removeEventListener('pointerdown', onManualActivity);
+      container.removeEventListener('touchstart', onManualActivity);
+      container.removeEventListener('wheel', onManualActivity);
+      container.removeEventListener('keydown', onManualActivity);
+      container.removeEventListener('scroll', onContainerScroll);
+    };
+  }, [activeTask, revealRemaining, remainingInActiveTask]);
 
   const handleClose = React.useCallback(() => {
     soundEngine.clearSpeechQueue();
@@ -456,6 +534,7 @@ export function StoryReaderModal({
 
   const readerModal = (
     <div
+      ref={readerContainerRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="story-reader-title"
@@ -647,6 +726,11 @@ export function StoryReaderModal({
                             data-testid="story-task-word"
                             data-has-match={wordMatchIds.length > 0 ? 'true' : 'false'}
                             data-word-found={allInWordFound ? 'true' : 'false'}
+                            data-story-hint-word={
+                              !isWrong && isFamily && !allInWordFound && anyInWordRevealed
+                                ? 'true'
+                                : undefined
+                            }
                             onClick={() => handleWordTap(token.key)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter' || e.key === ' ') {
@@ -898,25 +982,41 @@ export function StoryReaderModal({
             const task = tasksByKind[tab.kind];
             if (!task) return null;
             const isSelected = activeKind === tab.kind;
+            const remainingCount = Math.max(0, task.totalCount - foundByKind[tab.kind].size);
+            const showCollapsedCount = !drawerOpen && isSelected;
             return (
               <button
                 key={tab.kind}
                 type="button"
                 data-testid={`story-task-btn-${tab.kind}`}
                 aria-pressed={isSelected}
-                aria-label={`${tab.ariaPrefix} ${task.targetDisplay}`}
+                aria-label={
+                  showCollapsedCount
+                    ? `${tab.ariaPrefix} ${task.targetDisplay}${
+                        remainingCount > 0
+                          ? `, залишилося ${remainingCount}`
+                          : ', усе знайдено'
+                      }`
+                    : `${tab.ariaPrefix} ${task.targetDisplay}`
+                }
                 onClick={() => startOrSelectTaskKind(tab.kind)}
-                className={`flex items-center justify-center rounded-r-xl sm:rounded-r-2xl border-2 border-l-0 shadow-md transition-all cursor-pointer whitespace-nowrap ${
+                className={`flex items-center justify-center gap-1.5 rounded-r-xl sm:rounded-r-2xl border-2 border-l-0 shadow-md transition-all cursor-pointer whitespace-nowrap ${
                   drawerOpen
                     ? 'px-2.5 py-2 sm:px-3 sm:py-2.5 min-w-[2.6rem] sm:min-w-[3rem]'
-                    : isSelected
-                      ? 'w-4 h-12 sm:w-auto sm:h-auto sm:px-3 sm:py-2.5 sm:min-w-[3rem]'
-                      : 'w-3.5 h-11 sm:w-auto sm:h-auto sm:px-3 sm:py-2.5 sm:min-w-[3rem]'
+                    : activeKind !== null
+                      ? isSelected
+                        ? 'px-2 py-1.5 min-w-[2.6rem] sm:w-auto sm:h-auto sm:px-3 sm:py-2 sm:min-w-[3rem]'
+                        : 'w-3.5 h-11 sm:w-auto sm:h-auto sm:px-3 sm:py-2.5 sm:min-w-[3rem]'
+                      : 'w-3.5 h-11 sm:w-7 sm:h-12'
                 } ${isSelected ? tab.activeClass : tab.idleClass}`}
               >
                 <span
                   className={`${
-                    drawerOpen ? 'inline' : 'hidden sm:inline'
+                    drawerOpen || showCollapsedCount
+                      ? 'inline'
+                      : activeKind !== null
+                        ? 'hidden sm:inline'
+                        : 'hidden'
                   } font-display font-extrabold leading-none ${
                     tab.kind === 'family'
                       ? 'text-xs sm:text-sm'
@@ -927,6 +1027,22 @@ export function StoryReaderModal({
                 >
                   {task.targetDisplay}
                 </span>
+                {showCollapsedCount && (
+                  <span
+                    data-testid="story-task-remaining-badge"
+                    className={`inline-flex items-center justify-center font-display font-extrabold leading-none tabular-nums rounded-md text-xs sm:text-sm px-1.5 py-0.5 min-w-[1.25rem] sm:min-w-[1.35rem] ${
+                      tab.kind === 'letter'
+                        ? 'bg-[#3B281E]/12 text-[#3B281E]'
+                        : 'bg-white/25 text-white'
+                    }`}
+                  >
+                    {remainingCount > 0 ? (
+                      remainingCount
+                    ) : (
+                      <Check className="w-3.5 h-3.5 stroke-[3]" aria-hidden="true" />
+                    )}
+                  </span>
+                )}
               </button>
             );
           })}
