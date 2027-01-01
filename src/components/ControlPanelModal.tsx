@@ -3,6 +3,7 @@ import {
   BookOpen,
   BookOpenCheck,
   CaseSensitive,
+  CheckCheck,
   ChevronDown,
   ChevronUp,
   DoorOpen,
@@ -12,6 +13,7 @@ import {
   ListOrdered,
   Minus,
   Plus,
+  PowerOff,
   Puzzle,
   RotateCcw,
   Scale,
@@ -48,8 +50,12 @@ import {
   type TaskAvailability,
   type TaskGroupId,
   type TaskSettings,
+  areAllTasksEnabled,
+  areOnlyDoorKnocksEnabled,
   countActiveTasksForDifficulty,
   createDefaultTaskSettings,
+  disableAllTasksExceptDoorKnocks,
+  enableAllTasks,
   isTaskSettingsDefault,
 } from '../game/taskSettings';
 import { soundEngine } from '../utils/sound';
@@ -470,6 +476,8 @@ export function ControlPanelModal({
   };
 
   const activeCountForCurrent = countActiveTasksForDifficulty(settings, difficulty);
+  const allTasksEnabled = areAllTasksEnabled(settings);
+  const onlyDoorKnocksEnabled = areOnlyDoorKnocksEnabled(settings);
   const isDefault = isTaskSettingsDefault(settings);
   const difficultyLabel = difficulty === 'toddler' ? 'Малюки 3+' : 'Допитливі 4+';
 
@@ -490,6 +498,14 @@ export function ControlPanelModal({
     soundEngine.playPop();
     setWarning('');
     onChange(createDefaultTaskSettings());
+  };
+
+  const handleEnableAllTasks = () => {
+    applyChange(enableAllTasks(settings));
+  };
+
+  const handleDisableAllTasks = () => {
+    applyChange(disableAllTasksExceptDoorKnocks(settings));
   };
 
   const isGroupActive = (groupId: TaskGroupId): boolean => {
@@ -829,6 +845,35 @@ export function ControlPanelModal({
                 }
               />
             </div>
+          </div>
+
+          {/* Bulk enable / disable all tasks */}
+          <div className="shrink-0 flex flex-col gap-1.5">
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={allTasksEnabled}
+                data-testid="enable-all-tasks-btn"
+                onClick={handleEnableAllTasks}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-[#EEF6E6] hover:bg-[#E1F0D3] border-2 border-[#2D6A4F]/35 text-[#1B4332] font-extrabold text-xs sm:text-sm cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                <CheckCheck className="w-4 h-4 shrink-0" />
+                <span>Увімкнути всі</span>
+              </button>
+              <button
+                type="button"
+                disabled={onlyDoorKnocksEnabled}
+                data-testid="disable-all-tasks-btn"
+                onClick={handleDisableAllTasks}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-white hover:bg-[#F5EBD6] border-2 border-[#3B281E]/20 text-[#5D473A] font-extrabold text-xs sm:text-sm cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                <PowerOff className="w-4 h-4 shrink-0" />
+                <span>Вимкнути всі</span>
+              </button>
+            </div>
+            <p className="text-[11px] font-semibold text-[#7A6454] px-1">
+              «Вимкнути всі» лишає увімкненим лише стук у двері.
+            </p>
           </div>
 
           {TASK_GROUP_REGISTRY.map((group) => {

@@ -52,6 +52,7 @@ import { useBackHandler } from '../utils/backNavigation';
 import { musicPreviewEngine } from '../utils/musicPreviewSynth';
 import { soundEngine, spokenLetterLabel, spokenNumberLabel } from '../utils/sound';
 import { useMinWidth } from '../utils/useMinWidth';
+import { BalancedChoiceGrid } from './ChoiceLayout';
 import { useLongPressZoom } from './ImageZoomModal';
 import { AlphabetIllustration, AnimalPortrait, CottageWelcomeScene, TreatSvg } from './StoryIcons';
 import { StoryNarratorModal, StoryReaderModal } from './StoryReaderModal';
@@ -172,22 +173,18 @@ function LetterPictureCard({
         >
           <Check className="w-4 h-4" />
         </span>
-      ) : (
+      ) : !disabled ? (
         <button
           type="button"
-          disabled={disabled}
           onClick={() => {
-            if (disabled) return;
             soundEngine.speakUk([opt.word]);
           }}
           aria-label={`Послухати: ${opt.word}`}
-          className={`absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full bg-[#FDF4E3] border border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] shadow-sm ${
-            disabled ? 'opacity-50 cursor-default' : 'hover:bg-[#FCEACA] cursor-pointer'
-          }`}
+          className="absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] shadow-sm cursor-pointer"
         >
           <Volume2 className="w-4 h-4" />
         </button>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -1959,21 +1956,21 @@ export function VisitFlow({
               </div>
             </>
           ) : (
-            <div
-              className={`grid gap-4 w-full max-w-xl ${
-                mission.letterChoices.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
-              }`}
-            >
-              {mission.letterChoices.map((letter) => {
+            <BalancedChoiceGrid
+              items={mission.letterChoices}
+              getKey={(letter) => letter}
+              gapClass="gap-4"
+              maxWidthClass="max-w-xl"
+              stretch
+              renderItem={(letter) => {
                 const isCorrectLetter = letterChallengeDone && letter === mission.targetLetter;
                 return (
                   <button
-                    key={letter}
                     type="button"
                     disabled={letterChallengeDone}
                     onClick={() => handlePickLetter(letter)}
                     aria-label={`Обрати літеру ${letter}`}
-                    className={`h-28 sm:h-32 rounded-3xl border-3 font-display text-5xl sm:text-6xl font-bold shadow-sm transition-transform ${
+                    className={`w-full h-28 sm:h-32 rounded-3xl border-3 font-display text-5xl sm:text-6xl font-bold shadow-sm transition-transform ${
                       isCorrectLetter
                         ? 'bg-[#EEF6E6] border-[#2D6A4F] border-b-6 text-[#2D6A4F] cursor-default'
                         : letterChallengeDone
@@ -1986,8 +1983,8 @@ export function VisitFlow({
                     {letter}
                   </button>
                 );
-              })}
-            </div>
+              }}
+            />
           )}
 
           {feedback && (
@@ -2381,30 +2378,28 @@ export function VisitFlow({
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={hostPrepDone}
-                  onClick={() => {
-                    if (hostPrepDone) return;
-                    soundEngine.speakUk(
-                      hp.topic === 'letter'
-                        ? [
-                            `${guest.shortName} любить ${hp.guestTreatAccusativeWord}.`,
-                            'Яка перша літера?',
-                          ]
-                        : [
-                            `${host.shortName} готує ${guestTreat.accusativeGiftTitle}.`,
-                            'Порахуй, скільки їх!',
-                          ]
-                    );
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDF4E3] border border-[#E9961A]/40 text-xs font-extrabold text-[#3B281E] ${
-                    hostPrepDone ? 'opacity-50 cursor-default' : 'hover:bg-[#FCEACA] cursor-pointer'
-                  }`}
-                >
-                  <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
-                  <span>Послухати</span>
-                </button>
+                {!hostPrepDone && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.speakUk(
+                        hp.topic === 'letter'
+                          ? [
+                              `${guest.shortName} любить ${hp.guestTreatAccusativeWord}.`,
+                              'Яка перша літера?',
+                            ]
+                          : [
+                              `${host.shortName} готує ${guestTreat.accusativeGiftTitle}.`,
+                              'Порахуй, скільки їх!',
+                            ]
+                      );
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDF4E3] hover:bg-[#FCEACA] border border-[#E9961A]/40 text-xs font-extrabold text-[#3B281E] cursor-pointer"
+                  >
+                    <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
+                    <span>Послухати</span>
+                  </button>
+                )}
               </div>
 
               <div
@@ -2653,20 +2648,18 @@ export function VisitFlow({
                 <p className="text-sm sm:text-base font-bold text-[#5D473A] text-center sm:text-left">
                   Натискай склади по черзі, щоб скласти повну назву!
                 </p>
-                <button
-                  type="button"
-                  disabled={syllablesDone}
-                  onClick={() => {
-                    if (syllablesDone) return;
-                    soundEngine.speakUk([challenge.displayTitle]);
-                  }}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FDF4E3] border border-[#E9961A]/50 text-sm font-extrabold text-[#3B281E] ${
-                    syllablesDone ? 'opacity-50 cursor-default' : 'hover:bg-[#FCEACA] cursor-pointer'
-                  }`}
-                >
-                  <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
-                  <span>Послухати</span>
-                </button>
+                {!syllablesDone && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.speakUk([challenge.displayTitle]);
+                    }}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FDF4E3] hover:bg-[#FCEACA] border border-[#E9961A]/50 text-sm font-extrabold text-[#3B281E] cursor-pointer"
+                  >
+                    <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
+                    <span>Послухати</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -2871,21 +2864,21 @@ export function VisitFlow({
               </div>
             </div>
           ) : (
-            <div
-              className={`grid gap-4 w-full max-w-xl ${
-                mission.doorNumberChoices.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
-              }`}
-            >
-              {mission.doorNumberChoices.map((num) => {
+            <BalancedChoiceGrid
+              items={mission.doorNumberChoices}
+              getKey={(num) => num}
+              gapClass="gap-4"
+              maxWidthClass="max-w-xl"
+              stretch
+              renderItem={(num) => {
                 const isCorrectNumber = doorOpened && num === mission.targetCount;
                 return (
                   <button
-                    key={num}
                     type="button"
                     disabled={doorOpened}
                     onClick={() => handleDoorNumberChoice(num)}
                     aria-label={`Обрати число ${num}`}
-                    className={`h-28 sm:h-32 rounded-3xl border-3 font-display text-5xl font-bold tabular-nums shadow-sm transition-transform ${
+                    className={`w-full h-28 sm:h-32 rounded-3xl border-3 font-display text-5xl font-bold tabular-nums shadow-sm transition-transform ${
                       isCorrectNumber
                         ? 'bg-[#EEF6E6] border-[#2D6A4F] border-b-6 text-[#2D6A4F] cursor-default'
                         : doorOpened
@@ -2898,8 +2891,8 @@ export function VisitFlow({
                     {num}
                   </button>
                 );
-              })}
-            </div>
+              }}
+            />
           )}
 
           {feedback && (

@@ -200,8 +200,12 @@ import { detectSmartCropRect, scaleCropRect } from './smartCrop';
 import { isIOSUserAgent, isStandaloneDisplayMode } from '../utils/usePWAInstall';
 import { loadProgress, resetProgress, saveProgress } from './storage';
 import {
+  areAllTasksEnabled,
+  areOnlyDoorKnocksEnabled,
   countActiveTasksForDifficulty,
   createDefaultTaskSettings,
+  disableAllTasksExceptDoorKnocks,
+  enableAllTasks,
   normalizeTaskSettings,
 } from './taskSettings';
 import {
@@ -4853,3 +4857,38 @@ test('storyReadingTasks covers all 144 stories for letter, vowel combo, and word
   }
   assert.equal(new Set(pickedIds).size, 6);
 });
+
+test('disableAllTasksExceptDoorKnocks leaves only door knocks active and enableAllTasks restores all toggles while keeping custom preferences', () => {
+  const base = createDefaultTaskSettings();
+  const custom = {
+    ...base,
+    stagesPerVisit: 4 as const,
+    letter: { ...base.letter, choiceCount: 6 as const },
+    door: { ...base.door, strictKnockCount: true, numberChoiceCount: 5 as const },
+  };
+
+  assert.equal(areAllTasksEnabled(custom), true);
+  assert.equal(areOnlyDoorKnocksEnabled(custom), false);
+
+  const doorOnly = disableAllTasksExceptDoorKnocks(custom);
+  assert.equal(areOnlyDoorKnocksEnabled(doorOnly), true);
+  assert.equal(areAllTasksEnabled(doorOnly), false);
+  assert.equal(doorOnly.door.knocksEnabled, true);
+  assert.equal(doorOnly.door.numberMatchEnabled, false);
+  assert.equal(countActiveTasksForDifficulty(doorOnly, 'toddler'), 1);
+  assert.equal(countActiveTasksForDifficulty(doorOnly, 'explorer'), 1);
+  // Preserves custom preferences
+  assert.equal(doorOnly.stagesPerVisit, 4);
+  assert.equal(doorOnly.letter.choiceCount, 6);
+  assert.equal(doorOnly.door.strictKnockCount, true);
+  assert.equal(doorOnly.door.numberChoiceCount, 5);
+
+  const restored = enableAllTasks(doorOnly);
+  assert.equal(areAllTasksEnabled(restored), true);
+  assert.equal(areOnlyDoorKnocksEnabled(restored), false);
+  assert.equal(restored.stagesPerVisit, 4);
+  assert.equal(restored.letter.choiceCount, 6);
+  assert.equal(restored.door.strictKnockCount, true);
+  assert.equal(restored.door.numberChoiceCount, 5);
+});
+

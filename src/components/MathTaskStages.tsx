@@ -11,6 +11,7 @@ import {
   getFairSharePlateCounts,
 } from '../game/mathTasks';
 import { soundEngine } from '../utils/sound';
+import { BalancedChoiceGrid, TaskChoiceDivider } from './ChoiceLayout';
 import { AnimalPortrait, TreatSvg } from './StoryIcons';
 
 interface CommonStageProps {
@@ -208,7 +209,9 @@ export function CompareStage({
 
       {/* Mode controls */}
       {challenge.mode === 'signs' ? (
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+        <>
+          <TaskChoiceDivider maxWidthClass="max-w-2xl" />
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
           {(
             [
               { choice: 'left' as const, symbol: '>', label: 'Більше' },
@@ -236,7 +239,8 @@ export function CompareStage({
               {btn.symbol}
             </button>
           ))}
-        </div>
+          </div>
+        </>
       ) : (
         challenge.allowEqual && (
           <button
@@ -257,16 +261,18 @@ export function CompareStage({
         )
       )}
 
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <button
-          type="button"
-          onClick={() => soundEngine.speakUk([challenge.spokenPrompt])}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white hover:bg-[#F7EFE0] border-2 border-[#3B281E]/20 text-[#3B281E] font-extrabold text-sm cursor-pointer"
-        >
-          <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
-          <span>Послухати ще раз</span>
-        </button>
-      </div>
+      {!done && (
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => soundEngine.speakUk([challenge.spokenPrompt])}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white hover:bg-[#F7EFE0] border-2 border-[#3B281E]/20 text-[#3B281E] font-extrabold text-sm cursor-pointer"
+          >
+            <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
+            <span>Послухати ще раз</span>
+          </button>
+        </div>
+      )}
 
       {feedback && (
         <p
@@ -363,22 +369,18 @@ export function MissingNumberStage({
         })}
       </div>
 
-      {/* Choice buttons (balanced rows: e.g. 3+3 for 6 choices instead of 5+1) */}
-      <div
-        className={
-          challenge.choices.length === 6
-            ? 'grid grid-cols-3 gap-3 sm:gap-4 justify-items-center'
-            : challenge.choices.length === 4
-              ? 'grid grid-cols-4 gap-3 sm:gap-4 justify-items-center'
-              : 'flex flex-wrap items-center justify-center gap-3 sm:gap-4 max-w-lg'
-        }
-      >
-        {challenge.choices.map((num) => {
+      <TaskChoiceDivider />
+
+      {/* Choice buttons (balanced rows: e.g. 3+3 for 6 and 3+2 for 5 instead of 5+1) */}
+      <BalancedChoiceGrid
+        items={challenge.choices}
+        getKey={(num) => num}
+        gapClass="gap-3 sm:gap-4"
+        renderItem={(num) => {
           const isCorrect = done && num === challenge.answer;
           const isWiggling = wiggleKey === `missing-${num}`;
           return (
             <button
-              key={num}
               type="button"
               disabled={done}
               data-testid={`missing-choice-${num}`}
@@ -394,17 +396,19 @@ export function MissingNumberStage({
               {num}
             </button>
           );
-        })}
-      </div>
+        }}
+      />
 
-      <button
-        type="button"
-        onClick={() => soundEngine.speakUk([challenge.spokenPrompt])}
-        className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white hover:bg-[#F7EFE0] border-2 border-[#3B281E]/20 text-[#3B281E] font-extrabold text-sm cursor-pointer"
-      >
-        <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
-        <span>Послухати ще раз</span>
-      </button>
+      {!done && (
+        <button
+          type="button"
+          onClick={() => soundEngine.speakUk([challenge.spokenPrompt])}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white hover:bg-[#F7EFE0] border-2 border-[#3B281E]/20 text-[#3B281E] font-extrabold text-sm cursor-pointer"
+        >
+          <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
+          <span>Послухати ще раз</span>
+        </button>
+      )}
 
       {feedback && (
         <p
@@ -492,14 +496,16 @@ export function FairShareStage({
               {formatUkrainianPlural(tableCount, treat.plurals)}
             </strong>
           </span>
-          <button
-            type="button"
-            onClick={() => soundEngine.speakUk([challenge.spokenPrompt])}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FDF4E3] hover:bg-[#FCEACA] border border-[#E9961A]/40 text-xs font-extrabold text-[#3B281E] cursor-pointer"
-          >
-            <Volume2 className="w-3.5 h-3.5 text-[#2D6A4F]" />
-            <span>Послухати</span>
-          </button>
+          {!done && (
+            <button
+              type="button"
+              onClick={() => soundEngine.speakUk([challenge.spokenPrompt])}
+              className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FDF4E3] hover:bg-[#FCEACA] border border-[#E9961A]/40 text-xs font-extrabold text-[#3B281E] cursor-pointer"
+            >
+              <Volume2 className="w-3.5 h-3.5 text-[#2D6A4F]" />
+              <span>Послухати</span>
+            </button>
+          )}
         </div>
 
         {tableCount > 0 ? (

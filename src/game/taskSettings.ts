@@ -1066,3 +1066,177 @@ export function countAlwaysAvailableTasks(settings: TaskSettings): number {
 export function isTaskSettingsDefault(settings: TaskSettings): boolean {
   return JSON.stringify(settings) === JSON.stringify(createDefaultTaskSettings());
 }
+
+export function enableAllTasks(settings: TaskSettings): TaskSettings {
+  return {
+    ...settings,
+    letter: {
+      ...settings.letter,
+      chooseLetterEnabled: true,
+      pickPicturesEnabled: true,
+    },
+    packCount: {
+      ...settings.packCount,
+      enabled: true,
+    },
+    compare: {
+      ...settings.compare,
+      enabled: true,
+    },
+    missingNumber: {
+      ...settings.missingNumber,
+      enabled: true,
+    },
+    fairShare: {
+      ...settings.fairShare,
+      enabled: true,
+    },
+    missingLetter: {
+      ...settings.missingLetter,
+      enabled: true,
+    },
+    letterCase: {
+      ...settings.letterCase,
+      enabled: true,
+    },
+    hearLetter: {
+      ...settings.hearLetter,
+      enabled: true,
+    },
+    syllableCount: {
+      ...settings.syllableCount,
+      enabled: true,
+    },
+    wordAnagram: {
+      ...settings.wordAnagram,
+      enabled: true,
+    },
+    readMatch: {
+      ...settings.readMatch,
+      enabled: true,
+    },
+    hostPrep: {
+      ...settings.hostPrep,
+      clearExtrasEnabled: true,
+      setTableEnabled: true,
+    },
+    syllables: {
+      ...settings.syllables,
+      enabled: true,
+    },
+    door: {
+      ...settings.door,
+      knocksEnabled: true,
+      numberMatchEnabled: true,
+    },
+  };
+}
+
+export function disableAllTasksExceptDoorKnocks(settings: TaskSettings): TaskSettings {
+  return {
+    ...settings,
+    letter: {
+      ...settings.letter,
+      chooseLetterEnabled: false,
+      pickPicturesEnabled: false,
+    },
+    packCount: {
+      ...settings.packCount,
+      enabled: false,
+    },
+    compare: {
+      ...settings.compare,
+      enabled: false,
+    },
+    missingNumber: {
+      ...settings.missingNumber,
+      enabled: false,
+    },
+    fairShare: {
+      ...settings.fairShare,
+      enabled: false,
+    },
+    missingLetter: {
+      ...settings.missingLetter,
+      enabled: false,
+    },
+    letterCase: {
+      ...settings.letterCase,
+      enabled: false,
+    },
+    hearLetter: {
+      ...settings.hearLetter,
+      enabled: false,
+    },
+    syllableCount: {
+      ...settings.syllableCount,
+      enabled: false,
+    },
+    wordAnagram: {
+      ...settings.wordAnagram,
+      enabled: false,
+    },
+    readMatch: {
+      ...settings.readMatch,
+      enabled: false,
+    },
+    hostPrep: {
+      ...settings.hostPrep,
+      clearExtrasEnabled: false,
+      setTableEnabled: false,
+    },
+    syllables: {
+      ...settings.syllables,
+      enabled: false,
+    },
+    door: {
+      ...settings.door,
+      knocksEnabled: true,
+      numberMatchEnabled: false,
+    },
+  };
+}
+
+export function areAllTasksEnabled(settings: TaskSettings): boolean {
+  return (
+    settings.letter.chooseLetterEnabled &&
+    settings.letter.pickPicturesEnabled &&
+    settings.packCount.enabled &&
+    settings.compare.enabled &&
+    settings.missingNumber.enabled &&
+    settings.fairShare.enabled &&
+    settings.missingLetter.enabled &&
+    settings.letterCase.enabled &&
+    settings.hearLetter.enabled &&
+    settings.syllableCount.enabled &&
+    settings.wordAnagram.enabled &&
+    settings.readMatch.enabled &&
+    settings.hostPrep.clearExtrasEnabled &&
+    settings.hostPrep.setTableEnabled &&
+    settings.syllables.enabled &&
+    settings.door.knocksEnabled &&
+    settings.door.numberMatchEnabled
+  );
+}
+
+export function areOnlyDoorKnocksEnabled(settings: TaskSettings): boolean {
+  return (
+    !settings.letter.chooseLetterEnabled &&
+    !settings.letter.pickPicturesEnabled &&
+    !settings.packCount.enabled &&
+    !settings.compare.enabled &&
+    !settings.missingNumber.enabled &&
+    !settings.fairShare.enabled &&
+    !settings.missingLetter.enabled &&
+    !settings.letterCase.enabled &&
+    !settings.hearLetter.enabled &&
+    !settings.syllableCount.enabled &&
+    !settings.wordAnagram.enabled &&
+    !settings.readMatch.enabled &&
+    !settings.hostPrep.clearExtrasEnabled &&
+    !settings.hostPrep.setTableEnabled &&
+    !settings.syllables.enabled &&
+    settings.door.knocksEnabled &&
+    !settings.door.numberMatchEnabled
+  );
+}

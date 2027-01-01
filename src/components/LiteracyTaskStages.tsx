@@ -11,6 +11,7 @@ import {
   getSpecimenFontClass,
 } from '../game/literacyTasks';
 import { soundEngine, spokenLetterLabel } from '../utils/sound';
+import { BalancedChoiceGrid, TaskChoiceDivider } from './ChoiceLayout';
 import { useLongPressZoom } from './ImageZoomModal';
 import { AnimalPortrait, TreatSvg } from './StoryIcons';
 
@@ -255,27 +256,33 @@ export function SyllableCountStage({
             </span>
           )}
 
-          <button
-            type="button"
-            data-testid="syllable-count-listen"
-            onClick={() => soundEngine.speakUk([challenge.word])}
-            aria-label={`Послухати слово: ${challenge.word}`}
-            className="w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] cursor-pointer shrink-0"
-          >
-            <Volume2 className="w-5 h-5" />
-          </button>
+          {!done && (
+            <button
+              type="button"
+              data-testid="syllable-count-listen"
+              onClick={() => soundEngine.speakUk([challenge.word])}
+              aria-label={`Послухати слово: ${challenge.word}`}
+              className="w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] cursor-pointer shrink-0"
+            >
+              <Volume2 className="w-5 h-5" />
+            </button>
+          )}
         </div>
       </div>
 
+      <TaskChoiceDivider />
+
       {/* Mode 1: choose number */}
       {challenge.mode === 'choose_number' ? (
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {challenge.choices.map((num) => {
+        <BalancedChoiceGrid
+          items={challenge.choices}
+          getKey={(num) => num}
+          gapClass="gap-3 sm:gap-3.5"
+          renderItem={(num) => {
             const isCorrect = done && num === challenge.syllableCount;
             const isWiggling = wiggleKey === `sylcount-${num}`;
             return (
               <button
-                key={num}
                 type="button"
                 data-testid={`syllable-count-choice-${num}`}
                 disabled={done}
@@ -293,8 +300,8 @@ export function SyllableCountStage({
                 {num}
               </button>
             );
-          })}
-        </div>
+          }}
+        />
       ) : (
         /* Mode 2: clap button */
         <div className="flex flex-col items-center gap-4 w-full max-w-md">
@@ -431,15 +438,17 @@ export function WordAnagramStage({
           alt={done ? challenge.word : 'Зображення слова'}
           title={done ? challenge.word : 'Що це за слово?'}
         />
-        <button
-          type="button"
-          data-testid="word-anagram-listen"
-          onClick={() => soundEngine.speakUk([challenge.word])}
-          aria-label="Послухати слово"
-          className="absolute top-2.5 right-2.5 w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] cursor-pointer"
-        >
-          <Volume2 className="w-5 h-5" />
-        </button>
+        {!done && (
+          <button
+            type="button"
+            data-testid="word-anagram-listen"
+            onClick={() => soundEngine.speakUk([challenge.word])}
+            aria-label="Послухати слово"
+            className="absolute top-2.5 right-2.5 w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] cursor-pointer"
+          >
+            <Volume2 className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       {/* Target letter slots */}
@@ -462,14 +471,18 @@ export function WordAnagramStage({
         })}
       </div>
 
+      <TaskChoiceDivider />
+
       {/* Shuffled letter tiles */}
-      <div className="flex flex-wrap items-center justify-center gap-2.5 max-w-xl">
-        {challenge.tiles.map((tile) => {
+      <BalancedChoiceGrid
+        items={challenge.tiles}
+        getKey={(tile) => tile.id}
+        gapClass="gap-2.5 sm:gap-3"
+        renderItem={(tile) => {
           const isPlaced = placedSet.has(tile.id);
           const isWiggling = wiggleKey === tile.id;
           return (
             <button
-              key={tile.id}
               type="button"
               data-testid={`anagram-tile-${tile.id}`}
               disabled={done || isPlaced}
@@ -487,8 +500,8 @@ export function WordAnagramStage({
               {tile.letter}
             </button>
           );
-        })}
-      </div>
+        }}
+      />
 
       {feedback && (
         <p
@@ -567,7 +580,7 @@ export function ReadMatchStage({
           {displayWord}
         </span>
 
-        {challenge.allowHintAudio && (
+        {challenge.allowHintAudio && !done && (
           <button
             type="button"
             data-testid="read-match-hint-listen"
@@ -579,6 +592,8 @@ export function ReadMatchStage({
           </button>
         )}
       </div>
+
+      <TaskChoiceDivider maxWidthClass="max-w-3xl" />
 
       {/* Picture options (no word captions until solved) */}
       <div className={`w-full max-w-3xl grid ${gridCols} gap-3 sm:gap-4`}>
@@ -657,15 +672,17 @@ export function MissingLetterStage({
           alt={done ? challenge.word : 'Зображення слова'}
           title={done ? challenge.word : 'Яка літера сховалася?'}
         />
-        <button
-          type="button"
-          data-testid="missing-letter-listen"
-          onClick={() => soundEngine.speakUk([challenge.word])}
-          aria-label={`Послухати слово: ${challenge.word}`}
-          className="absolute top-2.5 right-2.5 w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] cursor-pointer"
-        >
-          <Volume2 className="w-5 h-5" />
-        </button>
+        {!done && (
+          <button
+            type="button"
+            data-testid="missing-letter-listen"
+            onClick={() => soundEngine.speakUk([challenge.word])}
+            aria-label={`Послухати слово: ${challenge.word}`}
+            className="absolute top-2.5 right-2.5 w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/50 flex items-center justify-center text-[#2D6A4F] cursor-pointer"
+          >
+            <Volume2 className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       {/* Word slots with one missing letter */}
@@ -690,14 +707,18 @@ export function MissingLetterStage({
         })}
       </div>
 
+      <TaskChoiceDivider />
+
       {/* Letter choices */}
-      <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 max-w-xl">
-        {challenge.choices.map((letter) => {
+      <BalancedChoiceGrid
+        items={challenge.choices}
+        getKey={(letter) => letter}
+        gapClass="gap-2.5 sm:gap-3"
+        renderItem={(letter) => {
           const isCorrect = done && letter === challenge.missingLetter;
           const isWiggling = wiggleKey === `misslet-${letter}`;
           return (
             <button
-              key={letter}
               type="button"
               data-testid={`missing-letter-choice-${letter}`}
               disabled={done}
@@ -715,8 +736,8 @@ export function MissingLetterStage({
               {letter}
             </button>
           );
-        })}
-      </div>
+        }}
+      />
 
       {feedback && (
         <p
@@ -813,25 +834,31 @@ export function LetterCaseStage({
                 {challenge.promptDisplay}
               </span>
             </span>
-            <button
-              type="button"
-              data-testid="letter-case-listen"
-              onClick={() => soundEngine.speakUk([spokenLetterLabel(challenge.targetLetter)])}
-              aria-label={`Послухати літеру ${challenge.targetLetter}`}
-              className="absolute -top-2.5 -right-2.5 w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/55 flex items-center justify-center text-[#2D6A4F] cursor-pointer shadow-xs"
-            >
-              <Volume2 className="w-5 h-5" />
-            </button>
+            {!done && (
+              <button
+                type="button"
+                data-testid="letter-case-listen"
+                onClick={() => soundEngine.speakUk([spokenLetterLabel(challenge.targetLetter)])}
+                aria-label={`Послухати літеру ${challenge.targetLetter}`}
+                className="absolute -top-2.5 -right-2.5 w-10 h-10 rounded-full bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/55 flex items-center justify-center text-[#2D6A4F] cursor-pointer shadow-xs"
+              >
+                <Volume2 className="w-5 h-5" />
+              </button>
+            )}
           </div>
 
+          <TaskChoiceDivider />
+
           {/* Opposite-case choices in varied fonts/italics */}
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-3.5 max-w-xl">
-            {challenge.options.map((opt) => {
+          <BalancedChoiceGrid
+            items={challenge.options}
+            getKey={(opt) => opt.id}
+            gapClass="gap-3 sm:gap-3.5"
+            renderItem={(opt) => {
               const isCorrect = done && opt.isTarget;
               const isWiggling = wiggleKey === opt.id;
               return (
                 <button
-                  key={opt.id}
                   type="button"
                   data-testid={`letter-case-option-${opt.id}`}
                   data-target={opt.isTarget ? 'true' : 'false'}
@@ -852,8 +879,8 @@ export function LetterCaseStage({
                   <span className={getSpecimenFontClass(opt.style)}>{opt.display}</span>
                 </button>
               );
-            })}
-          </div>
+            }}
+          />
         </>
       ) : (
         /* Pairs matching mode */
@@ -995,15 +1022,21 @@ export function HearLetterStage({
       </div>
 
       {/* Prominent audio replay button */}
-      <button
-        type="button"
-        data-testid="hear-letter-listen"
-        onClick={() => soundEngine.speakUk([challenge.spokenAudioLabel])}
-        className="flex items-center gap-3 px-7 py-4 rounded-3xl bg-[#E9961A] hover:bg-[#D88712] text-white font-display font-bold text-xl sm:text-2xl border-b-4 border-[#B46E0B] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer"
-      >
-        <Volume2 className="w-7 h-7" />
-        <span>{isWordMode ? 'Послухати слово' : 'Послухати літеру'}</span>
-      </button>
+      {!done && (
+        <>
+          <button
+            type="button"
+            data-testid="hear-letter-listen"
+            onClick={() => soundEngine.speakUk([challenge.spokenAudioLabel])}
+            className="flex items-center gap-3 px-7 py-4 rounded-3xl bg-[#E9961A] hover:bg-[#D88712] text-white font-display font-bold text-xl sm:text-2xl border-b-4 border-[#B46E0B] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer"
+          >
+            <Volume2 className="w-7 h-7" />
+            <span>{isWordMode ? 'Послухати слово' : 'Послухати літеру'}</span>
+          </button>
+
+          <TaskChoiceDivider maxWidthClass={isWordMode ? 'max-w-3xl' : 'max-w-xl'} />
+        </>
+      )}
 
       {isWordMode ? (
         <div className={`w-full max-w-3xl grid ${gridCols} gap-3 sm:gap-4`}>
@@ -1018,13 +1051,15 @@ export function HearLetterStage({
           ))}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-3.5 max-w-xl">
-          {challenge.options.map((opt) => {
+        <BalancedChoiceGrid
+          items={challenge.options}
+          getKey={(opt) => opt.id}
+          gapClass="gap-3 sm:gap-3.5"
+          renderItem={(opt) => {
             const isCorrect = done && opt.isTarget;
             const isWiggling = wiggleKey === opt.id;
             return (
               <button
-                key={opt.id}
                 type="button"
                 data-testid={`hear-letter-option-${opt.id}`}
                 data-target={opt.isTarget ? 'true' : 'false'}
@@ -1043,8 +1078,8 @@ export function HearLetterStage({
                 {opt.label}
               </button>
             );
-          })}
-        </div>
+          }}
+        />
       )}
 
       {feedback && (
