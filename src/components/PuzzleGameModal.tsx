@@ -459,7 +459,7 @@ function paintGroupCanvas(params: {
 
   if (isCircles && circleSeams) {
     // Interior merged seams
-    ctx.strokeStyle = 'rgba(59, 40, 30, 0.14)';
+    ctx.strokeStyle = 'rgba(59, 40, 30, 0.2)';
     ctx.lineWidth = 1.05;
     for (let i = 0; i < circleSeams.length; i++) {
       const s = circleSeams[i];
@@ -501,7 +501,7 @@ function paintGroupCanvas(params: {
     }
   } else {
     // Interior merged seams
-    ctx.strokeStyle = 'rgba(59, 40, 30, 0.14)';
+    ctx.strokeStyle = 'rgba(59, 40, 30, 0.2)';
     ctx.lineWidth = 1.05;
     for (let i = 0; i < memberIds.length; i++) {
       const id = memberIds[i];
@@ -2730,7 +2730,7 @@ export function PuzzleGameModal({
             }}
           >
             <div
-              className="w-full h-full overflow-hidden rounded-[14px] bg-white"
+              className="relative w-full h-full overflow-hidden rounded-[14px] bg-white"
               style={{
                 boxShadow: centerArrived
                   ? '0 0 0 4px #2D6A4F, 0 12px 30px rgba(59, 40, 30, 0.18)'
@@ -2745,6 +2745,28 @@ export function PuzzleGameModal({
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover block"
               />
+              {allSeamPaths.length > 0 && (
+                <svg
+                  data-testid="puzzle-solved-seams"
+                  width={boardW}
+                  height={boardH}
+                  viewBox={`0 0 ${boardW} ${boardH}`}
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                >
+                  {allSeamPaths.map((d, idx) => (
+                    <path
+                      key={idx}
+                      d={d}
+                      fill="none"
+                      stroke="rgba(59, 40, 30, 0.2)"
+                      strokeWidth={1.05}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ))}
+                </svg>
+              )}
             </div>
 
             {completionSweep && allSeamPaths.length > 0 && (

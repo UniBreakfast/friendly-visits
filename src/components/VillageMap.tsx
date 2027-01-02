@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, BookMarked, Image as ImageIcon, Lock, Puzzle, Sparkles } from 'lucide-react';
+import { ArrowRight, BookMarked, Image as ImageIcon, Lock, Music, Puzzle, Sparkles } from 'lucide-react';
 import { AnimalId, getAnimalById, getTreatForAnimalVisit } from '../game/data';
 import {
   PlayerProgress,
@@ -8,6 +8,7 @@ import {
   getNextLockedAnimal,
   getUnlockThresholdForPosition,
 } from '../game/engine';
+import { MUSIC_ROOM_LONG_PRESETS, MUSIC_ROOM_PRESETS } from '../game/musicRoom';
 import { getAllMemoryItems } from '../game/puzzles';
 import { ANIMAL_STORIES } from '../game/stories';
 import { AnimalPortrait, MysteryFriendBadge, TreatSvg } from './StoryIcons';
@@ -21,6 +22,8 @@ interface VillageMapProps {
   onStartVisit: (guestId: AnimalId, hostId: AnimalId) => void;
   onOpenGallery: () => void;
   onOpenKnowledge: () => void;
+  onOpenMusicRoom: () => void;
+  savedMusicCount?: number;
 }
 
 export function VillageMap({
@@ -32,6 +35,8 @@ export function VillageMap({
   onStartVisit,
   onOpenGallery,
   onOpenKnowledge,
+  onOpenMusicRoom,
+  savedMusicCount = 0,
 }: VillageMapProps) {
   const totalMemories = React.useMemo(() => getAllMemoryItems().length, []);
   const guest = getAnimalById(selectedGuestId);
@@ -251,8 +256,8 @@ export function VillageMap({
       </section>
 
       <section
-        aria-label="Галерея спогадів та Колекція знань"
-        className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 max-w-4xl mx-auto w-full"
+        aria-label="Галерея спогадів, Колекція знань та Музична кімната"
+        className="pt-2 grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4 max-w-6xl mx-auto w-full"
       >
         <button
           type="button"
@@ -303,6 +308,29 @@ export function VillageMap({
             </div>
           </div>
           <ArrowRight className="w-6 h-6 text-[#2D6A4F] shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          data-testid="open-music-room-btn"
+          onClick={onOpenMusicRoom}
+          className="w-full rounded-3xl bg-[#FFF9EE] hover:bg-white border-3 border-[#CC6E5E]/65 hover:border-[#9C4234] px-5 sm:px-6 py-4 shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-between gap-4 cursor-pointer"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#FBEAE6] border-2 border-[#CC6E5E]/55 flex items-center justify-center shrink-0">
+              <Music className="w-6 h-6 text-[#9C4234]" />
+            </div>
+            <div className="text-left min-w-0">
+              <div className="font-display text-xl sm:text-2xl font-bold text-[#3B281E] leading-tight">
+                Музична кімната
+              </div>
+              <div className="text-xs sm:text-sm font-bold text-[#6E5849] tabular-nums">
+                Із гри: <strong className="text-[#3B281E]">{MUSIC_ROOM_PRESETS.length - 1 + MUSIC_ROOM_LONG_PRESETS.length}</strong>
+                {savedMusicCount > 0 ? ` · Мої: ${savedMusicCount}` : ' · Довгі й короткі'}
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="w-6 h-6 text-[#9C4234] shrink-0" />
         </button>
       </section>
     </main>

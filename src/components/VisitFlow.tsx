@@ -332,6 +332,13 @@ export function VisitFlow({
     initialDraft?.celebrated ? mission : null
   );
   const [starBurstVisible, setStarBurstVisible] = React.useState<boolean>(false);
+  const [starFlyingOut, setStarFlyingOut] = React.useState<boolean>(false);
+  const [starFlyOffset, setStarFlyOffset] = React.useState<{ x: number; y: number }>({
+    x: 0,
+    y: 0,
+  });
+  const starClusterRef = React.useRef<HTMLButtonElement | null>(null);
+  const starHideTimerRef = React.useRef<number | null>(null);
   const hydratedMissionIdRef = React.useRef<string | null>(
     initialDraft ? mission.id : null
   );
@@ -402,10 +409,28 @@ export function VisitFlow({
         },
       });
       if (!started) {
-        transitionTimerRef.current = setTimeout(() => {
-          transitionTimerRef.current = null;
+        const waitedForCue = musicPreviewEngine.waitForCurrentCueEnd(() => {
           completeTransition(onComplete);
-        }, minDelayMs);
+        });
+        if (!waitedForCue) {
+          if (settings.speechEnabled) {
+            const startedAt = Date.now();
+            soundEngine.speakUk(speechChunks, 380, () => {
+              const elapsed = Date.now() - startedAt;
+              const remaining = Math.max(220, minDelayMs - elapsed);
+              clearTransitionTimer();
+              transitionTimerRef.current = setTimeout(() => {
+                transitionTimerRef.current = null;
+                completeTransition(onComplete);
+              }, remaining);
+            });
+          } else {
+            transitionTimerRef.current = setTimeout(() => {
+              transitionTimerRef.current = null;
+              completeTransition(onComplete);
+            }, minDelayMs);
+          }
+        }
       }
       return;
     }
@@ -649,7 +674,13 @@ export function VisitFlow({
 
     pendingTransitionRef.current = null;
     celebratedMissionRef.current = null;
+    if (starHideTimerRef.current !== null) {
+      window.clearTimeout(starHideTimerRef.current);
+      starHideTimerRef.current = null;
+    }
     setStarBurstVisible(false);
+    setStarFlyingOut(false);
+    setStarFlyOffset({ x: 0, y: 0 });
     clearTransitionTimer();
     setActiveStageIndex(0);
     setCompletedStageIds([]);
@@ -812,7 +843,7 @@ export function VisitFlow({
 
   const enterStep = (
     target: VisitStep | 'finish',
-    speechDelayMs = 0,
+    speechDelayMs = 380,
     slotOverride?: VisitStageSlot
   ) => {
     const slot = slotOverride ?? activeSlot;
@@ -969,7 +1000,7 @@ export function VisitFlow({
     finishVisit();
   };
 
-  const advanceFromCurrentStage = (legacyCurrent: VisitStep, speechDelayMs = 0) => {
+  const advanceFromCurrentStage = (legacyCurrent: VisitStep, speechDelayMs = 380) => {
     if (isDynamicPlan) {
       const currentSlot = mission.stagePlan![activeStageIndex];
       if (currentSlot) {
@@ -1240,6 +1271,12 @@ export function VisitFlow({
     if (step !== 'celebrate' || !doorOpened) return;
     if (celebratedMissionRef.current === mission) return;
     celebratedMissionRef.current = mission;
+    if (starHideTimerRef.current !== null) {
+      window.clearTimeout(starHideTimerRef.current);
+      starHideTimerRef.current = null;
+    }
+    setStarFlyingOut(false);
+    setStarFlyOffset({ x: 0, y: 0 });
     setStarBurstVisible(true);
     let cancelled = false;
     const settings = soundEngine.getSettings();
@@ -1270,7 +1307,12 @@ export function VisitFlow({
             cueOptions
           );
       if (!started && settings.speechEnabled) {
-        speakGreeting();
+        const waitedForCue = musicPreviewEngine.waitForCurrentCueEnd(() => {
+          if (!cancelled) speakGreeting();
+        });
+        if (!waitedForCue) {
+          speakGreeting();
+        }
       }
     } else if (settings.speechEnabled) {
       speakGreeting();
@@ -1282,14 +1324,51 @@ export function VisitFlow({
   }, [step, doorOpened, mission, newlyUnlockedAnimalId, host]);
 
   React.useEffect(() => {
-    if (!starBurstVisible) return;
-    const timer = window.setTimeout(() => {
+    if (!starBurstVisible || starFlyingOut) return;
+    if (starHideTimerRef.current !== null) {
+      window.clearTimeout(starHideTimerRef.current);
+    }
+    starHideTimerRef.current = window.setTimeout(() => {
+      starHideTimerRef.current = null;
       setStarBurstVisible(false);
-    }, 2150);
+      setStarFlyingOut(false);
+    }, 3450);
     return () => {
-      window.clearTimeout(timer);
+      if (starHideTimerRef.current !== null) {
+        window.clearTimeout(starHideTimerRef.current);
+        starHideTimerRef.current = null;
+      }
     };
-  }, [starBurstVisible]);
+  }, [starBurstVisible, starFlyingOut]);
+
+  const handleRewardStarTap = (starsEarned: number) => {
+    if (starFlyingOut || !starBurstVisible) return;
+    const rect = starClusterRef.current?.getBoundingClientRect();
+    const targetX = 36;
+    const targetY = 30;
+    if (rect) {
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      setStarFlyOffset({
+        x: Math.round(targetX - centerX),
+        y: Math.round(targetY - centerY),
+      });
+    } else {
+      setStarFlyOffset({ x: -Math.round(window.innerWidth * 0.44), y: -Math.round(window.innerHeight * 0.44) });
+    }
+    if (starHideTimerRef.current !== null) {
+      window.clearTimeout(starHideTimerRef.current);
+      starHideTimerRef.current = null;
+    }
+    soundEngine.playStarCollect(starsEarned);
+    setStarFlyingOut(true);
+    starHideTimerRef.current = window.setTimeout(() => {
+      starHideTimerRef.current = null;
+      setStarBurstVisible(false);
+      setStarFlyingOut(false);
+      setStarFlyOffset({ x: 0, y: 0 });
+    }, 760);
+  };
 
   const handleDoorKnockTap = () => {
     if (doorOpened || knockCooldown) return;
@@ -2992,44 +3071,45 @@ export function VisitFlow({
               <div className="text-sm font-extrabold text-[#5D473A]">
                 Обери наступний склад:
               </div>
-              <div
-                data-testid="syllable-tiles-bank"
-                className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5"
-              >
-                {challenge.tiles.map((tile) => {
-                  const isPlaced = placedSyllableIds.includes(tile.id);
-                  if (isPlaced) {
+              <div data-testid="syllable-tiles-bank" className="w-full">
+                <BalancedChoiceGrid
+                  items={challenge.tiles}
+                  getKey={(tile) => tile.id}
+                  maxWidthClass="max-w-2xl"
+                  gapClass="gap-2 sm:gap-2.5"
+                  renderItem={(tile) => {
+                    const isPlaced = placedSyllableIds.includes(tile.id);
+                    if (isPlaced) {
+                      return (
+                        <div
+                          aria-hidden="true"
+                          className="min-w-[3.75rem] sm:min-w-[4.75rem] h-14 sm:h-16 px-3 rounded-2xl border-2 border-[#2D6A4F]/30 bg-[#EEF6E6] flex items-center justify-center text-[#2D6A4F]"
+                        >
+                          <Check className="w-6 h-6" />
+                        </div>
+                      );
+                    }
                     return (
-                      <div
-                        key={tile.id}
-                        aria-hidden="true"
-                        className="min-w-[3.75rem] sm:min-w-[4.75rem] h-14 sm:h-16 px-3 rounded-2xl border-2 border-[#2D6A4F]/30 bg-[#EEF6E6] flex items-center justify-center text-[#2D6A4F]"
+                      <button
+                        type="button"
+                        disabled={syllablesDone}
+                        data-testid={`syllable-tile-${tile.id}`}
+                        data-syllable-text={tile.text}
+                        onClick={() => handleSyllableTap(tile.id)}
+                        aria-label={`Обрати склад ${tile.text}`}
+                        className={`min-w-[3.75rem] sm:min-w-[4.75rem] h-14 sm:h-16 px-3 sm:px-4 rounded-2xl border-3 font-display text-xl sm:text-2xl font-bold shadow-sm transition-transform ${
+                          syllablesDone
+                            ? 'bg-[#FFF9EE] border-[#3B281E]/20 border-b-5 text-[#3B281E] opacity-55 cursor-default'
+                            : `bg-[#FFF9EE] hover:bg-[#FDF4E3] border-[#3B281E]/25 border-b-5 text-[#3B281E] hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
+                                wiggleKey === `syl-${tile.id}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
+                              }`
+                        }`}
                       >
-                        <Check className="w-6 h-6" />
-                      </div>
+                        {tile.text}
+                      </button>
                     );
-                  }
-                  return (
-                    <button
-                      key={tile.id}
-                      type="button"
-                      disabled={syllablesDone}
-                      data-testid={`syllable-tile-${tile.id}`}
-                      data-syllable-text={tile.text}
-                      onClick={() => handleSyllableTap(tile.id)}
-                      aria-label={`Обрати склад ${tile.text}`}
-                      className={`min-w-[3.75rem] sm:min-w-[4.75rem] h-14 sm:h-16 px-3 sm:px-4 rounded-2xl border-3 font-display text-xl sm:text-2xl font-bold shadow-sm transition-transform ${
-                        syllablesDone
-                          ? 'bg-[#FFF9EE] border-[#3B281E]/20 border-b-5 text-[#3B281E] opacity-55 cursor-default'
-                          : `bg-[#FFF9EE] hover:bg-[#FDF4E3] border-[#3B281E]/25 border-b-5 text-[#3B281E] hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
-                              wiggleKey === `syl-${tile.id}` ? 'animate-wiggle-soft border-[#D95D39]' : ''
-                            }`
-                      }`}
-                    >
-                      {tile.text}
-                    </button>
-                  );
-                })}
+                  }}
+                />
               </div>
             </div>
 
@@ -3332,64 +3412,111 @@ export function VisitFlow({
                 ? 'Бліц-нагорода: плюс дві зірочки'
                 : 'Нагорода: плюс одна зірочка'
             }
-            className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4 animate-star-overlay-lifecycle"
+            className={`fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4 ${
+              starFlyingOut ? '' : 'animate-star-overlay-lifecycle'
+            }`}
           >
             <div className="relative flex flex-col items-center justify-center">
               {/* Soft radial sunburst rays */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 240 240"
-                className="absolute w-72 h-72 sm:w-88 sm:h-88 animate-star-ray-spin"
+                className={`absolute w-84 h-84 sm:w-[26rem] sm:h-[26rem] transition-opacity duration-300 ${
+                  starFlyingOut ? 'opacity-0' : 'animate-star-ray-spin'
+                }`}
               >
                 {Array.from({ length: 12 }).map((_, i) => (
                   <polygon
                     key={i}
-                    points="120,120 106,4 134,4"
+                    points="120,120 103,2 137,2"
                     fill={starsEarned === 2 ? '#F7C234' : '#F9D162'}
-                    opacity={i % 2 === 0 ? 0.55 : 0.25}
+                    opacity={i % 2 === 0 ? 0.65 : 0.34}
                     transform={`rotate(${i * 30} 120 120)`}
                   />
                 ))}
               </svg>
 
-              {/* Glowing golden halo */}
+              {/* Wide outer golden ambient glow */}
               <div
                 aria-hidden="true"
-                className={`absolute rounded-full blur-2xl animate-star-halo-pulse ${
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(255,214,76,0.78) 0%, rgba(247,194,52,0.46) 42%, rgba(247,194,52,0) 74%)',
+                }}
+                className={`absolute rounded-full blur-3xl transition-opacity duration-300 ${
+                  starFlyingOut ? 'opacity-0' : 'animate-star-halo-pulse'
+                } ${starsEarned === 2 ? 'w-[28rem] h-80' : 'w-[24rem] h-80'}`}
+              />
+
+              {/* Bright inner golden halo */}
+              <div
+                aria-hidden="true"
+                className={`absolute rounded-full blur-2xl transition-opacity duration-300 ${
+                  starFlyingOut ? 'opacity-0' : 'animate-star-halo-pulse'
+                } ${
                   starsEarned === 2
-                    ? 'w-72 h-44 bg-[#F7C234]/70'
-                    : 'w-48 h-44 bg-[#F7C234]/65'
+                    ? 'w-80 h-52 bg-[#FFD24C]/85'
+                    : 'w-60 h-52 bg-[#FFD24C]/80'
                 }`}
               />
 
               {/* Twinkling golden sparkles */}
               <Sparkles
                 aria-hidden="true"
-                className="absolute -top-8 -left-10 sm:-left-16 w-8 h-8 text-[#F7C234] drop-shadow-[0_2px_6px_rgba(201,123,26,0.5)] animate-star-sparkle"
+                className={`absolute -top-10 -left-12 sm:-left-20 w-9 h-9 text-[#FFE066] drop-shadow-[0_0_12px_rgba(247,194,52,0.85)] transition-opacity duration-200 ${
+                  starFlyingOut ? 'opacity-0' : 'animate-star-sparkle'
+                }`}
                 style={{ animationDelay: '0.08s' }}
               />
               <Sparkles
                 aria-hidden="true"
-                className="absolute -top-6 -right-10 sm:-right-16 w-8 h-8 text-[#E9961A] drop-shadow-[0_2px_6px_rgba(201,123,26,0.5)] animate-star-sparkle"
+                className={`absolute -top-8 -right-12 sm:-right-20 w-9 h-9 text-[#F7C234] drop-shadow-[0_0_12px_rgba(247,194,52,0.85)] transition-opacity duration-200 ${
+                  starFlyingOut ? 'opacity-0' : 'animate-star-sparkle'
+                }`}
                 style={{ animationDelay: '0.32s' }}
               />
               <Sparkles
                 aria-hidden="true"
-                className="absolute bottom-6 -left-12 sm:-left-20 w-6 h-6 text-[#FFD24C] drop-shadow-[0_2px_6px_rgba(201,123,26,0.5)] animate-star-sparkle"
+                className={`absolute bottom-6 -left-14 sm:-left-24 w-7 h-7 text-[#FFD24C] drop-shadow-[0_0_10px_rgba(247,194,52,0.8)] transition-opacity duration-200 ${
+                  starFlyingOut ? 'opacity-0' : 'animate-star-sparkle'
+                }`}
                 style={{ animationDelay: '0.52s' }}
               />
               <Sparkles
                 aria-hidden="true"
-                className="absolute bottom-6 -right-12 sm:-right-20 w-6 h-6 text-[#F7C234] drop-shadow-[0_2px_6px_rgba(201,123,26,0.5)] animate-star-sparkle"
+                className={`absolute bottom-6 -right-14 sm:-right-24 w-7 h-7 text-[#F7C234] drop-shadow-[0_0_10px_rgba(247,194,52,0.8)] transition-opacity duration-200 ${
+                  starFlyingOut ? 'opacity-0' : 'animate-star-sparkle'
+                }`}
                 style={{ animationDelay: '0.2s' }}
               />
 
-              {/* Floating oversized star(s) */}
-              <div className="relative z-10 flex items-center justify-center gap-3 sm:gap-5">
+              {/* Interactive floating oversized star(s) */}
+              <button
+                ref={starClusterRef}
+                type="button"
+                data-testid="visit-stars-reward-btn"
+                onClick={() => handleRewardStarTap(starsEarned)}
+                aria-label={starsEarned === 2 ? 'Спіймати зірочки' : 'Спіймати зірочку'}
+                style={
+                  starFlyingOut
+                    ? {
+                        transform: `translate3d(${starFlyOffset.x}px, ${starFlyOffset.y}px, 0) scale(0.14) rotate(-20deg)`,
+                        opacity: 0,
+                        transition:
+                          'transform 720ms cubic-bezier(0.32, 0, 0.2, 1), opacity 680ms ease-in',
+                      }
+                    : undefined
+                }
+                className={`relative z-10 flex items-center justify-center gap-3 sm:gap-5 rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-[#F7C234]/70 ${
+                  starFlyingOut
+                    ? 'pointer-events-none'
+                    : 'pointer-events-auto cursor-pointer hover:scale-105 active:scale-95 transition-transform duration-150'
+                }`}
+              >
                 {starsEarned === 2 ? (
                   <>
                     <div
-                      className="animate-star-reward-pop drop-shadow-[0_12px_24px_rgba(184,106,8,0.55)]"
+                      className="animate-star-reward-pop drop-shadow-[0_0_26px_rgba(247,194,52,0.9)] drop-shadow-[0_10px_20px_rgba(184,106,8,0.45)]"
                       style={
                         {
                           animationDelay: '0.05s',
@@ -3399,11 +3526,11 @@ export function VisitFlow({
                     >
                       <Star
                         className="w-28 h-28 sm:w-36 sm:h-36 fill-[#F7C234] text-[#FFFDF5]"
-                        strokeWidth={2.2}
+                        strokeWidth={1.1}
                       />
                     </div>
                     <div
-                      className="animate-star-reward-pop drop-shadow-[0_12px_24px_rgba(184,106,8,0.55)]"
+                      className="animate-star-reward-pop drop-shadow-[0_0_26px_rgba(255,210,76,0.92)] drop-shadow-[0_10px_20px_rgba(184,106,8,0.45)]"
                       style={
                         {
                           animationDelay: '0.22s',
@@ -3413,13 +3540,13 @@ export function VisitFlow({
                     >
                       <Star
                         className="w-28 h-28 sm:w-36 sm:h-36 fill-[#FFD24C] text-[#FFFDF5]"
-                        strokeWidth={2.2}
+                        strokeWidth={1.1}
                       />
                     </div>
                   </>
                 ) : (
                   <div
-                    className="animate-star-reward-pop drop-shadow-[0_12px_24px_rgba(184,106,8,0.55)]"
+                    className="animate-star-reward-pop drop-shadow-[0_0_30px_rgba(247,194,52,0.92)] drop-shadow-[0_10px_22px_rgba(184,106,8,0.45)]"
                     style={
                       {
                         animationDelay: '0.05s',
@@ -3429,11 +3556,11 @@ export function VisitFlow({
                   >
                     <Star
                       className="w-32 h-32 sm:w-40 sm:h-40 fill-[#F7C234] text-[#FFFDF5]"
-                      strokeWidth={2.2}
+                      strokeWidth={1.1}
                     />
                   </div>
                 )}
-              </div>
+              </button>
             </div>
           </div>
         );

@@ -16,6 +16,7 @@ import {
   selectUkrainianPluralForm,
   wordContainsLetter,
 } from '../src/game/engine';
+import { ODD_ONE_OUT_CATEGORIES } from '../src/game/logicTasks';
 import { spokenLetterLabel, spokenNumberLabel } from '../src/utils/sound';
 import { normalizeTtsKey } from '../src/utils/ttsManifest';
 
@@ -320,6 +321,58 @@ for (const info of UKRAINIAN_ALPHABET) {
 
 for (const animal of ANIMALS) {
   add(animal.shortName, 'animal');
+}
+
+// 11. A5: Vowel / consonant sorting
+addAll(
+  [
+    'Розклади картинки за першим звуком: голосні та приголосні!',
+    'Розклади літери у два кошики: голосні та приголосні!',
+    'Усі картки на своїх місцях!',
+    'Цей звук співається!',
+    'Цей звук приголосний.',
+    'Спробуй інший кошик!',
+  ],
+  'vowel_consonant'
+);
+
+// 12. B4: Add & subtract with treats
+addAll(['Порахуй смаколики уважно!'], 'add_subtract');
+for (let answer = 1; answer <= 10; answer++) {
+  add(`Правильна відповідь — ${answer}!`, 'add_subtract');
+}
+for (let sum = 2; sum <= 10; sum++) {
+  for (let first = 1; first < sum; first++) {
+    const second = sum - first;
+    add(`Було ${first}. Додали ще ${second}. Скільки стало разом?`, 'add_subtract');
+  }
+}
+for (let first = 2; first <= 10; first++) {
+  for (let second = 1; second < first; second++) {
+    add(`Було ${first}. З’їли ${second}. Скільки залишилося?`, 'add_subtract');
+  }
+}
+
+// 13. V1: Odd one out
+addAll(
+  [
+    'Що тут зайве? Знайди картинку, яка не підходить до інших!',
+    'Ця картинка підходить до інших!',
+  ],
+  'odd_one_out'
+);
+const alphabetWordsWithImages = new Set<string>();
+for (const info of UKRAINIAN_ALPHABET) {
+  for (const v of getLetterVariants(info)) {
+    if (v.imageUrl) alphabetWordsWithImages.add(v.word);
+  }
+}
+for (const category of ODD_ONE_OUT_CATEGORIES) {
+  for (const intruderWord of category.intruderWords) {
+    if (alphabetWordsWithImages.has(intruderWord)) {
+      add(category.explanationFor(intruderWord), 'odd_one_out');
+    }
+  }
 }
 
 const outPath = path.resolve('scripts/tts-phrases.json');

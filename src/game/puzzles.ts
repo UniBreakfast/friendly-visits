@@ -2265,10 +2265,11 @@ export function generateCirclePuzzleLayout(
   const safeH = Math.max(1, boardH);
   const minDim = Math.min(safeW, safeH);
 
-  // Enforce a clear minimum piece area so tiny slivers never occur
-  const minAreaRatio = Math.max(0.014, 1 / Math.max(targetPieces * 2.1, 5));
+  // Enforce a clear minimum piece area so tiny slivers never occur, while still
+  // keeping enough distinct pieces close to what the cut selector promises.
+  const minAreaRatio = Math.max(0.0085, 1 / Math.max(targetPieces * 3.0, 7));
   const maxPieces = Math.max(targetPieces + 2, Math.ceil(targetPieces * 1.25));
-  const desiredMin = Math.max(2, Math.floor(targetPieces * 0.65));
+  const desiredMin = Math.max(2, Math.floor(targetPieces * 0.8));
   const baseCircles = Math.max(2, Math.min(14, Math.round(Math.sqrt(targetPieces) * 1.45)));
 
   const nearTangencyTol = Math.max(1, minDim * 0.01);
@@ -2294,15 +2295,54 @@ export function generateCirclePuzzleLayout(
     const circles: CircleDef[] = [];
     const existingVerts: Pt[] = [...corners];
 
+    // Spread circle centers across an aspect-matched stratified grid so circles
+    // cover the board evenly instead of clumping, and shrink the radius range as
+    // circleCount grows so cuts stay balanced on both small and dense puzzles.
+    let cols = Math.max(1, Math.round(Math.sqrt(circleCount * (safeW / safeH))));
+    let rows = Math.max(1, Math.ceil(circleCount / cols));
+    while (cols * rows < circleCount) {
+      if (safeW / cols >= safeH / rows) cols++;
+      else rows++;
+    }
+    const cellW = safeW / cols;
+    const cellH = safeH / rows;
+    const minCenterSpacing = Math.min(cellW, cellH) * 0.42;
+    const countT = Math.max(0, Math.min(1, (circleCount - 2) / 12));
+    const minRadiusRatio = 0.24 - 0.08 * countT; // 0.24 (few circles) -> 0.16 (many)
+    const maxRadiusRatio = 0.48 - 0.20 * countT; // 0.48 (few circles) -> 0.28 (many)
+
+    const cellIndices: number[] = [];
+    for (let idx = 0; idx < cols * rows; idx++) cellIndices.push(idx);
+    for (let idx = cellIndices.length - 1; idx > 0; idx--) {
+      const swap = Math.floor(nextUnit() * (idx + 1));
+      [cellIndices[idx], cellIndices[swap]] = [cellIndices[swap], cellIndices[idx]];
+    }
+
     for (let i = 0; i < circleCount; i++) {
       let accepted: CircleDef | null = null;
       let acceptedPts: Pt[] = [];
+      const cellIdx = cellIndices[i % cellIndices.length];
+      const cellCol = cellIdx % cols;
+      const cellRow = Math.floor(cellIdx / cols);
+      const cellCenterX = (cellCol + 0.5) * cellW;
+      const cellCenterY = (cellRow + 0.5) * cellH;
 
-      for (let retry = 0; retry < 18; retry++) {
-        const cx = nextRange(-0.1, 1.1) * safeW;
-        const cy = nextRange(-0.1, 1.1) * safeH;
-        const r = nextRange(0.22, 0.56) * minDim;
+      for (let retry = 0; retry < 20; retry++) {
+        const useFallbackFullBoard = retry >= 16;
+        const spread = retry < 12 ? 0.78 : 1.15;
+        const cx = useFallbackFullBoard
+          ? nextRange(-0.04, 1.04) * safeW
+          : Math.max(-0.06 * safeW, Math.min(1.06 * safeW, cellCenterX + nextRange(-0.5, 0.5) * cellW * spread));
+        const cy = useFallbackFullBoard
+          ? nextRange(-0.04, 1.04) * safeH
+          : Math.max(-0.06 * safeH, Math.min(1.06 * safeH, cellCenterY + nextRange(-0.5, 0.5) * cellH * spread));
+        const r = nextRange(minRadiusRatio, maxRadiusRatio) * minDim;
         const cand: CircleDef = { cx, cy, r, r2: r * r };
+
+        // Keep centers reasonably spaced apart on primary retries
+        if (retry < 10 && circles.some((o) => Math.hypot(cx - o.cx, cy - o.cy) < minCenterSpacing)) {
+          continue;
+        }
 
         // Must neither miss the board nor swallow the entire board rectangle
         const closestX = Math.max(0, Math.min(safeW, cx));

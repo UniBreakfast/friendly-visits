@@ -700,6 +700,7 @@ export function createReadMatchChallenge(
   for (const candidate of shuffleWithRng(pool, rng)) {
     const key = candidate.word.toLocaleLowerCase('uk');
     if (usedWords.has(key) || usedImages.has(candidate.imageUrl)) continue;
+    if (areWordsAmbiguousDistractors(target.word, candidate.word)) continue;
     usedWords.add(key);
     usedImages.add(candidate.imageUrl);
     distractors.push(candidate);
@@ -711,6 +712,7 @@ export function createReadMatchChallenge(
     for (const candidate of shuffleWithRng(allSingle, rng)) {
       const key = candidate.word.toLocaleLowerCase('uk');
       if (usedWords.has(key) || usedImages.has(candidate.imageUrl)) continue;
+      if (areWordsAmbiguousDistractors(target.word, candidate.word)) continue;
       usedWords.add(key);
       usedImages.add(candidate.imageUrl);
       distractors.push(candidate);
@@ -805,6 +807,21 @@ function getLetterPool(pool: 'basic' | 'all', excludeNoStartWords = false): stri
 
 function lowerUk(text: string): string {
   return text.toLocaleLowerCase('uk');
+}
+
+const SPECIFIC_BERRY_WORDS = new Set<string>([
+  'Суниці',
+  'Малинка',
+  'Вишенька',
+  'Журавлина',
+  'Ожина',
+  'Чорниця',
+]);
+
+function areWordsAmbiguousDistractors(a: string, b: string): boolean {
+  if (a === 'Ягода' && SPECIFIC_BERRY_WORDS.has(b)) return true;
+  if (b === 'Ягода' && SPECIFIC_BERRY_WORDS.has(a)) return true;
+  return false;
 }
 
 /* ============================================================================
@@ -1212,26 +1229,44 @@ export function createHearLetterChallenge(
 
   if (options.mode === 'word') {
     const letterPool = getLetterPool(options.pool, true);
-    const chosenLetters = shuffleWithRng(letterPool, rng).slice(0, safeChoices);
-    const targetLetter = chosenLetters[0] ?? 'М';
-    const pickedOptions: HearLetterOption[] = chosenLetters.map((letter, idx) => {
+    const shuffledLetters = shuffleWithRng(letterPool, rng);
+    const targetLetter = shuffledLetters[0] ?? 'М';
+    const targetInfo = getLetterInfo(targetLetter);
+    const targetVariants = getLetterVariants(targetInfo);
+    const targetVar = targetVariants[Math.floor(rng() * targetVariants.length)] ?? targetVariants[0];
+
+    const pickedOptions: HearLetterOption[] = [
+      {
+        id: 'hl-target',
+        label: targetVar.word,
+        letter: targetLetter,
+        imageUrl: targetVar.imageUrl,
+        isTarget: true,
+      },
+    ];
+
+    for (let i = 1; i < shuffledLetters.length && pickedOptions.length < safeChoices; i++) {
+      const letter = shuffledLetters[i];
       const info = getLetterInfo(letter);
-      const variants = getLetterVariants(info);
+      const variants = getLetterVariants(info).filter(
+        (v) => !areWordsAmbiguousDistractors(targetVar.word, v.word)
+      );
+      if (variants.length === 0) continue;
       const chosenVar = variants[Math.floor(rng() * variants.length)] ?? variants[0];
-      return {
-        id: idx === 0 ? 'hl-target' : `hl-dist-${idx}`,
+      pickedOptions.push({
+        id: `hl-dist-${pickedOptions.length}`,
         label: chosenVar.word,
         letter,
         imageUrl: chosenVar.imageUrl,
-        isTarget: idx === 0,
-      };
-    });
-    const targetOpt = pickedOptions[0];
+        isTarget: false,
+      });
+    }
+
     return {
       mode: 'word',
       targetLetter,
-      spokenAudioLabel: targetOpt.label,
-      targetWord: targetOpt.label,
+      spokenAudioLabel: targetVar.word,
+      targetWord: targetVar.word,
       options: shuffleWithRng(pickedOptions, rng),
       spokenPrompt: 'Послухай слово і знайди потрібну картинку!',
     };

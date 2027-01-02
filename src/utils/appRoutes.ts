@@ -51,6 +51,7 @@ export type AppRoute =
   | { type: 'alphabet'; tab: AlphabetTab }
   | { type: 'puzzle'; puzzleId: string }
   | { type: 'music' }
+  | { type: 'music_room' }
   | { type: 'visit' }
   | { type: 'knowledge' }
   | { type: 'story'; storyId: string };
@@ -68,6 +69,7 @@ export interface ResolvedRouteState {
   showAlphabet: boolean;
   alphabetTab: AlphabetTab;
   showMusicLab: boolean;
+  showMusicRoom: boolean;
   activePuzzle: PurchasedPuzzle | null;
   activeMission: VisitMission | null;
   standaloneStory: AnimalStory | null;
@@ -183,6 +185,9 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute | null {
   if (normalized === '/music') {
     return { type: 'music' };
   }
+  if (normalized === '/music-room') {
+    return { type: 'music_room' };
+  }
   if (normalized === '/visit') {
     return { type: 'visit' };
   }
@@ -244,6 +249,8 @@ export function formatAppRoute(route: AppRoute): string {
       return `/puzzle/${encodeURIComponent(route.puzzleId)}`;
     case 'music':
       return '/music';
+    case 'music_room':
+      return '/music-room';
     case 'visit':
       return '/visit';
     case 'knowledge':
@@ -279,6 +286,7 @@ export function resolveInitialRoute(
     showAlphabet: false,
     alphabetTab: 'letters',
     showMusicLab: false,
+    showMusicRoom: false,
     activePuzzle: null,
     activeMission: null,
     standaloneStory: null,
@@ -347,6 +355,11 @@ export function resolveInitialRoute(
       return {
         ...base,
         showMusicLab: true,
+      };
+    case 'music_room':
+      return {
+        ...base,
+        showMusicRoom: true,
       };
     case 'visit':
       if (!savedActiveMission) {

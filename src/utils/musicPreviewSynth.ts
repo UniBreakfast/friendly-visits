@@ -124,7 +124,7 @@ export const MUSIC_SAMPLES: MusicSampleDef[] = [
     category: 'playful',
     instrumentsLabel: 'Маримба · Бас',
     moodNote: 'М’які дерев’яні клавіші для зборів',
-    durationSec: 4.3,
+    durationSec: 4.55,
     tempoBpm: 120,
   },
   {
@@ -133,7 +133,7 @@ export const MUSIC_SAMPLES: MusicSampleDef[] = [
     category: 'playful',
     instrumentsLabel: 'Маримба · Челеста',
     moodNote: 'Іскриста й рухлива мелодія з дзвіночками',
-    durationSec: 4.6,
+    durationSec: 5.1,
     tempoBpm: 124,
   },
   {
@@ -142,7 +142,7 @@ export const MUSIC_SAMPLES: MusicSampleDef[] = [
     category: 'playful',
     instrumentsLabel: 'Гітара · Маримба · Бас · Шейкер',
     moodNote: 'Бадьорий ансамбль із чотирьох інструментів',
-    durationSec: 5.4,
+    durationSec: 5.6,
     tempoBpm: 114,
   },
   {
@@ -237,7 +237,7 @@ export const MUSIC_SAMPLES: MusicSampleDef[] = [
     category: 'playful',
     instrumentsLabel: 'Гітара · Маримба · Челеста',
     moodNote: 'Спокійна допитлива мелодія для початку складання',
-    durationSec: 5.6,
+    durationSec: 6.0,
     tempoBpm: 94,
   },
   {
@@ -435,6 +435,7 @@ class MusicPreviewEngine {
   private recentMusic: RecentMusicEntry[] = loadRecentMusic();
   private recentListeners = new Set<(entries: RecentMusicEntry[]) => void>();
   private onEndedCb: (() => void) | null = null;
+  private cueEndListeners = new Set<() => void>();
   private pluckCache = new Map<string, AudioBuffer>();
   private noiseBuffer: AudioBuffer | null = null;
 
@@ -669,6 +670,7 @@ class MusicPreviewEngine {
     this.activeIsLoop = false;
     this.activeCuePriority = 0;
     this.onEndedCb = null;
+    this.cueEndListeners.clear();
   }
 
   public stopCue(): void {
@@ -757,10 +759,18 @@ class MusicPreviewEngine {
       this.activeStopTimer = window.setTimeout(() => {
         if (this.activeSessionId === sessionId && this.activeSampleId === sampleId) {
           const cb = this.onEndedCb;
+          const endListeners = Array.from(this.cueEndListeners);
           const nextLoop = this.pendingLoop;
           this.pendingLoop = null;
           this.stop(0.12);
           cb?.();
+          for (const listener of endListeners) {
+            try {
+              listener();
+            } catch {
+              // ignore
+            }
+          }
           if (nextLoop && this.musicEnabled) {
             this.recordRecentCue(nextLoop.sampleId, nextLoop.contextLabel);
             this.startPlayback(nextLoop.sampleId, nextLoop.volume, true, nextLoop.priority, undefined, true);
@@ -940,7 +950,15 @@ class MusicPreviewEngine {
   }
 
   public isPlayingCue(): boolean {
-    return this.activeSampleId !== null && this.activeIsCue;
+    return this.activeSampleId !== null && this.activeIsCue && !this.activeIsLoop;
+  }
+
+  public waitForCurrentCueEnd(callback: () => void): boolean {
+    if (!this.isPlayingCue()) {
+      return false;
+    }
+    this.cueEndListeners.add(callback);
+    return true;
   }
 
   // ---------- Instrument Primitives ----------

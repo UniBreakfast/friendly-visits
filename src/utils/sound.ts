@@ -117,6 +117,10 @@ export function prepareSpeechText(text: string): string {
     /(^|[^\u0301а-яіїєґА-ЯІЇЄҐ])(прибери)(?=$|[^\u0301а-яіїєґА-ЯІЇЄҐ])/gi,
     '$1$2\u0301'
   );
+  cleaned = cleaned.replace(
+    /(^|[^\u0301а-яіїєґА-ЯІЇЄҐ])(склади)(?=$|[^\u0301а-яіїєґА-ЯІЇЄҐ])/gi,
+    '$1$2\u0301'
+  );
   cleaned = cleaned.replace(/(ви)(шеньк[аиу]?)/gi, '$1\u0301$2');
   cleaned = cleaned.replace(/(музи)(чн[аиеіоу]?)/gi, '$1\u0301$2');
   cleaned = cleaned.replace(/(вітрячо)(к)/gi, '$1\u0301$2');
@@ -735,6 +739,34 @@ class StorybookSoundEngine {
     });
   }
 
+  /** Light sparkling ascending chime when tapping a reward star */
+  public playStarCollect(starCount: number = 1): void {
+    const notes: [number, number][] =
+      starCount >= 2
+        ? [
+            [783.99, 0],
+            [987.77, 0.045],
+            [1174.66, 0.09],
+            [1567.98, 0.145],
+            [2093.0, 0.21],
+          ]
+        : [
+            [659.25, 0],
+            [880.0, 0.055],
+            [1174.66, 0.11],
+            [1567.98, 0.175],
+          ];
+    notes.forEach(([freq, delay], i) => {
+      this.playWarmBell(
+        freq,
+        0.58 + i * 0.07,
+        i === notes.length - 1 ? 0.14 : 0.095,
+        delay,
+        0.56
+      );
+    });
+  }
+
   private pickUkrainianVoice(): SpeechSynthesisVoice | null {
     const voices = this.getAvailableVoices();
     const normalizeLang = (lang: string) => lang.toLowerCase().replace('_', '-');
@@ -794,7 +826,8 @@ class StorybookSoundEngine {
     rate: number,
     activeToken: number,
     onSuccess: () => void,
-    onFallback: () => void
+    onFallback: () => void,
+    onDurationKnown?: (durationMs: number) => void
   ): void {
     if (typeof Audio === 'undefined') {
       onFallback();
@@ -826,6 +859,12 @@ class StorybookSoundEngine {
       audio.preload = 'auto';
       audio.playbackRate = rate;
       this.activeAudio = audio;
+      audio.onloadedmetadata = () => {
+        if (settled || activeToken !== this.speechToken) return;
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          onDurationKnown?.((audio.duration / Math.max(0.5, rate)) * 1000);
+        }
+      };
       audio.onended = finishSuccess;
       audio.onerror = triggerFallback;
       const playPromise = audio.play();
@@ -866,7 +905,8 @@ class StorybookSoundEngine {
     parts: readonly TtsAudioPart[],
     rate: number,
     onSuccess: () => void,
-    onFallback: () => void
+    onFallback: () => void,
+    onDurationKnown?: (totalDurationMs: number) => void
   ): () => void {
     let cancelled = false;
     const localSources: AudioBufferSourceNode[] = [];
@@ -987,6 +1027,7 @@ class StorybookSoundEngine {
           };
           cursor += buf.duration / safeRate + (isLast ? 0 : Math.max(0, parts[i].gapMs) / 1000);
         }
+        onDurationKnown?.(Math.max(0, (cursor - ctx.currentTime) * 1000));
       })
       .catch(() => {
         if (!cancelled) onFallback();
@@ -1000,10 +1041,11 @@ class StorybookSoundEngine {
     rate: number,
     activeToken: number,
     onSuccess: () => void,
-    onFallback: () => void
+    onFallback: () => void,
+    onDurationKnown?: (totalDurationMs: number) => void
   ): void {
     if (parts.length === 1) {
-      this.playMp3Chunk(parts[0].url, rate, activeToken, onSuccess, onFallback);
+      this.playMp3Chunk(parts[0].url, rate, activeToken, onSuccess, onFallback, onDurationKnown);
       return;
     }
     this.playTtsParts(
@@ -1018,7 +1060,8 @@ class StorybookSoundEngine {
         if (activeToken === this.speechToken && this.settings.speechEnabled) {
           onFallback();
         }
-      }
+      },
+      onDurationKnown
     );
   }
 
@@ -1063,14 +1106,21 @@ class StorybookSoundEngine {
       onDone?.();
     };
 
+    const scheduleSafetyTimer = (waitMs: number) => {
+      if (!onDone || completed || activeToken !== this.speechToken) return;
+      if (this.speechFallbackTimer !== null) {
+        clearTimeout(this.speechFallbackTimer);
+      }
+      const clamped = Math.min(24000, Math.max(2600, Math.ceil(waitMs)));
+      this.speechFallbackTimer = setTimeout(finish, clamped);
+    };
+
+    const speedFactor = 0.8 / Math.max(0.6, this.getSpeechRate());
     if (onDone) {
       const totalChars = sourceChunks.reduce((sum, chunk) => sum + chunk.length, 0);
-      const speedFactor = 0.8 / Math.max(0.6, this.getSpeechRate());
-      const maxWaitMs = Math.min(
-        6800,
-        Math.max(2200, (totalChars * 130 + sourceChunks.length * pauseBetweenMs) * speedFactor)
+      scheduleSafetyTimer(
+        (totalChars * 155 + sourceChunks.length * Math.max(220, pauseBetweenMs)) * speedFactor + 1800
       );
-      this.speechFallbackTimer = setTimeout(finish, maxWaitMs);
     }
 
     const hasSpeechSynthesis = 'speechSynthesis' in window;
@@ -1125,11 +1175,19 @@ class StorybookSoundEngine {
       manifest: TtsManifest | null,
       chunk: string,
       onSuccess: () => void,
-      onMissingOrError: () => void
+      onMissingOrError: () => void,
+      onDurationKnown?: (durationMs: number) => void
     ) => {
       const parts = resolveTtsAudioParts(manifest, chunk);
       if (parts && parts.length > 0) {
-        this.playMp3Sequence(parts, this.getSpeechRate(), activeToken, onSuccess, onMissingOrError);
+        this.playMp3Sequence(
+          parts,
+          this.getSpeechRate(),
+          activeToken,
+          onSuccess,
+          onMissingOrError,
+          onDurationKnown
+        );
       } else {
         onMissingOrError();
       }
@@ -1163,24 +1221,56 @@ class StorybookSoundEngine {
           }
         };
 
+        const remainingChunksWait = (fromIndex: number, currentChunkMs: number) => {
+          const tailChars = sourceChunks
+            .slice(fromIndex + 1)
+            .reduce((sum, c) => sum + c.length, 0);
+          const tailGaps =
+            Math.max(0, sourceChunks.length - 1 - fromIndex) * Math.max(220, pauseBetweenMs);
+          return currentChunkMs + (tailChars * 155 + tailGaps) * speedFactor + 1800;
+        };
+
+        if (onDone) {
+          scheduleSafetyTimer(
+            remainingChunksWait(index, Math.max(2800, chunk.length * 165 * speedFactor + 1200))
+          );
+        }
+
         if (ukVoice) {
           // Priority 1: system Ukrainian synthesized voice; fallback to MP3 only on error.
           speakWithBrowserSynthesis(chunk, ukVoice, advance, () => {
             if (!this.settings.speechEnabled || activeToken !== this.speechToken) return;
+            const handleMp3Duration = (durMs: number) => {
+              if (onDone) scheduleSafetyTimer(remainingChunksWait(index, durMs));
+            };
             if (this.ttsManifest || manifest) {
-              playMp3WithManifest(this.ttsManifest ?? manifest, chunk, advance, advance);
+              playMp3WithManifest(
+                this.ttsManifest ?? manifest,
+                chunk,
+                advance,
+                advance,
+                handleMp3Duration
+              );
             } else {
               this.getTtsManifestBriefly().then((loaded) => {
                 if (!this.settings.speechEnabled || activeToken !== this.speechToken) return;
-                playMp3WithManifest(loaded, chunk, advance, advance);
+                playMp3WithManifest(loaded, chunk, advance, advance, handleMp3Duration);
               });
             }
           });
         } else {
           // No Ukrainian system voice available: use pre-recorded Ostap MP3s first, then browser fallback.
-          playMp3WithManifest(manifest, chunk, advance, () => {
-            speakWithBrowserSynthesis(chunk, null, advance);
-          });
+          playMp3WithManifest(
+            manifest,
+            chunk,
+            advance,
+            () => {
+              speakWithBrowserSynthesis(chunk, null, advance);
+            },
+            (durMs) => {
+              if (onDone) scheduleSafetyTimer(remainingChunksWait(index, durMs));
+            }
+          );
         }
       };
 

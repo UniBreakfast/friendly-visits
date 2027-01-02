@@ -12,6 +12,7 @@ import { KnowledgeCollectionScreen } from './components/KnowledgeCollectionScree
 import { MemoriesGallery } from './components/MemoriesGallery';
 import { MemoryTrackerProvider } from './components/MemoryTrackerContext';
 import { MusicLabModal } from './components/MusicLabModal';
+import { MusicRoomScreen } from './components/MusicRoomScreen';
 import { PauseModal } from './components/PauseModal';
 import { PuzzleGameModal } from './components/PuzzleGameModal';
 import { OfflineIndicator } from './components/PWAInstallButton';
@@ -81,7 +82,9 @@ import {
   ProgressImportData,
   applyProgressImportToStorage,
 } from './utils/exportProgress';
+import { loadSavedCompositions } from './game/musicRoom';
 import { musicPreviewEngine } from './utils/musicPreviewSynth';
+import { musicRoomAudio } from './utils/musicRoomAudio';
 import { getSharedAudioContext } from './utils/sharedAudioContext';
 import { soundEngine } from './utils/sound';
 
@@ -130,6 +133,7 @@ export default function App() {
         showAlphabet: resolved.showAlphabet,
         alphabetTab: resolved.alphabetTab,
         showMusicLab: resolved.showMusicLab,
+        showMusicRoom: resolved.showMusicRoom,
         activePuzzle: resolved.activePuzzle,
         standaloneStory: resolved.standaloneStory,
       };
@@ -157,6 +161,7 @@ export default function App() {
       showAlphabet: false,
       alphabetTab: 'letters' as AlphabetTab,
       showMusicLab: false,
+      showMusicRoom: false,
       activePuzzle: hasAutoStart ? null : initialPuzzle,
       standaloneStory: null as AnimalStory | null,
     };
@@ -187,6 +192,10 @@ export default function App() {
   const [showAlphabet, setShowAlphabet] = React.useState(initialBoot.showAlphabet);
   const [alphabetTab, setAlphabetTab] = React.useState<AlphabetTab>(initialBoot.alphabetTab);
   const [showMusicLab, setShowMusicLab] = React.useState(initialBoot.showMusicLab);
+  const [showMusicRoom, setShowMusicRoom] = React.useState(initialBoot.showMusicRoom);
+  const [savedMusicCount, setSavedMusicCount] = React.useState<number>(
+    () => loadSavedCompositions().length
+  );
   const [showGallery, setShowGallery] = React.useState(initialBoot.showGallery);
   const [galleryFilters, setGalleryFilters] = React.useState<GalleryRouteFilters>(
     initialBoot.galleryFilters
@@ -286,6 +295,7 @@ export default function App() {
   const titleMusicBlockedByOverlay =
     showAlphabet ||
     showMusicLab ||
+    showMusicRoom ||
     showAudioSettings ||
     showControlPanel ||
     showColoring ||
@@ -308,6 +318,9 @@ export default function App() {
     }
     if (showMusicLab) {
       return { type: 'music' };
+    }
+    if (showMusicRoom) {
+      return { type: 'music_room' };
     }
     if (showAlphabet) {
       return { type: 'alphabet', tab: alphabetTab };
@@ -343,6 +356,7 @@ export default function App() {
     albumActiveStoryId,
     activePuzzle,
     showMusicLab,
+    showMusicRoom,
     showAlphabet,
     alphabetTab,
     albumFilter,
@@ -560,6 +574,7 @@ export default function App() {
       !showGiftAlbum &&
       !showAlphabet &&
       !showMusicLab &&
+      !showMusicRoom &&
       !showAudioSettings &&
       !showControlPanel &&
       pendingIntroduction
@@ -578,6 +593,7 @@ export default function App() {
     showGiftAlbum,
     showAlphabet,
     showMusicLab,
+    showMusicRoom,
     showAudioSettings,
     showControlPanel,
     pendingIntroduction,
@@ -616,7 +632,9 @@ export default function App() {
     setAlbumActiveStoryId(null);
     setAlbumAuthorId(null);
     setShowAlphabet(false);
+    musicRoomAudio.stopLoop();
     setShowMusicLab(false);
+    setShowMusicRoom(false);
     setActivePuzzle(null);
     setStandaloneStory(null);
     setScreen('title');
@@ -672,6 +690,10 @@ export default function App() {
   useBackHandler(showKnowledge, handleCloseKnowledge);
   useBackHandler(showAlphabet, () => setShowAlphabet(false));
   useBackHandler(showMusicLab, () => setShowMusicLab(false));
+  useBackHandler(showMusicRoom, () => {
+    musicRoomAudio.stopLoop();
+    setShowMusicRoom(false);
+  });
   useBackHandler(activePuzzle !== null, () => {
     setActivePuzzle(null);
     setPuzzleDraftVersion((v) => v + 1);
@@ -690,6 +712,7 @@ export default function App() {
         screen === 'title' &&
         !showAlphabet &&
         !showMusicLab &&
+        !showMusicRoom &&
         !showAudioSettings &&
         !showColoring &&
         !standaloneStory &&
@@ -729,7 +752,7 @@ export default function App() {
           setShowAlphabet(false);
           return;
         }
-        if (showColoring || showKnowledge) {
+        if (showColoring || showKnowledge || showMusicRoom) {
           return;
         }
         if (showGallery && !activeMission) {
@@ -754,6 +777,7 @@ export default function App() {
     showKnowledge,
     showAlphabet,
     showMusicLab,
+    showMusicRoom,
     showAudioSettings,
     showControlPanel,
     showGiftAlbum,
@@ -1138,6 +1162,14 @@ export default function App() {
                 setShowGallery(true);
               }}
               onOpenKnowledge={handleOpenKnowledge}
+              onOpenMusicRoom={() => {
+                soundEngine.clearSpeechQueue();
+                musicPreviewEngine.stop(0.18);
+                soundEngine.playPageFlip();
+                setSavedMusicCount(loadSavedCompositions().length);
+                setShowMusicRoom(true);
+              }}
+              savedMusicCount={savedMusicCount}
             />
           )}
         </div>
@@ -1223,6 +1255,16 @@ export default function App() {
 
       {showMusicLab && (
         <MusicLabModal onClose={() => setShowMusicLab(false)} />
+      )}
+
+      {showMusicRoom && (
+        <MusicRoomScreen
+          onClose={() => {
+            musicRoomAudio.stopLoop();
+            setShowMusicRoom(false);
+          }}
+          onSavedCountChange={setSavedMusicCount}
+        />
       )}
 
       {activePuzzle && activePuzzleMemory && (

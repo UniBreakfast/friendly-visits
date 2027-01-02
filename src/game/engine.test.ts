@@ -23,6 +23,7 @@ import {
 } from './data';
 import { prepareSpeechText, spokenLetterLabel, spokenNumberLabel } from '../utils/sound';
 import {
+  STORY_WORD_FAMILIES,
   buildStorySearchTask,
   getAvailableStoryTaskKinds,
   tokenizeStoryParagraph,
@@ -56,6 +57,21 @@ import {
   parseAppRoute,
   resolveInitialRoute,
 } from '../utils/appRoutes';
+import {
+  ALL_MUSIC_ROOM_PRESETS,
+  MAX_STEPS,
+  MUSIC_ROOM_LONG_PRESETS,
+  MUSIC_ROOM_PRESETS,
+  ROOM_INSTRUMENT_MAP,
+  ROOM_SCALES,
+  buildScaleNotes,
+  cloneComposition,
+  noteToFreq,
+  noteToSolfegeUk,
+  randomizeComposition,
+  setStepNote,
+  toggleStepNote,
+} from './musicRoom';
 import {
   clearAllPuzzleDrafts,
   clearPuzzleDraft,
@@ -2506,6 +2522,76 @@ test('Ostap TTS manifest and catalog stay complete and normalizeTtsKey strips st
       for (const chunk of evaluateFairShare(ch, createFairShareState(ch.totalCount)).spokenChunks) {
         assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing B3 TTS incomplete chunk: ${chunk}`);
       }
+    }
+  }
+
+  // A5 vowel_consonant prompts and feedback chunks
+  for (const mode of ['letter', 'word'] as const) {
+    const ch = createVowelConsonantChallenge(() => 0.2, {
+      mode,
+      cardCount: 4,
+      showColorHint: true,
+    });
+    assert.ok(resolveTtsAudioUrl(manifest, ch.spokenPrompt), `Missing A5 TTS prompt: ${ch.spokenPrompt}`);
+    let sorted: string[] = [];
+    for (const card of ch.cards) {
+      const wrongRes = evaluateVowelConsonantPlacement(
+        ch,
+        card.id,
+        card.kind === 'vowel' ? 'consonant' : 'vowel',
+        sorted
+      );
+      for (const chunk of wrongRes.spokenChunks) {
+        assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing A5 wrong TTS chunk: ${chunk}`);
+      }
+      const rightRes = evaluateVowelConsonantPlacement(ch, card.id, card.kind, sorted);
+      sorted = rightRes.nextSortedIds;
+      for (const chunk of rightRes.spokenChunks) {
+        assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing A5 right TTS chunk: ${chunk}`);
+      }
+    }
+  }
+
+  // B4 add_subtract prompts and feedback chunks
+  for (const operation of ['add', 'sub'] as const) {
+    for (let maxResult = 3; maxResult <= 10; maxResult++) {
+      const ch = createAddSubtractChallenge(() => 0.5, {
+        operation,
+        maxResult,
+        showEquation: true,
+        choiceCount: 4,
+      });
+      assert.ok(resolveTtsAudioUrl(manifest, ch.spokenPrompt), `Missing B4 TTS prompt: ${ch.spokenPrompt}`);
+      for (const chunk of evaluateAddSubtractChoice(ch, ch.answer).spokenChunks) {
+        assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing B4 right TTS chunk: ${chunk}`);
+      }
+      const wrong = ch.choices.find((n) => n !== ch.answer) ?? ch.answer + 1;
+      for (const chunk of evaluateAddSubtractChoice(ch, wrong).spokenChunks) {
+        assert.ok(resolveTtsAudioUrl(manifest, chunk), `Missing B4 wrong TTS chunk: ${chunk}`);
+      }
+    }
+  }
+
+  // V1 odd_one_out prompts and all category explanations
+  const knownWords = new Set<string>();
+  for (const info of UKRAINIAN_ALPHABET) {
+    for (const v of getLetterVariants(info)) {
+      if (v.imageUrl) knownWords.add(v.word);
+    }
+  }
+  assert.ok(
+    resolveTtsAudioUrl(manifest, 'Що тут зайве? Знайди картинку, яка не підходить до інших!'),
+    'Missing V1 TTS prompt'
+  );
+  assert.ok(
+    resolveTtsAudioUrl(manifest, 'Ця картинка підходить до інших!'),
+    'Missing V1 wrong TTS chunk'
+  );
+  for (const cat of ODD_ONE_OUT_CATEGORIES) {
+    for (const w of cat.intruderWords) {
+      if (!knownWords.has(w)) continue;
+      const expl = cat.explanationFor(w);
+      assert.ok(resolveTtsAudioUrl(manifest, expl), `Missing V1 TTS explanation: ${expl}`);
     }
   }
 
@@ -5162,4 +5248,161 @@ test('foreignNodeCleanup preserves #root, app-owned portals, and same-origin scr
   }
 });
 
+test('prepareSpeechText stresses final "и" in "склади" and "веселий" story family matches inflected forms', () => {
+  assert.equal(prepareSpeechText('Порахуй склади!'), 'Порахуй склади\u0301!');
+  assert.equal(prepareSpeechText('Склади слово з літер!'), 'Склади\u0301 слово з літер!');
+  assert.equal(prepareSpeechText('склади'), 'склади\u0301');
 
+  const veselyi = STORY_WORD_FAMILIES.find((f) => f.id === 'kolysk');
+  assert.ok(veselyi, 'Expected kolysk (веселий) word family');
+  for (const word of ['веселий', 'веселим', 'веселими', 'веселих', 'веселу', 'веселою', 'веселій']) {
+    assert.ok(veselyi.pattern.test(word), `Expected "веселий" family to match "${word}"`);
+  }
+  assert.equal(veselyi.pattern.test('веселка'), false);
+  assert.equal(veselyi.pattern.test('веселковою'), false);
+});
+
+test('A7 readMatch and A9 hearLetter never pair generic "Ягода" with specific berries', () => {
+  const specificBerries = new Set(['Суниці', 'Малинка', 'Вишенька', 'Журавлина', 'Ожина', 'Чорниця']);
+  let seed = 1234567;
+  const rng = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  let sawGenericBerry = false;
+
+  for (let i = 0; i < 400; i++) {
+    const hl = createHearLetterChallenge(rng, { mode: 'word', choiceCount: 6, pool: 'all' });
+    const hlTarget = hl.targetWord ?? '';
+    if (hlTarget === 'Ягода') {
+      sawGenericBerry = true;
+      for (const opt of hl.options) {
+        if (!opt.isTarget) {
+          assert.equal(specificBerries.has(opt.label), false, `A9 paired Ягода with ${opt.label}`);
+        }
+      }
+    } else if (specificBerries.has(hlTarget)) {
+      for (const opt of hl.options) {
+        if (!opt.isTarget) {
+          assert.notEqual(opt.label, 'Ягода', `A9 paired ${hlTarget} with Ягода`);
+        }
+      }
+    }
+
+    const rm = createReadMatchChallenge(rng, {
+      maxWordLength: 10,
+      choiceCount: 6,
+      allowHintAudio: true,
+      showSyllableSplit: false,
+    });
+    if (rm.targetWord === 'Ягода') {
+      sawGenericBerry = true;
+      for (const opt of rm.options) {
+        if (!opt.isTarget) {
+          assert.equal(specificBerries.has(opt.word), false, `A7 paired Ягода with ${opt.word}`);
+        }
+      }
+    } else if (specificBerries.has(rm.targetWord)) {
+      for (const opt of rm.options) {
+        if (!opt.isTarget) {
+          assert.notEqual(opt.word, 'Ягода', `A7 paired ${rm.targetWord} with Ягода`);
+        }
+      }
+    }
+  }
+  assert.ok(sawGenericBerry, 'Expected to sample target word "Ягода" during stress test');
+});
+
+test('generateCirclePuzzleLayout handles sparse and dense counts with full coverage and valid seams', () => {
+  for (const pieces of [4, 9, 20, 36]) {
+    const layout = generateCirclePuzzleLayout(640, 480, pieces, `circle-grid-${pieces}`);
+    const totalArea = layout.pieces.reduce((sum, p) => sum + p.areaRatio, 0);
+    assert.ok(Math.abs(totalArea - 1) < 0.001, `pieces=${pieces} area=${totalArea}`);
+    assert.ok(layout.pieces.length >= 2, `pieces=${pieces} got ${layout.pieces.length}`);
+    assert.ok(layout.seamPaths.length > 0, `pieces=${pieces} missing seams`);
+  }
+});
+
+test('Music Room presets, scale helpers, step editing, randomizer, and /music-room route work cleanly', () => {
+  assert.ok(MUSIC_ROOM_PRESETS.length >= 10);
+  assert.equal(MUSIC_ROOM_LONG_PRESETS.length, 8);
+  assert.equal(ALL_MUSIC_ROOM_PRESETS.length, MUSIC_ROOM_PRESETS.length + MUSIC_ROOM_LONG_PRESETS.length);
+  const presetIds = new Set<string>();
+  const validScaleIds = new Set(ROOM_SCALES.map((sc) => sc.id));
+  for (const preset of ALL_MUSIC_ROOM_PRESETS) {
+    assert.ok(!presetIds.has(preset.id), `Duplicate preset id ${preset.id}`);
+    presetIds.add(preset.id);
+    assert.ok(preset.bpm >= 60 && preset.bpm <= 160, `BPM out of range for ${preset.id}`);
+    assert.ok(preset.stepCount >= 8 && preset.stepCount <= MAX_STEPS, `Invalid stepCount for ${preset.id}`);
+    assert.ok(validScaleIds.has(preset.scaleId), `Unknown scaleId ${preset.scaleId} for ${preset.id}`);
+    if (preset.group === 'long') {
+      assert.ok(preset.stepCount >= 64, `Expected long preset ${preset.id} to have >=64 steps`);
+    }
+    assert.ok(preset.tracks.length >= 1);
+    for (const track of preset.tracks) {
+      assert.ok(track.instrument in ROOM_INSTRUMENT_MAP, `Unknown instrument ${track.instrument}`);
+      assert.equal(track.steps.length, MAX_STEPS);
+      for (const cell of track.steps) {
+        for (const note of cell) {
+          const freq = noteToFreq(note);
+          assert.ok(Number.isFinite(freq) && freq > 40 && freq < 5000, `Bad freq for ${note} in ${preset.id}`);
+        }
+      }
+    }
+  }
+  // Confirm 3/4 waltz metadata on hearth & attic
+  const hearth = MUSIC_ROOM_LONG_PRESETS.find((p) => p.sourceSampleId === 'puzzle_ambient_hearth')!;
+  assert.equal(hearth.stepsPerBar, 6);
+  assert.equal(hearth.stepCount, 72);
+  const attic = MUSIC_ROOM_LONG_PRESETS.find((p) => p.sourceSampleId === 'puzzle_ambient_sims_attic')!;
+  assert.equal(attic.stepsPerBar, 6);
+  assert.equal(attic.stepCount, 96);
+
+  assert.equal(noteToSolfegeUk('C5'), 'До');
+  assert.equal(noteToSolfegeUk('F#4'), 'Фа♯');
+  assert.equal(noteToSolfegeUk('Bb3'), 'Сі♭');
+  assert.deepEqual(buildScaleNotes('pentatonic', 4, 5), ['C4', 'D4', 'E4', 'G4', 'A4']);
+
+  // toggleStepNote & setStepNote
+  const empty = Array.from({ length: MAX_STEPS }, () => [] as string[]);
+  const added = toggleStepNote(empty, 0, 'E5', 'toggle_cell');
+  assert.deepEqual(added[0], ['E5']);
+  assert.deepEqual(toggleStepNote(added, 0, 'E5', 'toggle_cell')[0], []);
+  const chord = toggleStepNote(added, 0, 'G5', 'toggle_note');
+  assert.deepEqual(chord[0], ['E5', 'G5']);
+  assert.deepEqual(toggleStepNote(chord, 0, 'E5', 'toggle_note')[0], ['G5']);
+  const stamped = setStepNote(empty, 2, 'C4');
+  assert.deepEqual(stamped[2], ['C4']);
+  assert.deepEqual(setStepNote(stamped, 2, 'C4')[2], ['C4']);
+
+  // randomizeComposition preserves tracks and keeps melodic notes in scale
+  const base = cloneComposition(MUSIC_ROOM_PRESETS[0]);
+  let s = 424242;
+  const rng = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const randomized = randomizeComposition(base, rng);
+  assert.equal(randomized.tracks.length, base.tracks.length);
+  const scale = ROOM_SCALES.find((sc) => sc.id === base.scaleId)!;
+  const allowedPcs = new Set(scale.pitchClasses);
+  for (const track of randomized.tracks) {
+    assert.equal(track.steps.length, MAX_STEPS);
+    if (!ROOM_INSTRUMENT_MAP[track.instrument].percussive) {
+      for (const cell of track.steps) {
+        for (const note of cell) {
+          const pc = note.replace(/-?\d$/, '');
+          assert.ok(allowedPcs.has(pc), `Note ${note} not in scale ${base.scaleId}`);
+        }
+      }
+    }
+  }
+
+  // Deep link routing for /music-room
+  assert.deepEqual(parseAppRoute('/music-room'), { type: 'music_room' });
+  assert.equal(formatAppRoute({ type: 'music_room' }), '/music-room');
+  const progress = createInitialProgress('toddler', () => 0.42);
+  const resolved = resolveInitialRoute({ type: 'music_room' }, progress, null);
+  assert.equal(resolved.showMusicRoom, true);
+  assert.equal(resolved.didFallback, false);
+});
