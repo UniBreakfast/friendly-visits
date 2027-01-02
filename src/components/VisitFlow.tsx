@@ -27,6 +27,7 @@ import {
   CompareChoice,
   FairShareState,
   createFairShareState,
+  evaluateAddSubtractChoice,
   evaluateCompareChoice,
   evaluateFairShare,
   evaluateMissingNumberChoice,
@@ -34,14 +35,17 @@ import {
   returnOnePlateTreatToTable,
 } from '../game/mathTasks';
 import {
+  SoundKind,
   evaluateHearLetterChoice,
   evaluateLetterCasePairMatch,
   evaluateLetterCaseSingle,
   evaluateMissingLetterChoice,
   evaluateReadMatchChoice,
   evaluateSyllableCountAnswer,
+  evaluateVowelConsonantPlacement,
   evaluateWordAnagramTap,
 } from '../game/literacyTasks';
+import { evaluateOddOneOutChoice } from '../game/logicTasks';
 import { loadVisitDraft, saveVisitDraft } from '../game/sessionStorage';
 import {
   ANIMAL_STORIES,
@@ -56,15 +60,22 @@ import { BalancedChoiceGrid } from './ChoiceLayout';
 import { useLongPressZoom } from './ImageZoomModal';
 import { AlphabetIllustration, AnimalPortrait, CottageWelcomeScene, TreatSvg } from './StoryIcons';
 import { StoryNarratorModal, StoryReaderModal } from './StoryReaderModal';
-import { CompareStage, FairShareStage, MissingNumberStage } from './MathTaskStages';
+import {
+  AddSubtractStage,
+  CompareStage,
+  FairShareStage,
+  MissingNumberStage,
+} from './MathTaskStages';
 import {
   HearLetterStage,
   LetterCaseStage,
   MissingLetterStage,
   ReadMatchStage,
   SyllableCountStage,
+  VowelConsonantStage,
   WordAnagramStage,
 } from './LiteracyTaskStages';
+import { OddOneOutStage } from './LogicTaskStages';
 
 interface VisitFlowProps {
   mission: VisitMission;
@@ -85,12 +96,15 @@ type VisitStep =
   | 'compare'
   | 'missing_number'
   | 'fair_share'
+  | 'add_subtract'
   | 'missing_letter'
   | 'letter_case'
   | 'hear_letter'
+  | 'vowel_consonant'
   | 'syllable_count'
   | 'word_anagram'
   | 'read_match'
+  | 'odd_one_out'
   | 'host_prep'
   | 'syllables'
   | 'knock_door'
@@ -252,6 +266,15 @@ export function VisitFlow({
   const [literacyTaskDone, setLiteracyTaskDone] = React.useState<boolean>(
     () => initialDraft?.literacyTaskDone ?? false
   );
+  const [logicTaskDone, setLogicTaskDone] = React.useState<boolean>(
+    () => initialDraft?.logicTaskDone ?? false
+  );
+  const [sortedVowelConsonantIds, setSortedVowelConsonantIds] = React.useState<string[]>(
+    () => initialDraft?.sortedVowelConsonantIds ?? []
+  );
+  const [selectedVowelConsonantId, setSelectedVowelConsonantId] = React.useState<string | null>(
+    null
+  );
   const [syllableCountClaps, setSyllableCountClaps] = React.useState<number>(
     () => initialDraft?.syllableCountClaps ?? 0
   );
@@ -406,17 +429,22 @@ export function VisitFlow({
   const activeMissingNumberChallenge =
     activeSlot?.missingNumberChallenge ?? mission.missingNumberChallenge;
   const activeFairShareChallenge = activeSlot?.fairShareChallenge ?? mission.fairShareChallenge;
+  const activeAddSubtractChallenge =
+    activeSlot?.addSubtractChallenge ?? mission.addSubtractChallenge;
   const activeMissingLetterChallenge =
     activeSlot?.missingLetterChallenge ?? mission.missingLetterChallenge;
   const activeLetterCaseChallenge =
     activeSlot?.letterCaseChallenge ?? mission.letterCaseChallenge;
   const activeHearLetterChallenge =
     activeSlot?.hearLetterChallenge ?? mission.hearLetterChallenge;
+  const activeVowelConsonantChallenge =
+    activeSlot?.vowelConsonantChallenge ?? mission.vowelConsonantChallenge;
   const activeSyllableCountChallenge =
     activeSlot?.syllableCountChallenge ?? mission.syllableCountChallenge;
   const activeWordAnagramChallenge =
     activeSlot?.wordAnagramChallenge ?? mission.wordAnagramChallenge;
   const activeReadMatchChallenge = activeSlot?.readMatchChallenge ?? mission.readMatchChallenge;
+  const activeOddOneOutChallenge = activeSlot?.oddOneOutChallenge ?? mission.oddOneOutChallenge;
   const activeHostPrep = activeSlot?.hostPrep ?? mission.hostPrep;
   const activeSyllableChallenge = activeSlot?.syllableChallenge ?? mission.syllableChallenge;
 
@@ -428,18 +456,24 @@ export function VisitFlow({
     mission.mathTaskType === 'missing_number' && Boolean(mission.missingNumberChallenge);
   const hasFairShareStep =
     mission.mathTaskType === 'fair_share' && Boolean(mission.fairShareChallenge);
+  const hasAddSubtractStep =
+    mission.mathTaskType === 'add_subtract' && Boolean(mission.addSubtractChallenge);
   const hasMissingLetterStep =
     mission.literacyTaskType === 'missing_letter' && Boolean(mission.missingLetterChallenge);
   const hasLetterCaseStep =
     mission.literacyTaskType === 'letter_case' && Boolean(mission.letterCaseChallenge);
   const hasHearLetterStep =
     mission.literacyTaskType === 'hear_letter' && Boolean(mission.hearLetterChallenge);
+  const hasVowelConsonantStep =
+    mission.literacyTaskType === 'vowel_consonant' && Boolean(mission.vowelConsonantChallenge);
   const hasSyllableCountStep =
     mission.literacyTaskType === 'syllable_count' && Boolean(mission.syllableCountChallenge);
   const hasWordAnagramStep =
     mission.literacyTaskType === 'word_anagram' && Boolean(mission.wordAnagramChallenge);
   const hasReadMatchStep =
     mission.literacyTaskType === 'read_match' && Boolean(mission.readMatchChallenge);
+  const hasOddOneOutStep =
+    mission.logicTaskType === 'odd_one_out' && Boolean(mission.oddOneOutChallenge);
   const hasSyllablesStep =
     mission.explorerStep4Type === 'syllables' && mission.syllableChallenge !== null;
   const hasHostPrepStep =
@@ -470,20 +504,25 @@ export function VisitFlow({
         ? (['missing_number'] as VisitStep[])
         : hasFairShareStep
           ? (['fair_share'] as VisitStep[])
-          : []),
+          : hasAddSubtractStep
+            ? (['add_subtract'] as VisitStep[])
+            : []),
     ...(hasMissingLetterStep
       ? (['missing_letter'] as VisitStep[])
       : hasLetterCaseStep
         ? (['letter_case'] as VisitStep[])
         : hasHearLetterStep
           ? (['hear_letter'] as VisitStep[])
-          : hasSyllableCountStep
-            ? (['syllable_count'] as VisitStep[])
-            : hasWordAnagramStep
-              ? (['word_anagram'] as VisitStep[])
-              : hasReadMatchStep
-                ? (['read_match'] as VisitStep[])
-                : []),
+          : hasVowelConsonantStep
+            ? (['vowel_consonant'] as VisitStep[])
+            : hasSyllableCountStep
+              ? (['syllable_count'] as VisitStep[])
+              : hasWordAnagramStep
+                ? (['word_anagram'] as VisitStep[])
+                : hasReadMatchStep
+                  ? (['read_match'] as VisitStep[])
+                  : []),
+    ...(hasOddOneOutStep ? (['odd_one_out'] as VisitStep[]) : []),
     ...(hasSyllablesStep
       ? (['syllables'] as VisitStep[])
       : hasHostPrepStep
@@ -569,6 +608,10 @@ export function VisitFlow({
       setLetterChallengeDone(savedDraft.letterChallengeDone);
       setPackCountDone(false);
       setMathTaskDone(savedDraft.mathTaskDone === true);
+      setLiteracyTaskDone(savedDraft.literacyTaskDone === true);
+      setLogicTaskDone(savedDraft.logicTaskDone === true);
+      setSortedVowelConsonantIds(savedDraft.sortedVowelConsonantIds ?? []);
+      setSelectedVowelConsonantId(null);
       setFairShareState(
         savedDraft.fairShareState &&
           restoredFairShareTotal > 0 &&
@@ -622,6 +665,9 @@ export function VisitFlow({
     setMathTaskDone(false);
     setFairShareState(createFairShareState(freshFairShareTotal));
     setLiteracyTaskDone(false);
+    setLogicTaskDone(false);
+    setSortedVowelConsonantIds([]);
+    setSelectedVowelConsonantId(null);
     setSyllableCountClaps(0);
     setPlacedAnagramIds([]);
     setHostPrepIds([]);
@@ -675,6 +721,8 @@ export function VisitFlow({
       mathTaskDone,
       fairShareState,
       literacyTaskDone,
+      logicTaskDone,
+      sortedVowelConsonantIds,
       syllableCountClaps,
       placedAnagramIds,
       hostPrepIds,
@@ -698,6 +746,8 @@ export function VisitFlow({
     mathTaskDone,
     fairShareState,
     literacyTaskDone,
+    logicTaskDone,
+    sortedVowelConsonantIds,
     syllableCountClaps,
     placedAnagramIds,
     hostPrepIds,
@@ -722,7 +772,7 @@ export function VisitFlow({
     } else if (slot.kind === 'pack_count') {
       setPackCountDone(false);
       setPackingTray(createPackingTrayState(mission.trayTotalCount));
-    } else if (slot.kind === 'compare' || slot.kind === 'missing_number') {
+    } else if (slot.kind === 'compare' || slot.kind === 'missing_number' || slot.kind === 'add_subtract') {
       setMathTaskDone(false);
     } else if (slot.kind === 'fair_share') {
       setMathTaskDone(false);
@@ -735,6 +785,10 @@ export function VisitFlow({
       setSelectedLeftCaseId(slot.letterCaseChallenge?.pairs[0]?.id ?? null);
     } else if (slot.kind === 'hear_letter') {
       setLiteracyTaskDone(false);
+    } else if (slot.kind === 'vowel_consonant') {
+      setLiteracyTaskDone(false);
+      setSortedVowelConsonantIds([]);
+      setSelectedVowelConsonantId(slot.vowelConsonantChallenge?.cards[0]?.id ?? null);
     } else if (slot.kind === 'syllable_count') {
       setLiteracyTaskDone(false);
       setSyllableCountClaps(0);
@@ -743,6 +797,8 @@ export function VisitFlow({
       setPlacedAnagramIds([]);
     } else if (slot.kind === 'read_match') {
       setLiteracyTaskDone(false);
+    } else if (slot.kind === 'odd_one_out') {
+      setLogicTaskDone(false);
     } else if (slot.kind === 'host_prep') {
       setHostPrepIds([]);
       setHostPrepDone(false);
@@ -763,12 +819,15 @@ export function VisitFlow({
     const compareCh = slot?.compareChallenge ?? mission.compareChallenge;
     const missingCh = slot?.missingNumberChallenge ?? mission.missingNumberChallenge;
     const fairCh = slot?.fairShareChallenge ?? mission.fairShareChallenge;
+    const addSubCh = slot?.addSubtractChallenge ?? mission.addSubtractChallenge;
     const missLetCh = slot?.missingLetterChallenge ?? mission.missingLetterChallenge;
     const letCaseCh = slot?.letterCaseChallenge ?? mission.letterCaseChallenge;
     const hearLetCh = slot?.hearLetterChallenge ?? mission.hearLetterChallenge;
+    const vcCh = slot?.vowelConsonantChallenge ?? mission.vowelConsonantChallenge;
     const sylCountCh = slot?.syllableCountChallenge ?? mission.syllableCountChallenge;
     const anagramCh = slot?.wordAnagramChallenge ?? mission.wordAnagramChallenge;
     const readMatchCh = slot?.readMatchChallenge ?? mission.readMatchChallenge;
+    const oddOneOutCh = slot?.oddOneOutChallenge ?? mission.oddOneOutChallenge;
     const sylCh = slot?.syllableChallenge ?? mission.syllableChallenge;
     const hpCh = slot?.hostPrep ?? mission.hostPrep;
 
@@ -822,6 +881,11 @@ export function VisitFlow({
       soundEngine.speakUk([fairCh.spokenPrompt], speechDelayMs);
       return;
     }
+    if (target === 'add_subtract' && addSubCh) {
+      setStep('add_subtract');
+      soundEngine.speakUk([addSubCh.spokenPrompt], speechDelayMs);
+      return;
+    }
     if (target === 'missing_letter' && missLetCh) {
       setStep('missing_letter');
       soundEngine.speakUk([missLetCh.spokenPrompt, missLetCh.word], speechDelayMs);
@@ -841,6 +905,12 @@ export function VisitFlow({
       soundEngine.speakUk([hearLetCh.spokenPrompt, hearLetCh.spokenAudioLabel], speechDelayMs);
       return;
     }
+    if (target === 'vowel_consonant' && vcCh) {
+      setStep('vowel_consonant');
+      setSelectedVowelConsonantId(vcCh.cards[0]?.id ?? null);
+      soundEngine.speakUk([vcCh.spokenPrompt], speechDelayMs);
+      return;
+    }
     if (target === 'syllable_count' && sylCountCh) {
       setStep('syllable_count');
       soundEngine.speakUk([sylCountCh.spokenPrompt, sylCountCh.word], speechDelayMs);
@@ -855,6 +925,11 @@ export function VisitFlow({
       setStep('read_match');
       // Never auto-play the target word on A7 so the child reads it independently!
       soundEngine.speakUk([readMatchCh.spokenPrompt], speechDelayMs);
+      return;
+    }
+    if (target === 'odd_one_out' && oddOneOutCh) {
+      setStep('odd_one_out');
+      soundEngine.speakUk([oddOneOutCh.spokenPrompt], speechDelayMs);
       return;
     }
     if (target === 'syllables' && sylCh) {
@@ -1666,18 +1741,141 @@ export function VisitFlow({
     }
   };
 
+  const handleAddSubtractChoose = (num: number) => {
+    if (!activeAddSubtractChallenge || mathTaskDone) return;
+    const res = evaluateAddSubtractChoice(activeAddSubtractChallenge, num);
+    if (res.correct) {
+      setMathTaskDone(true);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Задачку розв’язано!',
+          cueVolume: 0.62,
+          minDelayMs: 950,
+        },
+        () => {
+          advanceFromCurrentStage('add_subtract');
+        }
+      );
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(`addsub-${num}`);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
+  const handleVowelConsonantSelect = (cardId: string) => {
+    if (literacyTaskDone || sortedVowelConsonantIds.includes(cardId)) return;
+    setSelectedVowelConsonantId(cardId);
+    setFeedback('');
+  };
+
+  const handleVowelConsonantBasket = (basket: SoundKind) => {
+    if (!activeVowelConsonantChallenge || literacyTaskDone) return;
+    const unsorted = activeVowelConsonantChallenge.cards.filter(
+      (c) => !sortedVowelConsonantIds.includes(c.id)
+    );
+    const activeCard =
+      unsorted.find((c) => c.id === selectedVowelConsonantId) ?? unsorted[0] ?? null;
+    if (!activeCard) return;
+
+    const res = evaluateVowelConsonantPlacement(
+      activeVowelConsonantChallenge,
+      activeCard.id,
+      basket,
+      sortedVowelConsonantIds
+    );
+    if (res.correct) {
+      setSortedVowelConsonantIds(res.nextSortedIds);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      const nextUnsorted = activeVowelConsonantChallenge.cards.filter(
+        (c) => !res.nextSortedIds.includes(c.id)
+      );
+      setSelectedVowelConsonantId(nextUnsorted[0]?.id ?? null);
+      if (res.allDone) {
+        setLiteracyTaskDone(true);
+        playSuccessAndTransition(
+          {
+            speechChunks: res.spokenChunks,
+            cueSlot: 'visit_step4',
+            cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+            cueLabel: 'Звуки розкладено!',
+            cueVolume: 0.62,
+            minDelayMs: 950,
+          },
+          () => {
+            advanceFromCurrentStage('vowel_consonant');
+          }
+        );
+      } else {
+        soundEngine.playCountNote(res.nextSortedIds.length);
+      }
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(`vc-basket-${basket}`);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
+  const handleOddOneOutChoose = (cardId: string) => {
+    if (!activeOddOneOutChallenge || logicTaskDone) return;
+    const res = evaluateOddOneOutChoice(activeOddOneOutChallenge, cardId);
+    if (res.correct) {
+      setLogicTaskDone(true);
+      setFeedbackTone('good');
+      setFeedback(res.message);
+      playSuccessAndTransition(
+        {
+          speechChunks: res.spokenChunks,
+          cueSlot: 'visit_step4',
+          cueIds: ['guitar_marimba_trip', 'forest_puzzle_think', 'kalimba_meadow'],
+          cueLabel: 'Зайве знайдено!',
+          cueVolume: 0.62,
+          minDelayMs: 1100,
+        },
+        () => {
+          advanceFromCurrentStage('odd_one_out');
+        }
+      );
+    } else {
+      setMistakesCount((prev) => prev + 1);
+      soundEngine.playSoftHint();
+      soundEngine.speakUk(res.spokenChunks);
+      setFeedbackTone('hint');
+      setFeedback(res.message);
+      setWiggleKey(cardId);
+      setTimeout(() => setWiggleKey(null), 400);
+    }
+  };
+
   const STAGE_LABELS: Record<VisitStageKind, string> = {
     pack_letter: 'Літера',
     pack_count: 'Лічба',
     compare: 'Порівняй',
     missing_number: 'Сусіди',
     fair_share: 'Поділи',
+    add_subtract: 'Задачка',
     missing_letter: 'Пропуск',
     letter_case: 'Пара',
     hear_letter: 'На слух',
+    vowel_consonant: 'Звуки',
     syllable_count: 'Склади №',
     word_anagram: 'Анаграма',
     read_match: 'Читання',
+    odd_one_out: 'Зайве',
     host_prep: 'Стіл',
     syllables: 'Склади',
     knock_door: 'У гості',
@@ -1706,20 +1904,27 @@ export function VisitFlow({
             ? [{ key: 'missing_number', label: 'Сусіди', isActive: step === 'missing_number' }]
             : hasFairShareStep
               ? [{ key: 'fair_share', label: 'Поділи', isActive: step === 'fair_share' }]
-              : []),
+              : hasAddSubtractStep
+                ? [{ key: 'add_subtract', label: 'Задачка', isActive: step === 'add_subtract' }]
+                : []),
         ...(hasMissingLetterStep
           ? [{ key: 'missing_letter', label: 'Пропуск', isActive: step === 'missing_letter' }]
           : hasLetterCaseStep
             ? [{ key: 'letter_case', label: 'Пара', isActive: step === 'letter_case' }]
             : hasHearLetterStep
               ? [{ key: 'hear_letter', label: 'На слух', isActive: step === 'hear_letter' }]
-              : hasSyllableCountStep
-                ? [{ key: 'syllable_count', label: 'Склади №', isActive: step === 'syllable_count' }]
-                : hasWordAnagramStep
-                  ? [{ key: 'word_anagram', label: 'Анаграма', isActive: step === 'word_anagram' }]
-                  : hasReadMatchStep
-                    ? [{ key: 'read_match', label: 'Читання', isActive: step === 'read_match' }]
-                    : []),
+              : hasVowelConsonantStep
+                ? [{ key: 'vowel_consonant', label: 'Звуки', isActive: step === 'vowel_consonant' }]
+                : hasSyllableCountStep
+                  ? [{ key: 'syllable_count', label: 'Склади №', isActive: step === 'syllable_count' }]
+                  : hasWordAnagramStep
+                    ? [{ key: 'word_anagram', label: 'Анаграма', isActive: step === 'word_anagram' }]
+                    : hasReadMatchStep
+                      ? [{ key: 'read_match', label: 'Читання', isActive: step === 'read_match' }]
+                      : []),
+        ...(hasOddOneOutStep
+          ? [{ key: 'odd_one_out', label: 'Зайве', isActive: step === 'odd_one_out' }]
+          : []),
         ...(hasSyllablesStep
           ? [{ key: 'syllables', label: 'Склади', isActive: step === 'syllables' }]
           : hasHostPrepStep
@@ -2224,6 +2429,24 @@ export function VisitFlow({
         />
       )}
 
+      {/* B4: ADD & SUBTRACT ON TREATS */}
+      {step === 'add_subtract' && activeAddSubtractChallenge && (
+        <AddSubtractStage
+          guestAnimal={guest}
+          challenge={activeAddSubtractChallenge}
+          done={mathTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onChoose={handleAddSubtractChoose}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('add_subtract');
+            }
+          }}
+        />
+      )}
+
       {/* A1: MISSING LETTER */}
       {step === 'missing_letter' && activeMissingLetterChallenge && (
         <MissingLetterStage
@@ -2281,6 +2504,26 @@ export function VisitFlow({
         />
       )}
 
+      {/* A5: VOWELS & CONSONANTS */}
+      {step === 'vowel_consonant' && activeVowelConsonantChallenge && (
+        <VowelConsonantStage
+          challenge={activeVowelConsonantChallenge}
+          sortedIds={sortedVowelConsonantIds}
+          selectedCardId={selectedVowelConsonantId}
+          done={literacyTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onSelectCard={handleVowelConsonantSelect}
+          onChooseBasket={handleVowelConsonantBasket}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('vowel_consonant');
+            }
+          }}
+        />
+      )}
+
       {/* A3: COUNT SYLLABLES */}
       {step === 'syllable_count' && activeSyllableCountChallenge && (
         <SyllableCountStage
@@ -2332,6 +2575,23 @@ export function VisitFlow({
           onNext={() => {
             if (!skipPendingTransition()) {
               advanceFromCurrentStage('read_match');
+            }
+          }}
+        />
+      )}
+
+      {/* V1: ODD ONE OUT */}
+      {step === 'odd_one_out' && activeOddOneOutChallenge && (
+        <OddOneOutStage
+          challenge={activeOddOneOutChallenge}
+          done={logicTaskDone}
+          feedback={feedback}
+          feedbackTone={feedbackTone}
+          wiggleKey={wiggleKey}
+          onChooseCard={handleOddOneOutChoose}
+          onNext={() => {
+            if (!skipPendingTransition()) {
+              advanceFromCurrentStage('odd_one_out');
             }
           }}
         />

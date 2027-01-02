@@ -78,12 +78,12 @@ define(['./workbox-5d155c7a'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.6jiov19eb68"
+    "revision": "0.vkdgu0r3vn8"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
     allowlist: [/^\/$/],
-    denylist: [/^\/api\//]
+    denylist: [/^\/api\//, /\.(?:png|jpe?g|webp|svg|ico|gif)$/i]
   }));
   workbox.registerRoute(/\/src\/assets\/.*\.(?:jpg|jpeg|png|webp|svg)$/i, new workbox.CacheFirst({
     "cacheName": "storybook-images-cache",

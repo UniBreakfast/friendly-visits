@@ -134,6 +134,7 @@ export function IntroductionModal({
         data-intro-kind="recommendation"
         data-intro-variant={variant}
         data-intro-pair={event.pairKey}
+        data-app-owned="true"
         className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[#2C1E16]/55 backdrop-blur-[2px] overflow-y-auto"
         onClick={(e) => {
           if (e.target === e.currentTarget) handleClose();
@@ -224,6 +225,7 @@ export function IntroductionModal({
       data-testid="introduction-modal"
       data-intro-kind={event.kind}
       data-intro-pair={event.pairKey}
+      data-app-owned="true"
       className="fixed inset-0 z-[90] overflow-y-auto bg-[#FFF9EE] text-[#3B281E] text-left"
     >
       {/* Top Book Utility Bar — matching StoryReaderModal */}

@@ -74,6 +74,7 @@ export function StoryNarratorModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="story-chooser-title"
+      data-app-owned="true"
       className="fixed inset-0 z-[85] flex items-center justify-center bg-[#3B281E]/55 p-4 text-left"
     >
       <div className="w-full max-w-2xl rounded-3xl bg-[#FFF9EE] border-4 border-[#3B281E] shadow-xl flex flex-col overflow-hidden animate-pop-celebrate">
@@ -539,6 +540,7 @@ export function StoryReaderModal({
       aria-modal="true"
       aria-labelledby="story-reader-title"
       data-testid="story-reader-modal"
+      data-app-owned="true"
       className="fixed inset-0 z-[90] overflow-y-auto bg-[#FFF9EE] text-[#3B281E] text-left"
     >
       {/* Top Book Utility Bar */}

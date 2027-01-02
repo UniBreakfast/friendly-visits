@@ -1,7 +1,9 @@
 import React from 'react';
 import {
+  AudioLines,
   BookOpen,
   BookOpenCheck,
+  Calculator,
   CaseSensitive,
   CheckCheck,
   ChevronDown,
@@ -17,6 +19,7 @@ import {
   Puzzle,
   RotateCcw,
   Scale,
+  Shapes,
   ShoppingBasket,
   SlidersHorizontal,
   SpellCheck2,
@@ -36,6 +39,7 @@ import {
   SYLLABLE_DISTRACTOR_OPTIONS,
   SYLLABLE_KIND_LABELS,
   TASK_GROUP_REGISTRY,
+  type AddSubtractOperationSetting,
   type AutoOption,
   type BlitzEveryNVisitsOption,
   type CompareModeSetting,
@@ -45,10 +49,12 @@ import {
   type LetterPoolMode,
   type MissingLetterPositionSetting,
   type MissingPositionSetting,
+  type OddOneOutDifficultySetting,
   type StagesPerVisitOption,
   type SyllableCountModeSetting,
   type TaskAvailability,
   type TaskGroupId,
+  type VowelConsonantModeSetting,
   type TaskSettings,
   areAllTasksEnabled,
   areOnlyDoorKnocksEnabled,
@@ -73,12 +79,15 @@ const GROUP_ICONS: Record<TaskGroupId, React.ComponentType<{ className?: string 
   compare: Scale,
   missingNumber: ListOrdered,
   fairShare: Divide,
+  addSubtract: Calculator,
   missingLetter: TextCursorInput,
   letterCase: CaseSensitive,
   hearLetter: Ear,
+  vowelConsonant: AudioLines,
   syllableCount: Hand,
   wordAnagram: SpellCheck2,
   readMatch: BookOpenCheck,
+  oddOneOut: Shapes,
   hostPrep: Utensils,
   syllables: Puzzle,
   door: DoorOpen,
@@ -332,6 +341,21 @@ function getGroupSummary(groupId: TaskGroupId, settings: TaskSettings): string {
           : `${settings.fairShare.plateCount} тар.`;
       return `${avail} · ${platesLabel}${settings.fairShare.allowRemainder ? ' · з залишком' : ''}`;
     }
+    case 'addSubtract': {
+      if (!settings.addSubtract.enabled) return 'Вимкнено';
+      const avail = settings.addSubtract.availability === 'always' ? 'завжди' : 'з 4+';
+      const opLabel =
+        settings.addSubtract.operation === 'add'
+          ? 'лише +'
+          : settings.addSubtract.operation === 'sub'
+            ? 'лише −'
+            : '+ і −';
+      const maxLabel =
+        settings.addSubtract.maxResult === 'auto'
+          ? 'авто'
+          : `до ${settings.addSubtract.maxResult}`;
+      return `${avail} · ${opLabel} · ${maxLabel}`;
+    }
     case 'missingLetter': {
       if (!settings.missingLetter.enabled) return 'Вимкнено';
       const avail = settings.missingLetter.availability === 'always' ? 'завжди' : 'з 4+';
@@ -366,6 +390,17 @@ function getGroupSummary(groupId: TaskGroupId, settings: TaskSettings): string {
             : 'авто';
       return `${avail} · ${modeLabel}`;
     }
+    case 'vowelConsonant': {
+      if (!settings.vowelConsonant.enabled) return 'Вимкнено';
+      const avail = settings.vowelConsonant.availability === 'always' ? 'завжди' : 'з 4+';
+      const modeLabel =
+        settings.vowelConsonant.mode === 'letter'
+          ? 'літери'
+          : settings.vowelConsonant.mode === 'word'
+            ? 'слова'
+            : 'авто';
+      return `${avail} · ${modeLabel} · ${settings.vowelConsonant.cardCount} карт.`;
+    }
     case 'syllableCount': {
       if (!settings.syllableCount.enabled) return 'Вимкнено';
       const avail = settings.syllableCount.availability === 'always' ? 'завжди' : 'з 4+';
@@ -398,6 +433,21 @@ function getGroupSummary(groupId: TaskGroupId, settings: TaskSettings): string {
           ? 'авто'
           : `${settings.readMatch.choiceCount} карт.`;
       return `${avail} · ${chLabel}${settings.readMatch.showSyllableSplit ? ' · склади' : ''}`;
+    }
+    case 'oddOneOut': {
+      if (!settings.oddOneOut.enabled) return 'Вимкнено';
+      const avail = settings.oddOneOut.availability === 'always' ? 'завжди' : 'з 4+';
+      const diffLabel =
+        settings.oddOneOut.difficulty === 'simple'
+          ? 'прості'
+          : settings.oddOneOut.difficulty === 'property'
+            ? 'за ознакою'
+            : 'авто';
+      const cntLabel =
+        settings.oddOneOut.cardCount === 'auto'
+          ? 'авто'
+          : `${settings.oddOneOut.cardCount} карт.`;
+      return `${avail} · ${diffLabel} · ${cntLabel}`;
     }
     case 'hostPrep': {
       const modeCount =
@@ -520,18 +570,24 @@ export function ControlPanelModal({
         return settings.missingNumber.enabled;
       case 'fairShare':
         return settings.fairShare.enabled;
+      case 'addSubtract':
+        return settings.addSubtract.enabled;
       case 'missingLetter':
         return settings.missingLetter.enabled;
       case 'letterCase':
         return settings.letterCase.enabled;
       case 'hearLetter':
         return settings.hearLetter.enabled;
+      case 'vowelConsonant':
+        return settings.vowelConsonant.enabled;
       case 'syllableCount':
         return settings.syllableCount.enabled;
       case 'wordAnagram':
         return settings.wordAnagram.enabled;
       case 'readMatch':
         return settings.readMatch.enabled;
+      case 'oddOneOut':
+        return settings.oddOneOut.enabled;
       case 'hostPrep':
         return settings.hostPrep.clearExtrasEnabled || settings.hostPrep.setTableEnabled;
       case 'syllables':
@@ -590,6 +646,15 @@ export function ControlPanelModal({
           },
         });
         break;
+      case 'addSubtract':
+        applyChange({
+          ...settings,
+          addSubtract: {
+            ...settings.addSubtract,
+            enabled: !active,
+          },
+        });
+        break;
       case 'missingLetter':
         applyChange({
           ...settings,
@@ -617,6 +682,15 @@ export function ControlPanelModal({
           },
         });
         break;
+      case 'vowelConsonant':
+        applyChange({
+          ...settings,
+          vowelConsonant: {
+            ...settings.vowelConsonant,
+            enabled: !active,
+          },
+        });
+        break;
       case 'syllableCount':
         applyChange({
           ...settings,
@@ -640,6 +714,15 @@ export function ControlPanelModal({
           ...settings,
           readMatch: {
             ...settings.readMatch,
+            enabled: !active,
+          },
+        });
+        break;
+      case 'oddOneOut':
+        applyChange({
+          ...settings,
+          oddOneOut: {
+            ...settings.oddOneOut,
             enabled: !active,
           },
         });
@@ -887,23 +970,29 @@ export function ControlPanelModal({
                   ? settings.missingNumber.availability
                   : group.id === 'fairShare'
                     ? settings.fairShare.availability
-                    : group.id === 'missingLetter'
-                      ? settings.missingLetter.availability
-                      : group.id === 'letterCase'
-                        ? settings.letterCase.availability
-                        : group.id === 'hearLetter'
-                          ? settings.hearLetter.availability
-                          : group.id === 'syllableCount'
-                            ? settings.syllableCount.availability
-                            : group.id === 'wordAnagram'
-                              ? settings.wordAnagram.availability
-                              : group.id === 'readMatch'
-                                ? settings.readMatch.availability
-                                : group.id === 'hostPrep'
-                                  ? settings.hostPrep.availability
-                                  : group.id === 'syllables'
-                                    ? settings.syllables.availability
-                                    : null;
+                    : group.id === 'addSubtract'
+                      ? settings.addSubtract.availability
+                      : group.id === 'missingLetter'
+                        ? settings.missingLetter.availability
+                        : group.id === 'letterCase'
+                          ? settings.letterCase.availability
+                          : group.id === 'hearLetter'
+                            ? settings.hearLetter.availability
+                            : group.id === 'vowelConsonant'
+                              ? settings.vowelConsonant.availability
+                              : group.id === 'syllableCount'
+                                ? settings.syllableCount.availability
+                                : group.id === 'wordAnagram'
+                                  ? settings.wordAnagram.availability
+                                  : group.id === 'readMatch'
+                                    ? settings.readMatch.availability
+                                    : group.id === 'oddOneOut'
+                                      ? settings.oddOneOut.availability
+                                      : group.id === 'hostPrep'
+                                        ? settings.hostPrep.availability
+                                        : group.id === 'syllables'
+                                          ? settings.syllables.availability
+                                          : null;
             const hiddenForToddler =
               difficulty === 'toddler' && active && groupAvailability === 'explorer_only';
 
@@ -2169,6 +2258,279 @@ export function ControlPanelModal({
                             applyChange({
                               ...settings,
                               hearLetter: { ...settings.hearLetter, pool },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'addSubtract' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-add-subtract"
+                          label="Увімкнути «Додавання і віднімання»"
+                          hint="Наочні задачки зі смаколиками (+ і −)"
+                          enabled={settings.addSubtract.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              addSubtract: {
+                                ...settings.addSubtract,
+                                enabled: !settings.addSubtract.enabled,
+                              },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<TaskAvailability>
+                          label="Коли показувати"
+                          value={settings.addSubtract.availability}
+                          disabled={!settings.addSubtract.enabled}
+                          testIdPrefix="add-sub-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Лише 4+' },
+                            { value: 'always', label: 'Завжди (і для 3+)' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              addSubtract: { ...settings.addSubtract, availability },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<AddSubtractOperationSetting>
+                          label="Дії"
+                          hint="Авто: додавання для 3+; чергує + і − для 4+"
+                          value={settings.addSubtract.operation}
+                          disabled={!settings.addSubtract.enabled}
+                          testIdPrefix="add-sub-operation"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'add', label: 'Лише +' },
+                            { value: 'sub', label: 'Лише −' },
+                            { value: 'both', label: 'Обидві' },
+                          ]}
+                          onSelect={(operation) =>
+                            applyChange({
+                              ...settings,
+                              addSubtract: { ...settings.addSubtract, operation },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<AutoOption<5 | 6 | 7 | 8 | 9 | 10>>
+                          label="Максимум результату"
+                          hint="Авто: до 5 для 3+, до 10 для 4+"
+                          value={settings.addSubtract.maxResult}
+                          disabled={!settings.addSubtract.enabled}
+                          testIdPrefix="add-sub-max"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 5, label: '5' },
+                            { value: 6, label: '6' },
+                            { value: 7, label: '7' },
+                            { value: 8, label: '8' },
+                            { value: 9, label: '9' },
+                            { value: 10, label: '10' },
+                          ]}
+                          onSelect={(maxResult) =>
+                            applyChange({
+                              ...settings,
+                              addSubtract: { ...settings.addSubtract, maxResult },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<AutoOption<3 | 4 | 5 | 6>>
+                          label="Кількість варіантів"
+                          hint="Авто: 3 варіанти для 3+, 4 варіанти для 4+"
+                          value={settings.addSubtract.choiceCount}
+                          disabled={!settings.addSubtract.enabled}
+                          testIdPrefix="add-sub-choices"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 3, label: '3' },
+                            { value: 4, label: '4' },
+                            { value: 5, label: '5' },
+                            { value: 6, label: '6' },
+                          ]}
+                          onSelect={(choiceCount) =>
+                            applyChange({
+                              ...settings,
+                              addSubtract: { ...settings.addSubtract, choiceCount },
+                            })
+                          }
+                        />
+                        <ToggleRow
+                          testId="toggle-add-subtract-equation"
+                          label="Показувати приклад (3 + 2 = ?)"
+                          hint="Якщо вимкнено — розв’язання лише за малюнком"
+                          enabled={settings.addSubtract.showEquation}
+                          disabled={!settings.addSubtract.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              addSubtract: {
+                                ...settings.addSubtract,
+                                showEquation: !settings.addSubtract.showEquation,
+                              },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'vowelConsonant' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-vowel-consonant"
+                          label="Увімкнути «Голосні та приголосні»"
+                          hint="Розкласти літери або картинки у два кошики"
+                          enabled={settings.vowelConsonant.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              vowelConsonant: {
+                                ...settings.vowelConsonant,
+                                enabled: !settings.vowelConsonant.enabled,
+                              },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<TaskAvailability>
+                          label="Коли показувати"
+                          value={settings.vowelConsonant.availability}
+                          disabled={!settings.vowelConsonant.enabled}
+                          testIdPrefix="vc-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Лише 4+' },
+                            { value: 'always', label: 'Завжди (і для 3+)' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              vowelConsonant: { ...settings.vowelConsonant, availability },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<VowelConsonantModeSetting>
+                          label="Режим"
+                          hint="Авто: чергує літери та картинки за першим звуком"
+                          value={settings.vowelConsonant.mode}
+                          disabled={!settings.vowelConsonant.enabled}
+                          testIdPrefix="vc-mode"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'letter', label: 'Літери' },
+                            { value: 'word', label: 'Картинки' },
+                          ]}
+                          onSelect={(mode) =>
+                            applyChange({
+                              ...settings,
+                              vowelConsonant: { ...settings.vowelConsonant, mode },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<4 | 6 | 8>
+                          label="Кількість карток"
+                          value={settings.vowelConsonant.cardCount}
+                          disabled={!settings.vowelConsonant.enabled}
+                          testIdPrefix="vc-card-count"
+                          options={[
+                            { value: 4, label: '4' },
+                            { value: 6, label: '6' },
+                            { value: 8, label: '8' },
+                          ]}
+                          onSelect={(cardCount) =>
+                            applyChange({
+                              ...settings,
+                              vowelConsonant: { ...settings.vowelConsonant, cardCount },
+                            })
+                          }
+                        />
+                        <ToggleRow
+                          testId="toggle-vc-color-hint"
+                          label="Кольорова підказка на картках"
+                          hint="Рожева рамка для голосних, бірюзова — для приголосних"
+                          enabled={settings.vowelConsonant.showColorHint}
+                          disabled={!settings.vowelConsonant.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              vowelConsonant: {
+                                ...settings.vowelConsonant,
+                                showColorHint: !settings.vowelConsonant.showColorHint,
+                              },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+
+                    {group.id === 'oddOneOut' && (
+                      <>
+                        <ToggleRow
+                          testId="toggle-odd-one-out"
+                          label="Увімкнути «Що зайве?»"
+                          hint="Знайти картинку, яка не підходить до інших"
+                          enabled={settings.oddOneOut.enabled}
+                          onToggle={() =>
+                            applyChange({
+                              ...settings,
+                              oddOneOut: {
+                                ...settings.oddOneOut,
+                                enabled: !settings.oddOneOut.enabled,
+                              },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<TaskAvailability>
+                          label="Коли показувати"
+                          value={settings.oddOneOut.availability}
+                          disabled={!settings.oddOneOut.enabled}
+                          testIdPrefix="odd-one-out-availability"
+                          options={[
+                            { value: 'explorer_only', label: 'Лише 4+' },
+                            { value: 'always', label: 'Завжди (і для 3+)' },
+                          ]}
+                          onSelect={(availability) =>
+                            applyChange({
+                              ...settings,
+                              oddOneOut: { ...settings.oddOneOut, availability },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<AutoOption<3 | 4 | 5>>
+                          label="Кількість картинок"
+                          hint="Авто: 3 картинки для 3+, 4 картинки для 4+"
+                          value={settings.oddOneOut.cardCount}
+                          disabled={!settings.oddOneOut.enabled}
+                          testIdPrefix="odd-one-out-card-count"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 3, label: '3' },
+                            { value: 4, label: '4' },
+                            { value: 5, label: '5' },
+                          ]}
+                          onSelect={(cardCount) =>
+                            applyChange({
+                              ...settings,
+                              oddOneOut: { ...settings.oddOneOut, cardCount },
+                            })
+                          }
+                        />
+                        <SegmentedChoice<OddOneOutDifficultySetting>
+                          label="Складність категорій"
+                          hint="Авто: прості для 3+; чергує прості та за ознакою для 4+"
+                          value={settings.oddOneOut.difficulty}
+                          disabled={!settings.oddOneOut.enabled}
+                          testIdPrefix="odd-one-out-difficulty"
+                          options={[
+                            { value: 'auto', label: 'Авто' },
+                            { value: 'simple', label: 'Прості' },
+                            { value: 'property', label: 'За ознакою' },
+                          ]}
+                          onSelect={(difficulty) =>
+                            applyChange({
+                              ...settings,
+                              oddOneOut: { ...settings.oddOneOut, difficulty },
                             })
                           }
                         />

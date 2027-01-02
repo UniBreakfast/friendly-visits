@@ -1287,3 +1287,187 @@ export function evaluateHearLetterChoice(
   };
 }
 
+/* ============================================================================
+ * A5. «Голосні та приголосні» (дві хатинки / два кошики)
+ * ============================================================================ */
+
+export type SoundKind = 'vowel' | 'consonant';
+export type VowelConsonantMode = 'letter' | 'word';
+
+export const UKRAINIAN_VOWELS: readonly string[] = [
+  'А', 'Е', 'Є', 'И', 'І', 'Ї', 'О', 'У', 'Ю', 'Я',
+];
+
+export const UKRAINIAN_CONSONANTS: readonly string[] = [
+  'Б', 'В', 'Г', 'Ґ', 'Д', 'Ж', 'З', 'Й', 'К', 'Л', 'М', 'Н', 'П', 'Р', 'С', 'Т', 'Ф', 'Х', 'Ц', 'Ч', 'Ш', 'Щ',
+];
+
+const VOWEL_SET = new Set<string>(UKRAINIAN_VOWELS);
+
+export function classifyUkrainianLetter(letter: string): SoundKind | null {
+  const upper = letter.toLocaleUpperCase('uk');
+  if (VOWEL_SET.has(upper)) return 'vowel';
+  if (UKRAINIAN_CONSONANTS.includes(upper)) return 'consonant';
+  return null;
+}
+
+export interface VowelConsonantCard {
+  id: string;
+  label: string;
+  letter: string;
+  kind: SoundKind;
+  imageUrl?: string;
+}
+
+export interface VowelConsonantChallenge {
+  mode: VowelConsonantMode;
+  cards: VowelConsonantCard[];
+  showColorHint: boolean;
+  spokenPrompt: string;
+}
+
+export interface VowelConsonantChallengeOptions {
+  mode: VowelConsonantMode;
+  cardCount: 4 | 6 | 8;
+  showColorHint: boolean;
+}
+
+export function createVowelConsonantChallenge(
+  rng: () => number = Math.random,
+  options: VowelConsonantChallengeOptions
+): VowelConsonantChallenge {
+  const safeCount: 4 | 6 | 8 = options.cardCount === 4 || options.cardCount === 8 ? options.cardCount : 6;
+  const vowelTarget = safeCount / 2;
+  const consonantTarget = safeCount / 2;
+
+  if (options.mode === 'word') {
+    const pickWordCards = (letters: readonly string[], need: number, kind: SoundKind): VowelConsonantCard[] => {
+      const candidates: VowelConsonantCard[] = [];
+      for (const ch of letters) {
+        // Skip И because alphabet words for И contain it instead of starting with it
+        if (ch === 'И') continue;
+        const info = getLetterInfo(ch);
+        if (!info) continue;
+        const variants = getLetterVariants(info).filter(
+          (v) => v.word.toLocaleUpperCase('uk').startsWith(ch)
+        );
+        if (variants.length === 0) continue;
+        const picked = variants[Math.floor(rng() * variants.length)] ?? variants[0];
+        candidates.push({
+          id: `vc-${kind}-${ch}`,
+          label: picked.word,
+          letter: ch,
+          kind,
+          imageUrl: picked.imageUrl,
+        });
+      }
+      return shuffleWithRng(candidates, rng).slice(0, need);
+    };
+
+    const vowelCards = pickWordCards(UKRAINIAN_VOWELS, vowelTarget, 'vowel');
+    const consonantCards = pickWordCards(UKRAINIAN_CONSONANTS, consonantTarget, 'consonant');
+
+    return {
+      mode: 'word',
+      cards: shuffleWithRng([...vowelCards, ...consonantCards], rng),
+      showColorHint: options.showColorHint,
+      spokenPrompt: 'Розклади картинки за першим звуком: голосні та приголосні!',
+    };
+  }
+
+  const pickedVowels = shuffleWithRng(UKRAINIAN_VOWELS, rng).slice(0, vowelTarget);
+  const pickedConsonants = shuffleWithRng(UKRAINIAN_CONSONANTS, rng).slice(0, consonantTarget);
+  const cards: VowelConsonantCard[] = [
+    ...pickedVowels.map((letter) => ({
+      id: `vc-vowel-${letter}`,
+      label: letter,
+      letter,
+      kind: 'vowel' as const,
+    })),
+    ...pickedConsonants.map((letter) => ({
+      id: `vc-consonant-${letter}`,
+      label: letter,
+      letter,
+      kind: 'consonant' as const,
+    })),
+  ];
+
+  return {
+    mode: 'letter',
+    cards: shuffleWithRng(cards, rng),
+    showColorHint: options.showColorHint,
+    spokenPrompt: 'Розклади літери у два кошики: голосні та приголосні!',
+  };
+}
+
+export function evaluateVowelConsonantPlacement(
+  challenge: VowelConsonantChallenge,
+  cardId: string,
+  chosenBasket: SoundKind,
+  alreadySortedIds: readonly string[]
+): {
+  correct: boolean;
+  allDone: boolean;
+  nextSortedIds: string[];
+  message: string;
+  spokenChunks: string[];
+} {
+  const card = challenge.cards.find((c) => c.id === cardId);
+  if (!card) {
+    return {
+      correct: false,
+      allDone: false,
+      nextSortedIds: [...alreadySortedIds],
+      message: 'Спочатку обери картку!',
+      spokenChunks: [],
+    };
+  }
+
+  if (alreadySortedIds.includes(cardId)) {
+    const allDone = alreadySortedIds.length >= challenge.cards.length;
+    return {
+      correct: true,
+      allDone,
+      nextSortedIds: [...alreadySortedIds],
+      message: '',
+      spokenChunks: [],
+    };
+  }
+
+  if (card.kind === chosenBasket) {
+    const nextSortedIds = [...alreadySortedIds, cardId];
+    const allDone = nextSortedIds.length >= challenge.cards.length;
+    const basketName = chosenBasket === 'vowel' ? 'голосних' : 'приголосних';
+    return {
+      correct: true,
+      allDone,
+      nextSortedIds,
+      message: allDone
+        ? 'Чудово! Усі картки розкладено по своїх кошиках!'
+        : `Правильно! «${card.label}» — у кошик ${basketName}!`,
+      spokenChunks: allDone
+        ? ['Чудово!', 'Усі картки на своїх місцях!']
+        : ['Правильно!'],
+    };
+  }
+
+  const isVowel = card.kind === 'vowel';
+  return {
+    correct: false,
+    allDone: false,
+    nextSortedIds: [...alreadySortedIds],
+    message: isVowel
+      ? challenge.mode === 'word'
+        ? `Слово «${card.label}» починається на співочий голосний «${card.letter}» — спробуй інший кошик!`
+        : `Літера «${card.letter}» тягнеться і співається — це голосний звук!`
+      : challenge.mode === 'word'
+        ? `У слові «${card.label}» перший звук «${card.letter}» не тягнеться — це приголосний!`
+        : `Літера «${card.letter}» не співається — спробуй кошик приголосних!`,
+    spokenChunks: [
+      isVowel ? 'Цей звук співається!' : 'Цей звук приголосний.',
+      'Спробуй інший кошик!',
+    ],
+  };
+}
+
+

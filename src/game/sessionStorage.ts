@@ -21,12 +21,15 @@ const VALID_VISIT_STEPS = new Set<string>([
   'compare',
   'missing_number',
   'fair_share',
+  'add_subtract',
   'missing_letter',
   'letter_case',
   'hear_letter',
+  'vowel_consonant',
   'syllable_count',
   'word_anagram',
   'read_match',
+  'odd_one_out',
   'host_prep',
   'syllables',
   'knock_door',
@@ -42,12 +45,15 @@ export type PersistedVisitStep =
   | 'compare'
   | 'missing_number'
   | 'fair_share'
+  | 'add_subtract'
   | 'missing_letter'
   | 'letter_case'
   | 'hear_letter'
+  | 'vowel_consonant'
   | 'syllable_count'
   | 'word_anagram'
   | 'read_match'
+  | 'odd_one_out'
   | 'host_prep'
   | 'syllables'
   | 'knock_door'
@@ -74,6 +80,8 @@ export interface VisitDraftState {
   mathTaskDone?: boolean;
   fairShareState?: FairShareState | null;
   literacyTaskDone?: boolean;
+  logicTaskDone?: boolean;
+  sortedVowelConsonantIds?: string[];
   syllableCountClaps?: number;
   placedAnagramIds?: string[];
   hostPrepIds: string[];
@@ -278,6 +286,10 @@ export function loadVisitDraft(mission: VisitMission): VisitDraftState | null {
           ? { itemLocations: [...parsed.fairShareState.itemLocations] }
           : null,
       literacyTaskDone: parsed.literacyTaskDone === true,
+      logicTaskDone: parsed.logicTaskDone === true,
+      sortedVowelConsonantIds: isStringArray(parsed.sortedVowelConsonantIds)
+        ? parsed.sortedVowelConsonantIds
+        : [],
       syllableCountClaps:
         typeof parsed.syllableCountClaps === 'number' && parsed.syllableCountClaps >= 0
           ? Math.floor(parsed.syllableCountClaps)

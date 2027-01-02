@@ -141,6 +141,36 @@ export interface HearLetterTaskSettings {
   pool: LetterPoolMode;
 }
 
+export type VowelConsonantModeSetting = 'auto' | 'letter' | 'word';
+
+export interface VowelConsonantTaskSettings {
+  enabled: boolean;
+  availability: TaskAvailability;
+  mode: VowelConsonantModeSetting;
+  cardCount: 4 | 6 | 8;
+  showColorHint: boolean;
+}
+
+export type AddSubtractOperationSetting = 'auto' | 'add' | 'sub' | 'both';
+
+export interface AddSubtractTaskSettings {
+  enabled: boolean;
+  availability: TaskAvailability;
+  operation: AddSubtractOperationSetting;
+  maxResult: AutoOption<5 | 6 | 7 | 8 | 9 | 10>;
+  showEquation: boolean;
+  choiceCount: AutoOption<3 | 4 | 5 | 6>;
+}
+
+export type OddOneOutDifficultySetting = 'auto' | 'simple' | 'property';
+
+export interface OddOneOutTaskSettings {
+  enabled: boolean;
+  availability: TaskAvailability;
+  cardCount: AutoOption<3 | 4 | 5>;
+  difficulty: OddOneOutDifficultySetting;
+}
+
 /**
  * Extensible configuration for all visit task types.
  * Future task types can be added as new top-level sections here and registered
@@ -157,12 +187,15 @@ export interface TaskSettings {
   compare: CompareTaskSettings;
   missingNumber: MissingNumberTaskSettings;
   fairShare: FairShareTaskSettings;
+  addSubtract: AddSubtractTaskSettings;
   missingLetter: MissingLetterTaskSettings;
   letterCase: LetterCaseTaskSettings;
   hearLetter: HearLetterTaskSettings;
+  vowelConsonant: VowelConsonantTaskSettings;
   syllableCount: SyllableCountTaskSettings;
   wordAnagram: WordAnagramTaskSettings;
   readMatch: ReadMatchTaskSettings;
+  oddOneOut: OddOneOutTaskSettings;
   hostPrep: HostPrepTaskSettings;
   syllables: SyllablesTaskSettings;
   door: DoorTaskSettings;
@@ -209,6 +242,12 @@ export const TASK_GROUP_REGISTRY: ReadonlyArray<TaskGroupDefinition> = [
     stageLabel: 'Поділи',
   },
   {
+    id: 'addSubtract',
+    title: 'Додавання і віднімання',
+    subtitle: 'Наочні задачки на смаколиках (+ і −)',
+    stageLabel: 'Задачка',
+  },
+  {
     id: 'missingLetter',
     title: 'Яка літера сховалася',
     subtitle: 'Пошук пропущеної літери у слові',
@@ -227,6 +266,12 @@ export const TASK_GROUP_REGISTRY: ReadonlyArray<TaskGroupDefinition> = [
     stageLabel: 'На слух',
   },
   {
+    id: 'vowelConsonant',
+    title: 'Голосні та приголосні',
+    subtitle: 'Сортування літер або слів у два кошики',
+    stageLabel: 'Звуки',
+  },
+  {
     id: 'syllableCount',
     title: 'Порахуй склади',
     subtitle: 'Вибір кількості складів або плескіт',
@@ -243,6 +288,12 @@ export const TASK_GROUP_REGISTRY: ReadonlyArray<TaskGroupDefinition> = [
     title: 'Прочитай слово',
     subtitle: 'Самостійне читання й пошук картинки',
     stageLabel: 'Читання',
+  },
+  {
+    id: 'oddOneOut',
+    title: 'Що зайве?',
+    subtitle: 'Пошук картинки з іншої групи чи ознаки',
+    stageLabel: 'Зайве',
   },
   {
     id: 'hostPrep',
@@ -356,6 +407,14 @@ export function createDefaultTaskSettings(): TaskSettings {
       maxTotal: 'auto',
       allowRemainder: false,
     },
+    addSubtract: {
+      enabled: true,
+      availability: 'explorer_only',
+      operation: 'auto',
+      maxResult: 'auto',
+      showEquation: true,
+      choiceCount: 'auto',
+    },
     missingLetter: {
       enabled: true,
       availability: 'explorer_only',
@@ -380,6 +439,13 @@ export function createDefaultTaskSettings(): TaskSettings {
       mode: 'auto',
       choiceCount: 'auto',
       pool: 'auto',
+    },
+    vowelConsonant: {
+      enabled: true,
+      availability: 'explorer_only',
+      mode: 'auto',
+      cardCount: 6,
+      showColorHint: true,
     },
     syllableCount: {
       enabled: true,
@@ -406,6 +472,12 @@ export function createDefaultTaskSettings(): TaskSettings {
       choiceCount: 'auto',
       allowHintAudio: true,
       showSyllableSplit: false,
+    },
+    oddOneOut: {
+      enabled: true,
+      availability: 'always',
+      cardCount: 'auto',
+      difficulty: 'auto',
     },
     hostPrep: {
       clearExtrasEnabled: true,
@@ -501,9 +573,11 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
   const rawCompare = obj.compare ?? {};
   const rawMissingNumber = obj.missingNumber ?? {};
   const rawFairShare = obj.fairShare ?? {};
+  const rawAddSubtract = obj.addSubtract ?? {};
   const rawMissingLetter = obj.missingLetter ?? {};
   const rawLetterCase = obj.letterCase ?? {};
   const rawHearLetter = obj.hearLetter ?? {};
+  const rawVowelConsonant = obj.vowelConsonant ?? {};
   const rawSyllableCount = obj.syllableCount ?? {};
   const rawScThemes =
     rawSyllableCount.themes && typeof rawSyllableCount.themes === 'object'
@@ -511,6 +585,7 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
       : {};
   const rawWordAnagram = obj.wordAnagram ?? {};
   const rawReadMatch = obj.readMatch ?? {};
+  const rawOddOneOut = obj.oddOneOut ?? {};
   const rawHostPrep = obj.hostPrep ?? {};
   const rawTopics =
     rawHostPrep.topics && typeof rawHostPrep.topics === 'object'
@@ -668,6 +743,30 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
     allowRemainder: asBool(rawFairShare.allowRemainder, defaults.fairShare.allowRemainder),
   };
 
+  const rawAsOp = rawAddSubtract.operation;
+  const asOp: AddSubtractOperationSetting =
+    rawAsOp === 'auto' || rawAsOp === 'add' || rawAsOp === 'sub' || rawAsOp === 'both'
+      ? rawAsOp
+      : defaults.addSubtract.operation;
+  const addSubtract: AddSubtractTaskSettings = {
+    enabled: asBool(rawAddSubtract.enabled, defaults.addSubtract.enabled),
+    availability: asAvailability(rawAddSubtract.availability, defaults.addSubtract.availability),
+    operation: asOp,
+    maxResult: asAutoInt<5 | 6 | 7 | 8 | 9 | 10>(
+      rawAddSubtract.maxResult,
+      5,
+      10,
+      defaults.addSubtract.maxResult
+    ),
+    showEquation: asBool(rawAddSubtract.showEquation, defaults.addSubtract.showEquation),
+    choiceCount: asAutoInt<3 | 4 | 5 | 6>(
+      rawAddSubtract.choiceCount,
+      3,
+      6,
+      defaults.addSubtract.choiceCount
+    ),
+  };
+
   const allowedWordMax: ReadonlyArray<4 | 5 | 6 | 8 | 10> = [4, 5, 6, 8, 10];
   const rawMlPos = rawMissingLetter.position;
   const mlPos: MissingLetterPositionSetting =
@@ -745,6 +844,26 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
     pool: asPoolMode(rawHearLetter.pool, defaults.hearLetter.pool),
   };
 
+  const rawVcMode = rawVowelConsonant.mode;
+  const vcMode: VowelConsonantModeSetting =
+    rawVcMode === 'auto' || rawVcMode === 'letter' || rawVcMode === 'word'
+      ? rawVcMode
+      : defaults.vowelConsonant.mode;
+  const vowelConsonant: VowelConsonantTaskSettings = {
+    enabled: asBool(rawVowelConsonant.enabled, defaults.vowelConsonant.enabled),
+    availability: asAvailability(
+      rawVowelConsonant.availability,
+      defaults.vowelConsonant.availability
+    ),
+    mode: vcMode,
+    cardCount: asAllowedInt<4 | 6 | 8>(
+      rawVowelConsonant.cardCount,
+      [4, 6, 8],
+      defaults.vowelConsonant.cardCount
+    ),
+    showColorHint: asBool(rawVowelConsonant.showColorHint, defaults.vowelConsonant.showColorHint),
+  };
+
   const rawScMode = rawSyllableCount.mode;
   const scMode: SyllableCountModeSetting =
     rawScMode === 'auto' || rawScMode === 'choose_number' || rawScMode === 'clap'
@@ -818,6 +937,23 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
     ),
   };
 
+  const rawOooDiff = rawOddOneOut.difficulty;
+  const oooDiff: OddOneOutDifficultySetting =
+    rawOooDiff === 'auto' || rawOooDiff === 'simple' || rawOooDiff === 'property'
+      ? rawOooDiff
+      : defaults.oddOneOut.difficulty;
+  const oddOneOut: OddOneOutTaskSettings = {
+    enabled: asBool(rawOddOneOut.enabled, defaults.oddOneOut.enabled),
+    availability: asAvailability(rawOddOneOut.availability, defaults.oddOneOut.availability),
+    cardCount: asAutoInt<3 | 4 | 5>(
+      rawOddOneOut.cardCount,
+      3,
+      5,
+      defaults.oddOneOut.cardCount
+    ),
+    difficulty: oooDiff,
+  };
+
   const topicLetter = asBool(rawTopics.letter, defaults.hostPrep.topics.letter);
   const topicNumber = asBool(rawTopics.number, defaults.hostPrep.topics.number);
   const hostPrep: HostPrepTaskSettings = {
@@ -878,12 +1014,15 @@ export function normalizeTaskSettings(raw: unknown): TaskSettings {
     compare,
     missingNumber,
     fairShare,
+    addSubtract,
     missingLetter,
     letterCase,
     hearLetter,
+    vowelConsonant,
     syllableCount,
     wordAnagram,
     readMatch,
+    oddOneOut,
     hostPrep,
     syllables,
     door,
@@ -992,6 +1131,30 @@ export function isHearLetterActiveForDifficulty(
   return available && settings.hearLetter.enabled;
 }
 
+export function isVowelConsonantActiveForDifficulty(
+  settings: TaskSettings,
+  difficulty: DifficultyLevel
+): boolean {
+  const available = settings.vowelConsonant.availability === 'always' || difficulty === 'explorer';
+  return available && settings.vowelConsonant.enabled;
+}
+
+export function isAddSubtractActiveForDifficulty(
+  settings: TaskSettings,
+  difficulty: DifficultyLevel
+): boolean {
+  const available = settings.addSubtract.availability === 'always' || difficulty === 'explorer';
+  return available && settings.addSubtract.enabled;
+}
+
+export function isOddOneOutActiveForDifficulty(
+  settings: TaskSettings,
+  difficulty: DifficultyLevel
+): boolean {
+  const available = settings.oddOneOut.availability === 'always' || difficulty === 'explorer';
+  return available && settings.oddOneOut.enabled;
+}
+
 export function countActiveTasksForDifficulty(
   settings: TaskSettings,
   difficulty: DifficultyLevel
@@ -1003,12 +1166,15 @@ export function countActiveTasksForDifficulty(
   if (isCompareActiveForDifficulty(settings, difficulty)) count += 1;
   if (isMissingNumberActiveForDifficulty(settings, difficulty)) count += 1;
   if (isFairShareActiveForDifficulty(settings, difficulty)) count += 1;
+  if (isAddSubtractActiveForDifficulty(settings, difficulty)) count += 1;
   if (isMissingLetterActiveForDifficulty(settings, difficulty)) count += 1;
   if (isLetterCaseActiveForDifficulty(settings, difficulty)) count += 1;
   if (isHearLetterActiveForDifficulty(settings, difficulty)) count += 1;
+  if (isVowelConsonantActiveForDifficulty(settings, difficulty)) count += 1;
   if (isSyllableCountActiveForDifficulty(settings, difficulty)) count += 1;
   if (isWordAnagramActiveForDifficulty(settings, difficulty)) count += 1;
   if (isReadMatchActiveForDifficulty(settings, difficulty)) count += 1;
+  if (isOddOneOutActiveForDifficulty(settings, difficulty)) count += 1;
 
   const hostPrepAvailable = settings.hostPrep.availability === 'always' || difficulty === 'explorer';
   if (hostPrepAvailable && (settings.hostPrep.topics.letter || settings.hostPrep.topics.number)) {
@@ -1030,9 +1196,11 @@ export function countAlwaysAvailableTasks(settings: TaskSettings): number {
   if (settings.compare.availability === 'always' && settings.compare.enabled) count += 1;
   if (settings.missingNumber.availability === 'always' && settings.missingNumber.enabled) count += 1;
   if (settings.fairShare.availability === 'always' && settings.fairShare.enabled) count += 1;
+  if (settings.addSubtract.availability === 'always' && settings.addSubtract.enabled) count += 1;
   if (settings.missingLetter.availability === 'always' && settings.missingLetter.enabled) count += 1;
   if (settings.letterCase.availability === 'always' && settings.letterCase.enabled) count += 1;
   if (settings.hearLetter.availability === 'always' && settings.hearLetter.enabled) count += 1;
+  if (settings.vowelConsonant.availability === 'always' && settings.vowelConsonant.enabled) count += 1;
   if (
     settings.syllableCount.availability === 'always' &&
     settings.syllableCount.enabled &&
@@ -1044,6 +1212,7 @@ export function countAlwaysAvailableTasks(settings: TaskSettings): number {
   }
   if (settings.wordAnagram.availability === 'always' && settings.wordAnagram.enabled) count += 1;
   if (settings.readMatch.availability === 'always' && settings.readMatch.enabled) count += 1;
+  if (settings.oddOneOut.availability === 'always' && settings.oddOneOut.enabled) count += 1;
   if (
     settings.hostPrep.availability === 'always' &&
     (settings.hostPrep.topics.letter || settings.hostPrep.topics.number)
@@ -1091,6 +1260,10 @@ export function enableAllTasks(settings: TaskSettings): TaskSettings {
       ...settings.fairShare,
       enabled: true,
     },
+    addSubtract: {
+      ...settings.addSubtract,
+      enabled: true,
+    },
     missingLetter: {
       ...settings.missingLetter,
       enabled: true,
@@ -1103,6 +1276,10 @@ export function enableAllTasks(settings: TaskSettings): TaskSettings {
       ...settings.hearLetter,
       enabled: true,
     },
+    vowelConsonant: {
+      ...settings.vowelConsonant,
+      enabled: true,
+    },
     syllableCount: {
       ...settings.syllableCount,
       enabled: true,
@@ -1113,6 +1290,10 @@ export function enableAllTasks(settings: TaskSettings): TaskSettings {
     },
     readMatch: {
       ...settings.readMatch,
+      enabled: true,
+    },
+    oddOneOut: {
+      ...settings.oddOneOut,
       enabled: true,
     },
     hostPrep: {
@@ -1156,6 +1337,10 @@ export function disableAllTasksExceptDoorKnocks(settings: TaskSettings): TaskSet
       ...settings.fairShare,
       enabled: false,
     },
+    addSubtract: {
+      ...settings.addSubtract,
+      enabled: false,
+    },
     missingLetter: {
       ...settings.missingLetter,
       enabled: false,
@@ -1168,6 +1353,10 @@ export function disableAllTasksExceptDoorKnocks(settings: TaskSettings): TaskSet
       ...settings.hearLetter,
       enabled: false,
     },
+    vowelConsonant: {
+      ...settings.vowelConsonant,
+      enabled: false,
+    },
     syllableCount: {
       ...settings.syllableCount,
       enabled: false,
@@ -1178,6 +1367,10 @@ export function disableAllTasksExceptDoorKnocks(settings: TaskSettings): TaskSet
     },
     readMatch: {
       ...settings.readMatch,
+      enabled: false,
+    },
+    oddOneOut: {
+      ...settings.oddOneOut,
       enabled: false,
     },
     hostPrep: {
@@ -1205,12 +1398,15 @@ export function areAllTasksEnabled(settings: TaskSettings): boolean {
     settings.compare.enabled &&
     settings.missingNumber.enabled &&
     settings.fairShare.enabled &&
+    settings.addSubtract.enabled &&
     settings.missingLetter.enabled &&
     settings.letterCase.enabled &&
     settings.hearLetter.enabled &&
+    settings.vowelConsonant.enabled &&
     settings.syllableCount.enabled &&
     settings.wordAnagram.enabled &&
     settings.readMatch.enabled &&
+    settings.oddOneOut.enabled &&
     settings.hostPrep.clearExtrasEnabled &&
     settings.hostPrep.setTableEnabled &&
     settings.syllables.enabled &&
@@ -1227,12 +1423,15 @@ export function areOnlyDoorKnocksEnabled(settings: TaskSettings): boolean {
     !settings.compare.enabled &&
     !settings.missingNumber.enabled &&
     !settings.fairShare.enabled &&
+    !settings.addSubtract.enabled &&
     !settings.missingLetter.enabled &&
     !settings.letterCase.enabled &&
     !settings.hearLetter.enabled &&
+    !settings.vowelConsonant.enabled &&
     !settings.syllableCount.enabled &&
     !settings.wordAnagram.enabled &&
     !settings.readMatch.enabled &&
+    !settings.oddOneOut.enabled &&
     !settings.hostPrep.clearExtrasEnabled &&
     !settings.hostPrep.setTableEnabled &&
     !settings.syllables.enabled &&

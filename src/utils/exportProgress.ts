@@ -63,6 +63,7 @@ export function downloadProgressJson(now: Date = new Date()): boolean {
     link.href = url;
     link.download = buildProgressExportFilename(now);
     link.style.display = 'none';
+    link.setAttribute('data-app-owned', 'true');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

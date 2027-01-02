@@ -492,3 +492,105 @@ export function evaluateFairShare(
     spokenChunks: ['Чудово!', `Усі отримали порівну, по ${challenge.perPlate}!`],
   };
 }
+
+/* ============================================================================
+ * B4. «Додавання та віднімання на смаколиках»
+ * ============================================================================ */
+
+export type AddSubtractOperation = 'add' | 'sub';
+
+export interface AddSubtractChallenge {
+  operation: AddSubtractOperation;
+  firstCount: number;
+  secondCount: number;
+  answer: number;
+  treatId: GiftVisualId;
+  showEquation: boolean;
+  choices: number[];
+  spokenPrompt: string;
+}
+
+export interface AddSubtractChallengeOptions {
+  operation: AddSubtractOperation;
+  maxResult: number;
+  showEquation: boolean;
+  choiceCount: number;
+  treatId?: GiftVisualId;
+}
+
+export function createAddSubtractChallenge(
+  rng: () => number = Math.random,
+  options: AddSubtractChallengeOptions
+): AddSubtractChallenge {
+  const safeMax = clampInt(options.maxResult, 3, 10);
+  const operation: AddSubtractOperation = options.operation === 'sub' ? 'sub' : 'add';
+
+  let firstCount = 2;
+  let secondCount = 1;
+  let answer = 3;
+
+  if (operation === 'add') {
+    const minSum = 2;
+    const sum = minSum + Math.floor(rng() * (safeMax - minSum + 1));
+    firstCount = 1 + Math.floor(rng() * (sum - 1));
+    secondCount = sum - firstCount;
+    answer = sum;
+  } else {
+    const minFirst = 2;
+    firstCount = minFirst + Math.floor(rng() * (safeMax - minFirst + 1));
+    secondCount = 1 + Math.floor(rng() * (firstCount - 1));
+    answer = firstCount - secondCount;
+  }
+
+  const safeChoiceCount = clampInt(options.choiceCount, 3, 6);
+  const distractorsPool: number[] = [];
+  for (let n = 1; n <= Math.max(safeMax, safeChoiceCount); n++) {
+    if (n !== answer) distractorsPool.push(n);
+  }
+  const distractors = shuffleWithRng(distractorsPool, rng).slice(0, safeChoiceCount - 1);
+  const choices = shuffleWithRng([answer, ...distractors], rng);
+
+  const treatId =
+    options.treatId && EDIBLE_TREAT_IDS.includes(options.treatId)
+      ? options.treatId
+      : pickRandomTreatId('apple', rng);
+
+  const spokenPrompt =
+    operation === 'add'
+      ? `Було ${firstCount}. Додали ще ${secondCount}. Скільки стало разом?`
+      : `Було ${firstCount}. З’їли ${secondCount}. Скільки залишилося?`;
+
+  return {
+    operation,
+    firstCount,
+    secondCount,
+    answer,
+    treatId,
+    showEquation: options.showEquation,
+    choices,
+    spokenPrompt,
+  };
+}
+
+export function evaluateAddSubtractChoice(
+  challenge: AddSubtractChallenge,
+  chosenNumber: number
+): MathEvaluationResult {
+  const symbol = challenge.operation === 'add' ? '+' : '−';
+  if (chosenNumber === challenge.answer) {
+    return {
+      correct: true,
+      message: `Молодець! ${challenge.firstCount} ${symbol} ${challenge.secondCount} = ${challenge.answer}!`,
+      spokenChunks: ['Молодець!', `Правильна відповідь — ${challenge.answer}!`],
+    };
+  }
+  return {
+    correct: false,
+    message:
+      challenge.operation === 'add'
+        ? 'Порахуй усі смаколики разом — і перші, і ті, що принесли!'
+        : 'Порахуй лише ті смаколики, які залишилися неперекресленими!',
+    spokenChunks: ['Спробуй ще раз!', 'Порахуй смаколики уважно!'],
+  };
+}
+

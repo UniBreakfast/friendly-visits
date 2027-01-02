@@ -6,7 +6,9 @@ import {
   LetterCaseChallenge,
   MissingLetterChallenge,
   ReadMatchChallenge,
+  SoundKind,
   SyllableCountChallenge,
+  VowelConsonantChallenge,
   WordAnagramChallenge,
   getSpecimenFontClass,
 } from '../game/literacyTasks';
@@ -1106,4 +1108,290 @@ export function HearLetterStage({
     </section>
   );
 }
+
+/* ============================================================================
+ * A5. «Голосні та приголосні» (сортування у два кошики)
+ * ============================================================================ */
+
+interface VowelConsonantStageProps extends CommonStageProps {
+  challenge: VowelConsonantChallenge;
+  sortedIds: readonly string[];
+  selectedCardId: string | null;
+  onSelectCard: (cardId: string) => void;
+  onChooseBasket: (basket: SoundKind) => void;
+}
+
+export function VowelConsonantStage({
+  challenge,
+  sortedIds,
+  selectedCardId,
+  onSelectCard,
+  onChooseBasket,
+  done,
+  feedback,
+  feedbackTone,
+  wiggleKey,
+  onNext,
+}: VowelConsonantStageProps) {
+  const isWordMode = challenge.mode === 'word';
+  const unsortedCards = challenge.cards.filter((c) => !sortedIds.includes(c.id));
+  const activeCard =
+    unsortedCards.find((c) => c.id === selectedCardId) ?? unsortedCards[0] ?? null;
+  const vowelSorted = challenge.cards.filter(
+    (c) => c.kind === 'vowel' && sortedIds.includes(c.id)
+  );
+  const consonantSorted = challenge.cards.filter(
+    (c) => c.kind === 'consonant' && sortedIds.includes(c.id)
+  );
+
+  const speakCard = (card: VowelConsonantChallenge['cards'][number]) => {
+    soundEngine.speakUk([isWordMode ? card.label : spokenLetterLabel(card.letter)]);
+  };
+
+  return (
+    <section
+      data-testid="vowel-consonant-stage"
+      data-vc-mode={challenge.mode}
+      className="rounded-3xl bg-[#FFF9EE] border-3 border-[#3B281E]/25 p-5 sm:p-7 shadow-md animate-hop-in flex flex-col items-center text-center gap-5"
+    >
+      <div className="flex flex-col items-center gap-1.5">
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#3B281E]">
+          Голосні та приголосні
+        </h2>
+        <p className="text-sm sm:text-base font-bold text-[#5D473A] max-w-xl">
+          {isWordMode
+            ? 'Розклади картинки за першим звуком у два кошики!'
+            : 'Розклади літери у два кошики: співочі голосні та приголосні!'}
+        </p>
+      </div>
+
+      {!done && (
+        <div className="text-sm sm:text-base font-extrabold text-[#3B281E]">
+          Розкладено:{' '}
+          <span className="font-display text-2xl text-[#2D6A4F] tabular-nums">
+            {sortedIds.length}
+          </span>{' '}
+          з{' '}
+          <span className="font-display text-2xl text-[#3B281E] tabular-nums">
+            {challenge.cards.length}
+          </span>
+        </div>
+      )}
+
+      {!done && activeCard && (
+        <div className="w-full max-w-2xl flex flex-col items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="px-4 py-2 rounded-2xl bg-white border-2 border-[#3B281E]/18 flex items-center gap-3 shadow-xs">
+              {isWordMode && activeCard.imageUrl ? (
+                <img
+                  src={activeCard.imageUrl}
+                  alt={activeCard.label}
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="w-12 h-12 object-contain rounded-xl mix-blend-multiply select-none pointer-events-none"
+                />
+              ) : (
+                <span className="font-display text-3xl font-bold text-[#3B281E] leading-none">
+                  {activeCard.letter}
+                </span>
+              )}
+              <span className="text-sm sm:text-base font-extrabold text-[#5D473A]">
+                {isWordMode ? (
+                  <>
+                    <strong className="text-[#3B281E]">{activeCard.label}</strong>
+                  </>
+                ) : (
+                  'Куди покласти цю літеру?'
+                )}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              data-testid="vc-listen-btn"
+              onClick={() => speakCard(activeCard)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#FDF4E3] hover:bg-[#FCEACA] border-2 border-[#E9961A]/50 text-[#3B281E] font-extrabold text-sm cursor-pointer"
+            >
+              <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
+              <span>Послухати</span>
+            </button>
+          </div>
+
+          <BalancedChoiceGrid
+            items={unsortedCards}
+            getKey={(card) => card.id}
+            maxWidthClass="max-w-2xl"
+            gapClass="gap-2.5 sm:gap-3"
+            renderItem={(card) => {
+              const isSelected = activeCard.id === card.id;
+              const isVowel = card.kind === 'vowel';
+              const hintClasses = challenge.showColorHint
+                ? isVowel
+                  ? isSelected
+                    ? 'bg-[#FCECEF] border-[#C94A63] text-[#8F283D]'
+                    : 'bg-[#FFF5F7] border-[#E08A9A] text-[#8F283D]'
+                  : isSelected
+                    ? 'bg-[#E6F4F3] border-[#26736E] text-[#174D4A]'
+                    : 'bg-[#F2FAFA] border-[#78B5B1] text-[#174D4A]'
+                : isSelected
+                  ? 'bg-[#FDF4E3] border-[#C97B1A] text-[#3B281E]'
+                  : 'bg-white border-[#3B281E]/20 text-[#3B281E]';
+
+              return (
+                <button
+                  type="button"
+                  data-testid={`vc-card-${card.id}`}
+                  data-sound-kind={card.kind}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    onSelectCard(card.id);
+                    speakCard(card);
+                  }}
+                  className={`relative rounded-2xl border-3 transition-transform cursor-pointer flex flex-col items-center justify-center ${
+                    isWordMode
+                      ? 'w-24 h-26 sm:w-28 sm:h-28 p-2 gap-1'
+                      : 'w-16 h-16 sm:w-18 sm:h-18 font-display text-3xl sm:text-4xl font-bold'
+                  } ${hintClasses} ${
+                    isSelected
+                      ? 'scale-105 shadow-md -translate-y-0.5'
+                      : 'hover:-translate-y-0.5 shadow-xs'
+                  }`}
+                >
+                  {isWordMode && card.imageUrl ? (
+                    <>
+                      <img
+                        src={card.imageUrl}
+                        alt={card.label}
+                        draggable={false}
+                        referrerPolicy="no-referrer"
+                        className="w-16 h-16 sm:w-18 sm:h-18 object-contain rounded-xl mix-blend-multiply select-none pointer-events-none"
+                      />
+                      <span className="text-[11px] font-extrabold leading-none truncate max-w-full">
+                        {card.label}
+                      </span>
+                    </>
+                  ) : (
+                    card.letter
+                  )}
+                </button>
+              );
+            }}
+          />
+
+          <TaskChoiceDivider maxWidthClass="max-w-2xl" />
+        </div>
+      )}
+
+      {/* Two sorting baskets */}
+      <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+        <button
+          type="button"
+          data-testid="vc-basket-vowel"
+          disabled={done || !activeCard}
+          onClick={() => onChooseBasket('vowel')}
+          className={`rounded-3xl border-3 border-b-5 p-4 flex flex-col items-center justify-start gap-3 transition-transform shadow-sm min-h-[9.5rem] ${
+            done
+              ? 'bg-[#EEF6E6] border-[#2D6A4F] cursor-default'
+              : wiggleKey === 'vc-basket-vowel'
+                ? 'bg-[#FCEEE9] border-[#D95D39] animate-wiggle-soft cursor-pointer'
+                : 'bg-[#FFF5F7] hover:bg-[#FCECEF] border-[#C94A63]/65 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="w-7 h-7 rounded-full bg-[#C94A63] text-white flex items-center justify-center text-sm font-black shrink-0"
+            >
+              ●
+            </span>
+            <span className="font-display text-xl sm:text-2xl font-bold text-[#3B281E]">
+              Голосні
+            </span>
+          </div>
+          <span className="text-xs font-extrabold text-[#6E5849] leading-tight">
+            Співочі звуки, що тягнуться
+          </span>
+
+          <div className="w-full flex flex-wrap items-center justify-center gap-1.5 pt-1">
+            {vowelSorted.map((card) => (
+              <span
+                key={card.id}
+                className="px-2.5 py-1 rounded-xl bg-white border-2 border-[#C94A63]/35 text-[#8F283D] font-display text-base font-bold leading-none flex items-center gap-1"
+              >
+                {done && <Check className="w-3.5 h-3.5 text-[#2D6A4F]" />}
+                <span>{isWordMode ? card.label : card.letter}</span>
+              </span>
+            ))}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="vc-basket-consonant"
+          disabled={done || !activeCard}
+          onClick={() => onChooseBasket('consonant')}
+          className={`rounded-3xl border-3 border-b-5 p-4 flex flex-col items-center justify-start gap-3 transition-transform shadow-sm min-h-[9.5rem] ${
+            done
+              ? 'bg-[#EEF6E6] border-[#2D6A4F] cursor-default'
+              : wiggleKey === 'vc-basket-consonant'
+                ? 'bg-[#FCEEE9] border-[#D95D39] animate-wiggle-soft cursor-pointer'
+                : 'bg-[#F2FAFA] hover:bg-[#E6F4F3] border-[#26736E]/65 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="w-7 h-7 rounded-full bg-[#26736E] text-white flex items-center justify-center text-base font-black shrink-0"
+            >
+              —
+            </span>
+            <span className="font-display text-xl sm:text-2xl font-bold text-[#3B281E]">
+              Приголосні
+            </span>
+          </div>
+          <span className="text-xs font-extrabold text-[#6E5849] leading-tight">
+            Звуки, що не тягнуться
+          </span>
+
+          <div className="w-full flex flex-wrap items-center justify-center gap-1.5 pt-1">
+            {consonantSorted.map((card) => (
+              <span
+                key={card.id}
+                className="px-2.5 py-1 rounded-xl bg-white border-2 border-[#26736E]/35 text-[#174D4A] font-display text-base font-bold leading-none flex items-center gap-1"
+              >
+                {done && <Check className="w-3.5 h-3.5 text-[#2D6A4F]" />}
+                <span>{isWordMode ? card.label : card.letter}</span>
+              </span>
+            ))}
+          </div>
+        </button>
+      </div>
+
+      {feedback && (
+        <p
+          role="status"
+          className={`text-base sm:text-lg font-extrabold ${
+            feedbackTone === 'good' ? 'text-[#2D6A4F]' : 'text-[#9B3418]'
+          }`}
+        >
+          {feedback}
+        </p>
+      )}
+
+      {done && (
+        <button
+          type="button"
+          data-testid="visit-next-stage-btn"
+          onClick={onNext}
+          aria-label="Перейти до наступного етапу"
+          className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-2xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer animate-hop-in"
+        >
+          <span>Далі</span>
+          <ArrowRight className="w-6 h-6" />
+        </button>
+      )}
+    </section>
+  );
+}
+
 

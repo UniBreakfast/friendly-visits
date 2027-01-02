@@ -127,6 +127,7 @@ export function ImageZoomProvider({ children }: { children: React.ReactNode }) {
       aria-label={`Збільшений малюнок: ${preview.title}`}
       data-zoom-modal="true"
       data-zoom-variant={preview.isLarge ? 'large' : 'standard'}
+      data-app-owned="true"
       onClick={(e) => {
         if (e.target === e.currentTarget && performance.now() > openedAtRef.current + 320) {
           closePreview();

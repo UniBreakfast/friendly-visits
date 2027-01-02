@@ -21,10 +21,12 @@ import {
 import { spokenLetterLabel } from '../utils/sound';
 import { SyllableChallenge, SYLLABLE_TARGET_KINDS, createSyllableChallenge } from './syllables';
 import {
+  AddSubtractChallenge,
   CompareChallenge,
   EDIBLE_TREAT_IDS,
   FairShareChallenge,
   MissingNumberChallenge,
+  createAddSubtractChallenge,
   createCompareChallenge,
   createFairShareChallenge,
   createMissingNumberChallenge,
@@ -35,17 +37,24 @@ import {
   MissingLetterChallenge,
   ReadMatchChallenge,
   SyllableCountChallenge,
+  VowelConsonantChallenge,
   WordAnagramChallenge,
   createHearLetterChallenge,
   createLetterCaseChallenge,
   createMissingLetterChallenge,
   createReadMatchChallenge,
   createSyllableCountChallenge,
+  createVowelConsonantChallenge,
   createWordAnagramChallenge,
 } from './literacyTasks';
 import {
+  OddOneOutChallenge,
+  createOddOneOutChallenge,
+} from './logicTasks';
+import {
   TaskSettings,
   createDefaultTaskSettings,
+  isAddSubtractActiveForDifficulty,
   isCompareActiveForDifficulty,
   isFairShareActiveForDifficulty,
   isHearLetterActiveForDifficulty,
@@ -53,9 +62,11 @@ import {
   isLetterCaseActiveForDifficulty,
   isMissingLetterActiveForDifficulty,
   isMissingNumberActiveForDifficulty,
+  isOddOneOutActiveForDifficulty,
   isReadMatchActiveForDifficulty,
   isSyllableCountActiveForDifficulty,
   isSyllablesActiveForDifficulty,
+  isVowelConsonantActiveForDifficulty,
   isWordAnagramActiveForDifficulty,
   normalizeTaskSettings,
 } from './taskSettings';
@@ -170,14 +181,16 @@ export interface VisitMission {
   skipPackCountStep?: boolean;
   skipDoorStep?: boolean;
   strictDoorKnocks?: boolean;
-  mathTaskType?: 'compare' | 'missing_number' | 'fair_share' | null;
+  mathTaskType?: 'compare' | 'missing_number' | 'fair_share' | 'add_subtract' | null;
   compareChallenge?: CompareChallenge | null;
   missingNumberChallenge?: MissingNumberChallenge | null;
   fairShareChallenge?: FairShareChallenge | null;
+  addSubtractChallenge?: AddSubtractChallenge | null;
   literacyTaskType?:
     | 'missing_letter'
     | 'letter_case'
     | 'hear_letter'
+    | 'vowel_consonant'
     | 'syllable_count'
     | 'word_anagram'
     | 'read_match'
@@ -185,9 +198,12 @@ export interface VisitMission {
   missingLetterChallenge?: MissingLetterChallenge | null;
   letterCaseChallenge?: LetterCaseChallenge | null;
   hearLetterChallenge?: HearLetterChallenge | null;
+  vowelConsonantChallenge?: VowelConsonantChallenge | null;
   syllableCountChallenge?: SyllableCountChallenge | null;
   wordAnagramChallenge?: WordAnagramChallenge | null;
   readMatchChallenge?: ReadMatchChallenge | null;
+  logicTaskType?: 'odd_one_out' | null;
+  oddOneOutChallenge?: OddOneOutChallenge | null;
   stagePlan?: VisitStageSlot[];
   isBlitz?: boolean;
   blitzKind?: VisitStageKind;
@@ -199,12 +215,15 @@ export type VisitStageKind =
   | 'compare'
   | 'missing_number'
   | 'fair_share'
+  | 'add_subtract'
   | 'missing_letter'
   | 'letter_case'
   | 'hear_letter'
+  | 'vowel_consonant'
   | 'syllable_count'
   | 'word_anagram'
   | 'read_match'
+  | 'odd_one_out'
   | 'host_prep'
   | 'syllables'
   | 'knock_door';
@@ -215,12 +234,15 @@ export interface VisitStageSlot {
   compareChallenge?: CompareChallenge;
   missingNumberChallenge?: MissingNumberChallenge;
   fairShareChallenge?: FairShareChallenge;
+  addSubtractChallenge?: AddSubtractChallenge;
   missingLetterChallenge?: MissingLetterChallenge;
   letterCaseChallenge?: LetterCaseChallenge;
   hearLetterChallenge?: HearLetterChallenge;
+  vowelConsonantChallenge?: VowelConsonantChallenge;
   syllableCountChallenge?: SyllableCountChallenge;
   wordAnagramChallenge?: WordAnagramChallenge;
   readMatchChallenge?: ReadMatchChallenge;
+  oddOneOutChallenge?: OddOneOutChallenge;
   hostPrep?: HostPrepChallenge;
   syllableChallenge?: SyllableChallenge;
 }
@@ -229,12 +251,15 @@ const RANDOMIZABLE_STAGE_KINDS = new Set<VisitStageKind>([
   'compare',
   'missing_number',
   'fair_share',
+  'add_subtract',
   'missing_letter',
   'letter_case',
   'hear_letter',
+  'vowel_consonant',
   'syllable_count',
   'word_anagram',
   'read_match',
+  'odd_one_out',
   'host_prep',
   'syllables',
 ]);
@@ -261,6 +286,10 @@ function getSlotChallengeSignature(slot: VisitStageSlot): string {
       const f = slot.fairShareChallenge;
       return f ? `fair|${f.plateCount}|${f.totalCount}|${f.treatId}|${f.allowRemainder}` : 'fair';
     }
+    case 'add_subtract': {
+      const a = slot.addSubtractChallenge;
+      return a ? `addsub|${a.operation}|${a.firstCount}|${a.secondCount}|${a.treatId}` : 'addsub';
+    }
     case 'missing_letter': {
       const ml = slot.missingLetterChallenge;
       return ml ? `misslet|${ml.word}|${ml.missingIndex}` : 'misslet';
@@ -278,6 +307,10 @@ function getSlotChallengeSignature(slot: VisitStageSlot): string {
       const hl = slot.hearLetterChallenge;
       return hl ? `hearlet|${hl.mode}|${hl.targetLetter}|${hl.targetWord ?? ''}` : 'hearlet';
     }
+    case 'vowel_consonant': {
+      const vc = slot.vowelConsonantChallenge;
+      return vc ? `vc|${vc.mode}|${vc.cards.map((c) => c.letter).sort().join(',')}` : 'vc';
+    }
     case 'syllable_count': {
       const sc = slot.syllableCountChallenge;
       return sc ? `sylcount|${sc.mode}|${sc.theme}|${sc.word}` : 'sylcount';
@@ -289,6 +322,10 @@ function getSlotChallengeSignature(slot: VisitStageSlot): string {
     case 'read_match': {
       const rm = slot.readMatchChallenge;
       return rm ? `readmatch|${rm.targetWord}` : 'readmatch';
+    }
+    case 'odd_one_out': {
+      const o = slot.oddOneOutChallenge;
+      return o ? `ooo|${o.categoryId}|${o.cards.find((c) => c.isOdd)?.word ?? ''}` : 'ooo';
     }
     case 'host_prep': {
       const h = slot.hostPrep;
@@ -802,44 +839,52 @@ export function createVisitMission(
           ? 'host_prep'
           : null;
 
-  // Optional math (B1–B3) or literacy (A1, A2, A3, A6, A7, A9) challenge step in auto mode.
+  // Optional math (B1–B4), literacy (A1–A3, A5–A7, A9), or logic (V1) challenge step in auto mode.
   // Pick at most one extra bonus step so auto visits stay brisk and kid-friendly.
   const eligibleBonusTasks: Array<
     | 'compare'
     | 'missing_number'
     | 'fair_share'
+    | 'add_subtract'
     | 'missing_letter'
     | 'letter_case'
     | 'hear_letter'
+    | 'vowel_consonant'
     | 'syllable_count'
     | 'word_anagram'
     | 'read_match'
+    | 'odd_one_out'
   > = [];
   if (isCompareActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('compare');
   if (isMissingNumberActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('missing_number');
   if (isFairShareActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('fair_share');
+  if (isAddSubtractActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('add_subtract');
   if (isMissingLetterActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('missing_letter');
   if (isLetterCaseActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('letter_case');
   if (isHearLetterActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('hear_letter');
+  if (isVowelConsonantActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('vowel_consonant');
   if (isSyllableCountActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('syllable_count');
   if (isWordAnagramActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('word_anagram');
   if (isReadMatchActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('read_match');
+  if (isOddOneOutActiveForDifficulty(settings, difficulty)) eligibleBonusTasks.push('odd_one_out');
 
   const pickedBonusTask =
     eligibleBonusTasks.length > 0
       ? eligibleBonusTasks[Math.floor(rng() * eligibleBonusTasks.length)] ?? eligibleBonusTasks[0]
       : null;
 
-  const mathTaskType: 'compare' | 'missing_number' | 'fair_share' | null =
+  const mathTaskType: 'compare' | 'missing_number' | 'fair_share' | 'add_subtract' | null =
     pickedBonusTask === 'compare' ||
     pickedBonusTask === 'missing_number' ||
-    pickedBonusTask === 'fair_share'
+    pickedBonusTask === 'fair_share' ||
+    pickedBonusTask === 'add_subtract'
       ? pickedBonusTask
       : null;
   const literacyTaskType:
     | 'missing_letter'
     | 'letter_case'
     | 'hear_letter'
+    | 'vowel_consonant'
     | 'syllable_count'
     | 'word_anagram'
     | 'read_match'
@@ -847,21 +892,27 @@ export function createVisitMission(
     pickedBonusTask === 'missing_letter' ||
     pickedBonusTask === 'letter_case' ||
     pickedBonusTask === 'hear_letter' ||
+    pickedBonusTask === 'vowel_consonant' ||
     pickedBonusTask === 'syllable_count' ||
     pickedBonusTask === 'word_anagram' ||
     pickedBonusTask === 'read_match'
       ? pickedBonusTask
       : null;
+  const logicTaskType: 'odd_one_out' | null =
+    pickedBonusTask === 'odd_one_out' ? 'odd_one_out' : null;
 
   let compareChallenge: CompareChallenge | null = null;
   let missingNumberChallenge: MissingNumberChallenge | null = null;
   let fairShareChallenge: FairShareChallenge | null = null;
+  let addSubtractChallenge: AddSubtractChallenge | null = null;
   let missingLetterChallenge: MissingLetterChallenge | null = null;
   let letterCaseChallenge: LetterCaseChallenge | null = null;
   let hearLetterChallenge: HearLetterChallenge | null = null;
+  let vowelConsonantChallenge: VowelConsonantChallenge | null = null;
   let syllableCountChallenge: SyllableCountChallenge | null = null;
   let wordAnagramChallenge: WordAnagramChallenge | null = null;
   let readMatchChallenge: ReadMatchChallenge | null = null;
+  let oddOneOutChallenge: OddOneOutChallenge | null = null;
 
   const createConfiguredMissingLetter = (): MissingLetterChallenge => {
     const resolvedMaxLen =
@@ -1006,6 +1057,67 @@ export function createVisitMission(
     });
   };
 
+  const createConfiguredAddSubtract = (preferRandomTreat: boolean): AddSubtractChallenge => {
+    const resolvedOp: 'add' | 'sub' =
+      settings.addSubtract.operation === 'auto' || settings.addSubtract.operation === 'both'
+        ? rng() < 0.5
+          ? 'add'
+          : 'sub'
+        : settings.addSubtract.operation;
+    const resolvedMax =
+      settings.addSubtract.maxResult === 'auto'
+        ? difficulty === 'toddler'
+          ? 5
+          : 10
+        : settings.addSubtract.maxResult;
+    const resolvedChoices =
+      settings.addSubtract.choiceCount === 'auto'
+        ? difficulty === 'toddler'
+          ? 3
+          : 4
+        : settings.addSubtract.choiceCount;
+    return createAddSubtractChallenge(rng, {
+      operation: resolvedOp,
+      maxResult: resolvedMax,
+      showEquation: settings.addSubtract.showEquation,
+      choiceCount: resolvedChoices,
+      treatId: !preferRandomTreat && EDIBLE_TREAT_IDS.includes(treat.id) ? treat.id : undefined,
+    });
+  };
+
+  const createConfiguredVowelConsonant = (): VowelConsonantChallenge => {
+    const resolvedMode: 'letter' | 'word' =
+      settings.vowelConsonant.mode === 'auto'
+        ? rng() < 0.55
+          ? 'letter'
+          : 'word'
+        : settings.vowelConsonant.mode;
+    return createVowelConsonantChallenge(rng, {
+      mode: resolvedMode,
+      cardCount: settings.vowelConsonant.cardCount,
+      showColorHint: settings.vowelConsonant.showColorHint,
+    });
+  };
+
+  const createConfiguredOddOneOut = (): OddOneOutChallenge => {
+    const resolvedCount: 3 | 4 | 5 =
+      settings.oddOneOut.cardCount === 'auto'
+        ? difficulty === 'toddler'
+          ? 3
+          : 4
+        : settings.oddOneOut.cardCount;
+    const resolvedDiff: 'simple' | 'property' =
+      settings.oddOneOut.difficulty === 'auto'
+        ? difficulty === 'explorer' && rng() < 0.45
+          ? 'property'
+          : 'simple'
+        : settings.oddOneOut.difficulty;
+    return createOddOneOutChallenge(rng, {
+      cardCount: resolvedCount,
+      difficulty: resolvedDiff,
+    });
+  };
+
   if (mathTaskType === 'compare') {
     const resolvedMode =
       settings.compare.mode === 'auto'
@@ -1077,18 +1189,24 @@ export function createVisitMission(
       allowRemainder: settings.fairShare.allowRemainder,
       treatId: EDIBLE_TREAT_IDS.includes(treat.id) ? treat.id : undefined,
     });
+  } else if (mathTaskType === 'add_subtract') {
+    addSubtractChallenge = createConfiguredAddSubtract(false);
   } else if (literacyTaskType === 'missing_letter') {
     missingLetterChallenge = createConfiguredMissingLetter();
   } else if (literacyTaskType === 'letter_case') {
     letterCaseChallenge = createConfiguredLetterCase();
   } else if (literacyTaskType === 'hear_letter') {
     hearLetterChallenge = createConfiguredHearLetter();
+  } else if (literacyTaskType === 'vowel_consonant') {
+    vowelConsonantChallenge = createConfiguredVowelConsonant();
   } else if (literacyTaskType === 'syllable_count') {
     syllableCountChallenge = createConfiguredSyllableCount();
   } else if (literacyTaskType === 'word_anagram') {
     wordAnagramChallenge = createConfiguredWordAnagram();
   } else if (literacyTaskType === 'read_match') {
     readMatchChallenge = createConfiguredReadMatch();
+  } else if (logicTaskType === 'odd_one_out') {
+    oddOneOutChallenge = createConfiguredOddOneOut();
   }
 
   // Determine whether this visit is a Blitz visit (every Nth visit: doubled stages of one random non-recall task kind)
@@ -1102,12 +1220,15 @@ export function createVisitMission(
   if (isCompareActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('compare');
   if (isMissingNumberActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('missing_number');
   if (isFairShareActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('fair_share');
+  if (isAddSubtractActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('add_subtract');
   if (isMissingLetterActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('missing_letter');
   if (isLetterCaseActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('letter_case');
   if (isHearLetterActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('hear_letter');
+  if (isVowelConsonantActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('vowel_consonant');
   if (isSyllableCountActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('syllable_count');
   if (isWordAnagramActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('word_anagram');
   if (isReadMatchActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('read_match');
+  if (isOddOneOutActiveForDifficulty(settings, difficulty)) eligibleNonDoor.push('odd_one_out');
   if (hostPrepAllowed) eligibleNonDoor.push('host_prep');
   if (syllablesAllowed) eligibleNonDoor.push('syllables');
 
@@ -1262,18 +1383,24 @@ export function createVisitMission(
           return buildMissingNumberSlot(id);
         case 'fair_share':
           return buildFairShareSlot(id);
+        case 'add_subtract':
+          return { id, kind: 'add_subtract', addSubtractChallenge: createConfiguredAddSubtract(true) };
         case 'missing_letter':
           return { id, kind: 'missing_letter', missingLetterChallenge: createConfiguredMissingLetter() };
         case 'letter_case':
           return { id, kind: 'letter_case', letterCaseChallenge: createConfiguredLetterCase() };
         case 'hear_letter':
           return { id, kind: 'hear_letter', hearLetterChallenge: createConfiguredHearLetter() };
+        case 'vowel_consonant':
+          return { id, kind: 'vowel_consonant', vowelConsonantChallenge: createConfiguredVowelConsonant() };
         case 'syllable_count':
           return { id, kind: 'syllable_count', syllableCountChallenge: createConfiguredSyllableCount() };
         case 'word_anagram':
           return { id, kind: 'word_anagram', wordAnagramChallenge: createConfiguredWordAnagram() };
         case 'read_match':
           return { id, kind: 'read_match', readMatchChallenge: createConfiguredReadMatch() };
+        case 'odd_one_out':
+          return { id, kind: 'odd_one_out', oddOneOutChallenge: createConfiguredOddOneOut() };
         case 'host_prep':
           return buildHostPrepSlot(id);
         case 'syllables':
@@ -1379,21 +1506,27 @@ export function createVisitMission(
     const firstCompare = plan.find((s) => s.kind === 'compare')?.compareChallenge ?? null;
     const firstMissing = plan.find((s) => s.kind === 'missing_number')?.missingNumberChallenge ?? null;
     const firstFair = plan.find((s) => s.kind === 'fair_share')?.fairShareChallenge ?? null;
+    const firstAddSub = plan.find((s) => s.kind === 'add_subtract')?.addSubtractChallenge ?? null;
     const firstMissingLetter = plan.find((s) => s.kind === 'missing_letter')?.missingLetterChallenge ?? null;
     const firstLetterCase = plan.find((s) => s.kind === 'letter_case')?.letterCaseChallenge ?? null;
     const firstHearLetter = plan.find((s) => s.kind === 'hear_letter')?.hearLetterChallenge ?? null;
+    const firstVowelConsonant = plan.find((s) => s.kind === 'vowel_consonant')?.vowelConsonantChallenge ?? null;
     const firstSylCount = plan.find((s) => s.kind === 'syllable_count')?.syllableCountChallenge ?? null;
     const firstAnagram = plan.find((s) => s.kind === 'word_anagram')?.wordAnagramChallenge ?? null;
     const firstReadMatch = plan.find((s) => s.kind === 'read_match')?.readMatchChallenge ?? null;
+    const firstOddOneOut = plan.find((s) => s.kind === 'odd_one_out')?.oddOneOutChallenge ?? null;
     compareChallenge = firstCompare;
     missingNumberChallenge = firstMissing;
     fairShareChallenge = firstFair;
+    addSubtractChallenge = firstAddSub;
     missingLetterChallenge = firstMissingLetter;
     letterCaseChallenge = firstLetterCase;
     hearLetterChallenge = firstHearLetter;
+    vowelConsonantChallenge = firstVowelConsonant;
     syllableCountChallenge = firstSylCount;
     wordAnagramChallenge = firstAnagram;
     readMatchChallenge = firstReadMatch;
+    oddOneOutChallenge = firstOddOneOut;
   }
 
   // Safety guard: never generate a mission with zero active stages
@@ -1403,6 +1536,7 @@ export function createVisitMission(
     skipPackCountStep &&
     mathTaskType === null &&
     literacyTaskType === null &&
+    logicTaskType === null &&
     explorerStep4Type === null &&
     skipDoorStep
   ) {
@@ -1412,8 +1546,8 @@ export function createVisitMission(
   const firstPlanHostPrep = stagePlan?.find((s) => s.kind === 'host_prep')?.hostPrep;
   const firstPlanSyllables = stagePlan?.find((s) => s.kind === 'syllables')?.syllableChallenge;
   const firstPlanMathKind = stagePlan?.find(
-    (s): s is VisitStageSlot & { kind: 'compare' | 'missing_number' | 'fair_share' } =>
-      s.kind === 'compare' || s.kind === 'missing_number' || s.kind === 'fair_share'
+    (s): s is VisitStageSlot & { kind: 'compare' | 'missing_number' | 'fair_share' | 'add_subtract' } =>
+      s.kind === 'compare' || s.kind === 'missing_number' || s.kind === 'fair_share' || s.kind === 'add_subtract'
   )?.kind;
   const firstPlanLiteracyKind = stagePlan?.find(
     (
@@ -1423,6 +1557,7 @@ export function createVisitMission(
         | 'missing_letter'
         | 'letter_case'
         | 'hear_letter'
+        | 'vowel_consonant'
         | 'syllable_count'
         | 'word_anagram'
         | 'read_match';
@@ -1430,9 +1565,13 @@ export function createVisitMission(
       s.kind === 'missing_letter' ||
       s.kind === 'letter_case' ||
       s.kind === 'hear_letter' ||
+      s.kind === 'vowel_consonant' ||
       s.kind === 'syllable_count' ||
       s.kind === 'word_anagram' ||
       s.kind === 'read_match'
+  )?.kind;
+  const firstPlanLogicKind = stagePlan?.find(
+    (s): s is VisitStageSlot & { kind: 'odd_one_out' } => s.kind === 'odd_one_out'
   )?.kind;
 
   return {
@@ -1478,6 +1617,7 @@ export function createVisitMission(
                 compareChallenge,
                 missingNumberChallenge,
                 fairShareChallenge,
+                addSubtractChallenge,
               }
             : {}),
           ...(firstPlanLiteracyKind
@@ -1486,9 +1626,16 @@ export function createVisitMission(
                 missingLetterChallenge,
                 letterCaseChallenge,
                 hearLetterChallenge,
+                vowelConsonantChallenge,
                 syllableCountChallenge,
                 wordAnagramChallenge,
                 readMatchChallenge,
+              }
+            : {}),
+          ...(firstPlanLogicKind
+            ? {
+                logicTaskType: firstPlanLogicKind,
+                oddOneOutChallenge,
               }
             : {}),
         }
@@ -1499,6 +1646,7 @@ export function createVisitMission(
                 compareChallenge,
                 missingNumberChallenge,
                 fairShareChallenge,
+                addSubtractChallenge,
               }
             : {}),
           ...(literacyTaskType
@@ -1507,9 +1655,16 @@ export function createVisitMission(
                 missingLetterChallenge,
                 letterCaseChallenge,
                 hearLetterChallenge,
+                vowelConsonantChallenge,
                 syllableCountChallenge,
                 wordAnagramChallenge,
                 readMatchChallenge,
+              }
+            : {}),
+          ...(logicTaskType
+            ? {
+                logicTaskType,
+                oddOneOutChallenge,
               }
             : {}),
         }),

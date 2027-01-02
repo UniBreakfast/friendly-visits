@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import {isStandaloneDisplayMode} from './utils/usePWAInstall.ts';
+import {scheduleForeignBodyCleanup} from './utils/foreignNodeCleanup.ts';
 import './index.css';
 
 if (typeof window !== 'undefined' && isStandaloneDisplayMode()) {
@@ -46,3 +47,4 @@ if (typeof window !== 'undefined' && isStandaloneDisplayMode()) {
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
+scheduleForeignBodyCleanup();

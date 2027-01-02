@@ -175,10 +175,12 @@ import {
 } from './knowledge';
 import {
   EDIBLE_TREAT_IDS,
+  createAddSubtractChallenge,
   createCompareChallenge,
   createFairShareChallenge,
   createFairShareState,
   createMissingNumberChallenge,
+  evaluateAddSubtractChoice,
   evaluateCompareChoice,
   evaluateFairShare,
   evaluateMissingNumberChoice,
@@ -213,12 +215,14 @@ import {
   ANIMAL_SHORT_SYLLABLES,
   LETTER_SPECIMEN_FONTS,
   TREAT_WORD_SYLLABLES,
+  classifyUkrainianLetter,
   countUkrainianVowels,
   createHearLetterChallenge,
   createLetterCaseChallenge,
   createMissingLetterChallenge,
   createReadMatchChallenge,
   createSyllableCountChallenge,
+  createVowelConsonantChallenge,
   createWordAnagramChallenge,
   evaluateHearLetterChoice,
   evaluateLetterCasePairMatch,
@@ -226,10 +230,22 @@ import {
   evaluateMissingLetterChoice,
   evaluateReadMatchChoice,
   evaluateSyllableCountAnswer,
+  evaluateVowelConsonantPlacement,
   evaluateWordAnagramTap,
   getAllSingleAlphabetWords,
   getSpecimenFontClass,
 } from './literacyTasks';
+import {
+  ODD_ONE_OUT_CATEGORIES,
+  createOddOneOutChallenge,
+  evaluateOddOneOutChoice,
+} from './logicTasks';
+import {
+  APP_OWNED_ATTR,
+  FOREIGN_CLEANUP_DELAY_MS,
+  isAppOwnedBodyElement,
+  removeForeignBodyElements,
+} from '../utils/foreignNodeCleanup';
 
 test('Ukrainian alphabet contains all 33 standard letters including Ґ, Є, І, Ї', () => {
   assert.equal(UKRAINIAN_ALPHABET.length, 33);
@@ -2564,6 +2580,9 @@ test('taskSettings normalizes invalid bounds, persists across resetProgress, and
     missingLetter: { enabled: false },
     letterCase: { enabled: false },
     hearLetter: { enabled: false },
+    addSubtract: { enabled: false },
+    vowelConsonant: { enabled: false },
+    oddOneOut: { enabled: false },
     door: { knocksEnabled: false, numberMatchEnabled: false, numberChoiceCount: 1 },
   });
 
@@ -2969,6 +2988,9 @@ test('createVisitMission supports running B1, B2, and B3 solo and normalizes mat
     s.missingLetter.enabled = false;
     s.letterCase.enabled = false;
     s.hearLetter.enabled = false;
+    s.addSubtract.enabled = false;
+    s.vowelConsonant.enabled = false;
+    s.oddOneOut.enabled = false;
     return s;
   };
 
@@ -3119,6 +3141,9 @@ test('stagesPerVisit creates randomized stagePlan keeping door last and preventi
     s.missingLetter.enabled = false;
     s.letterCase.enabled = false;
     s.hearLetter.enabled = false;
+    s.addSubtract.enabled = false;
+    s.vowelConsonant.enabled = false;
+    s.oddOneOut.enabled = false;
     return s;
   };
 
@@ -3444,6 +3469,9 @@ test('createVisitMission supports running A3, A6, and A7 solo and normalizes lit
     s.missingLetter.enabled = false;
     s.letterCase.enabled = false;
     s.hearLetter.enabled = false;
+    s.addSubtract.enabled = false;
+    s.vowelConsonant.enabled = false;
+    s.oddOneOut.enabled = false;
     return s;
   };
 
@@ -3707,6 +3735,9 @@ test('createVisitMission supports running A1, A2, and A9 solo and normalizes the
     s.missingLetter.enabled = false;
     s.letterCase.enabled = false;
     s.hearLetter.enabled = false;
+    s.addSubtract.enabled = false;
+    s.vowelConsonant.enabled = false;
+    s.oddOneOut.enabled = false;
     return s;
   };
 
@@ -4891,4 +4922,244 @@ test('disableAllTasksExceptDoorKnocks leaves only door knocks active and enableA
   assert.equal(restored.door.strictKnockCount, true);
   assert.equal(restored.door.numberChoiceCount, 5);
 });
+
+test('A5 vowelConsonant classifies letters, excludes Ь and И in word mode, and evaluates placements', () => {
+  assert.equal(classifyUkrainianLetter('А'), 'vowel');
+  assert.equal(classifyUkrainianLetter('Ї'), 'vowel');
+  assert.equal(classifyUkrainianLetter('Б'), 'consonant');
+  assert.equal(classifyUkrainianLetter('Щ'), 'consonant');
+  assert.equal(classifyUkrainianLetter('Ь'), null);
+
+  for (const cardCount of [4, 6, 8] as const) {
+    const chLetter = createVowelConsonantChallenge(() => 0.37, {
+      mode: 'letter',
+      cardCount,
+      showColorHint: true,
+    });
+    assert.equal(chLetter.cards.length, cardCount);
+    assert.equal(chLetter.cards.filter((c) => c.kind === 'vowel').length, cardCount / 2);
+    assert.equal(chLetter.cards.filter((c) => c.kind === 'consonant').length, cardCount / 2);
+    assert.equal(chLetter.cards.some((c) => c.letter === 'Ь'), false);
+
+    const chWord = createVowelConsonantChallenge(() => 0.42, {
+      mode: 'word',
+      cardCount,
+      showColorHint: false,
+    });
+    assert.equal(chWord.cards.length, cardCount);
+    assert.equal(chWord.cards.some((c) => c.letter === 'Ь' || c.letter === 'И'), false);
+    for (const card of chWord.cards) {
+      assert.ok(card.imageUrl);
+      assert.ok(card.label.toLocaleUpperCase('uk').startsWith(card.letter));
+    }
+  }
+
+  const ch = createVowelConsonantChallenge(() => 0.25, {
+    mode: 'letter',
+    cardCount: 4,
+    showColorHint: true,
+  });
+  let sorted: string[] = [];
+  for (let i = 0; i < ch.cards.length; i++) {
+    const card = ch.cards[i]!;
+    const wrongBasket = card.kind === 'vowel' ? 'consonant' : 'vowel';
+    const badRes = evaluateVowelConsonantPlacement(ch, card.id, wrongBasket, sorted);
+    assert.equal(badRes.correct, false);
+    assert.equal(badRes.allDone, false);
+    assert.deepEqual(badRes.nextSortedIds, sorted);
+
+    const goodRes = evaluateVowelConsonantPlacement(ch, card.id, card.kind, sorted);
+    assert.equal(goodRes.correct, true);
+    assert.equal(goodRes.allDone, i === ch.cards.length - 1);
+    sorted = goodRes.nextSortedIds;
+  }
+});
+
+test('B4 addSubtract generates valid addition/subtraction challenges and evaluates answers', () => {
+  const addCh = createAddSubtractChallenge(() => 0.6, {
+    operation: 'add',
+    maxResult: 8,
+    showEquation: true,
+    choiceCount: 5,
+  });
+  assert.equal(addCh.operation, 'add');
+  assert.equal(addCh.firstCount + addCh.secondCount, addCh.answer);
+  assert.ok(addCh.answer >= 2 && addCh.answer <= 8);
+  assert.equal(addCh.choices.length, 5);
+  assert.equal(new Set(addCh.choices).size, 5);
+  assert.ok(addCh.choices.includes(addCh.answer));
+  assert.equal(evaluateAddSubtractChoice(addCh, addCh.answer).correct, true);
+  assert.equal(evaluateAddSubtractChoice(addCh, addCh.answer + 10).correct, false);
+
+  const subCh = createAddSubtractChallenge(() => 0.4, {
+    operation: 'sub',
+    maxResult: 6,
+    showEquation: false,
+    choiceCount: 4,
+  });
+  assert.equal(subCh.operation, 'sub');
+  assert.equal(subCh.firstCount - subCh.secondCount, subCh.answer);
+  assert.ok(subCh.answer >= 1 && subCh.firstCount <= 6);
+  assert.equal(subCh.choices.length, 4);
+  assert.ok(subCh.choices.includes(subCh.answer));
+  assert.equal(evaluateAddSubtractChoice(subCh, subCh.answer).correct, true);
+  assert.equal(evaluateAddSubtractChoice(subCh, 0).correct, false);
+});
+
+test('V1 oddOneOut uses only existing alphabet illustrations and evaluates choices', () => {
+  const allWords = new Set<string>();
+  for (const entry of UKRAINIAN_ALPHABET) {
+    for (const v of getLetterVariants(entry)) {
+      allWords.add(v.word);
+    }
+  }
+
+  for (const cat of ODD_ONE_OUT_CATEGORIES) {
+    for (const word of [...cat.groupWords, ...cat.intruderWords]) {
+      assert.ok(allWords.has(word), `Word "${word}" in category "${cat.id}" missing from UKRAINIAN_ALPHABET`);
+    }
+  }
+
+  for (const difficulty of ['simple', 'property'] as const) {
+    for (const cardCount of [3, 4, 5] as const) {
+      const ch = createOddOneOutChallenge(() => 0.35, { cardCount, difficulty });
+      assert.equal(ch.difficulty, difficulty);
+      assert.equal(ch.cards.length, cardCount);
+      assert.equal(ch.cards.filter((c) => c.isOdd).length, 1);
+      const oddCard = ch.cards.find((c) => c.isOdd)!;
+      const regularCard = ch.cards.find((c) => !c.isOdd)!;
+      assert.equal(evaluateOddOneOutChoice(ch, oddCard.id).correct, true);
+      assert.equal(evaluateOddOneOutChoice(ch, regularCard.id).correct, false);
+    }
+  }
+});
+
+test('createVisitMission supports running A5, B4, and V1 solo and normalizes their settings', () => {
+  const b4Only = disableAllTasksExceptDoorKnocks(createDefaultTaskSettings());
+  b4Only.door.knocksEnabled = false;
+  b4Only.addSubtract.enabled = true;
+  b4Only.addSubtract.availability = 'always';
+  b4Only.addSubtract.operation = 'sub';
+  b4Only.addSubtract.maxResult = 7;
+  b4Only.addSubtract.choiceCount = 5;
+  b4Only.addSubtract.showEquation = false;
+
+  const mB4 = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.4, 0, 0, [], b4Only);
+  assert.equal(mB4.skipLetterStep, true);
+  assert.equal(mB4.skipPackCountStep, true);
+  assert.equal(mB4.skipDoorStep, true);
+  assert.equal(mB4.mathTaskType, 'add_subtract');
+  assert.ok(mB4.addSubtractChallenge);
+  assert.equal(mB4.addSubtractChallenge.operation, 'sub');
+  assert.equal(mB4.addSubtractChallenge.choices.length, 5);
+  assert.equal(mB4.addSubtractChallenge.showEquation, false);
+
+  const a5Only = disableAllTasksExceptDoorKnocks(createDefaultTaskSettings());
+  a5Only.door.knocksEnabled = false;
+  a5Only.vowelConsonant.enabled = true;
+  a5Only.vowelConsonant.availability = 'always';
+  a5Only.vowelConsonant.mode = 'word';
+  a5Only.vowelConsonant.cardCount = 8;
+  a5Only.vowelConsonant.showColorHint = false;
+
+  const mA5 = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.3, 0, 0, [], a5Only);
+  assert.equal(mA5.literacyTaskType, 'vowel_consonant');
+  assert.ok(mA5.vowelConsonantChallenge);
+  assert.equal(mA5.vowelConsonantChallenge.mode, 'word');
+  assert.equal(mA5.vowelConsonantChallenge.cards.length, 8);
+  assert.equal(mA5.vowelConsonantChallenge.showColorHint, false);
+
+  const v1Only = disableAllTasksExceptDoorKnocks(createDefaultTaskSettings());
+  v1Only.door.knocksEnabled = false;
+  v1Only.oddOneOut.enabled = true;
+  v1Only.oddOneOut.availability = 'always';
+  v1Only.oddOneOut.cardCount = 5;
+  v1Only.oddOneOut.difficulty = 'property';
+
+  const mV1 = createVisitMission('bunny', 'bear', 'toddler', 0, () => 0.5, 0, 0, [], v1Only);
+  assert.equal(mV1.logicTaskType, 'odd_one_out');
+  assert.ok(mV1.oddOneOutChallenge);
+  assert.equal(mV1.oddOneOutChallenge.cards.length, 5);
+  assert.equal(mV1.oddOneOutChallenge.difficulty, 'property');
+
+  const normalized = normalizeTaskSettings({
+    addSubtract: { operation: 'bad', maxResult: 99, choiceCount: 2, showEquation: 'yes' },
+    vowelConsonant: { mode: 'bad', cardCount: 7, showColorHint: 'no' },
+    oddOneOut: { cardCount: 9, difficulty: 'bad' },
+  });
+  assert.equal(normalized.addSubtract.operation, 'auto');
+  assert.equal(normalized.addSubtract.maxResult, 'auto');
+  assert.equal(normalized.addSubtract.choiceCount, 'auto');
+  assert.equal(normalized.addSubtract.showEquation, true);
+  assert.equal(normalized.vowelConsonant.mode, 'auto');
+  assert.equal(normalized.vowelConsonant.cardCount, 6);
+  assert.equal(normalized.vowelConsonant.showColorHint, true);
+  assert.equal(normalized.oddOneOut.cardCount, 'auto');
+  assert.equal(normalized.oddOneOut.difficulty, 'auto');
+});
+
+test('foreignNodeCleanup preserves #root, app-owned portals, and same-origin scripts while removing foreign elements', () => {
+  assert.equal(FOREIGN_CLEANUP_DELAY_MS, 20_000);
+
+  const makeEl = (tagName: string, id = '', attrs: Record<string, string> = {}) => {
+    let removed = false;
+    return {
+      tagName,
+      id,
+      getAttribute: (name: string) => attrs[name] ?? null,
+      remove: () => {
+        removed = true;
+      },
+      wasRemoved: () => removed,
+    };
+  };
+
+  const origin = 'https://example.org';
+  const rootEl = makeEl('DIV', 'root');
+  const storyPortal = makeEl('DIV', '', { [APP_OWNED_ATTR]: 'true' });
+  const zoomPortal = makeEl('DIV', '', { [APP_OWNED_ATTR]: 'true' });
+  const appModuleScript = makeEl('SCRIPT', '', { src: '/assets/index-abc.js' });
+  const sameOriginScript = makeEl('SCRIPT', '', { src: 'https://example.org/app.js' });
+  const pwaScript = makeEl('SCRIPT', 'vite-plugin-pwa:register-sw', { src: '/registerSW.js' });
+
+  const adBanner = makeEl('DIV', 'host-ad-banner');
+  const adIframe = makeEl('IFRAME', '', { src: 'https://ads.example.net/frame' });
+  const adStyle = makeEl('STYLE');
+  const adCrossOriginScript = makeEl('SCRIPT', '', { src: 'https://ads.example.net/script.js' });
+  const adProtoRelativeScript = makeEl('SCRIPT', '', { src: '//ads.example.net/script.js' });
+  const adInlineScript = makeEl('SCRIPT');
+
+  const children = [
+    rootEl,
+    storyPortal,
+    zoomPortal,
+    appModuleScript,
+    sameOriginScript,
+    pwaScript,
+    adBanner,
+    adIframe,
+    adStyle,
+    adCrossOriginScript,
+    adProtoRelativeScript,
+    adInlineScript,
+  ];
+
+  assert.equal(isAppOwnedBodyElement(rootEl, origin), true);
+  assert.equal(isAppOwnedBodyElement(storyPortal, origin), true);
+  assert.equal(isAppOwnedBodyElement(appModuleScript, origin), true);
+  assert.equal(isAppOwnedBodyElement(adBanner, origin), false);
+  assert.equal(isAppOwnedBodyElement(adProtoRelativeScript, origin), false);
+  assert.equal(isAppOwnedBodyElement(adInlineScript, origin), false);
+
+  const removedCount = removeForeignBodyElements({ children }, origin);
+  assert.equal(removedCount, 6);
+
+  for (const keep of [rootEl, storyPortal, zoomPortal, appModuleScript, sameOriginScript, pwaScript]) {
+    assert.equal(keep.wasRemoved(), false);
+  }
+  for (const drop of [adBanner, adIframe, adStyle, adCrossOriginScript, adProtoRelativeScript, adInlineScript]) {
+    assert.equal(drop.wasRemoved(), true);
+  }
+});
+
 

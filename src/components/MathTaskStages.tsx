@@ -3,6 +3,7 @@ import { ArrowRight, Check, Clock, Minus, Volume2 } from 'lucide-react';
 import { getAnimalById, getTreatById } from '../game/data';
 import { formatUkrainianPlural, splitIntoBalancedRows } from '../game/engine';
 import {
+  AddSubtractChallenge,
   CompareChallenge,
   CompareChoice,
   FairShareChallenge,
@@ -667,3 +668,244 @@ export function FairShareStage({
     </section>
   );
 }
+
+/* ============================================================================
+ * B4. «Додавання та віднімання на смаколиках»
+ * ============================================================================ */
+
+interface AddSubtractStageProps extends CommonStageProps {
+  guestAnimal: ReturnType<typeof getAnimalById>;
+  challenge: AddSubtractChallenge;
+  onChoose: (num: number) => void;
+}
+
+export function AddSubtractStage({
+  guestAnimal,
+  challenge,
+  done,
+  feedback,
+  feedbackTone,
+  wiggleKey,
+  onChoose,
+  onNext,
+}: AddSubtractStageProps) {
+  const treat = getTreatById(challenge.treatId);
+  const isAdd = challenge.operation === 'add';
+  const symbol = isAdd ? '+' : '−';
+
+  const storyText = isAdd
+    ? `Було ${formatUkrainianPlural(challenge.firstCount, treat.plurals)}, ${guestAnimal.shortName} приносить ще ${formatUkrainianPlural(challenge.secondCount, treat.plurals)}. Скільки стало разом?`
+    : `Було ${formatUkrainianPlural(challenge.firstCount, treat.plurals)}, з’їли ${formatUkrainianPlural(challenge.secondCount, treat.plurals)}. Скільки залишилося?`;
+
+  const firstRows = splitIntoBalancedRows(
+    Array.from({ length: challenge.firstCount }, (_, idx) => idx),
+    4
+  );
+  const secondRows = splitIntoBalancedRows(
+    Array.from({ length: challenge.secondCount }, (_, idx) => idx),
+    4
+  );
+
+  return (
+    <section
+      data-testid="add-subtract-stage"
+      data-operation={challenge.operation}
+      className="rounded-3xl bg-[#FFF9EE] border-3 border-[#3B281E]/25 p-5 sm:p-7 shadow-md animate-hop-in flex flex-col items-center text-center gap-5"
+    >
+      <div className="flex items-center gap-4 max-w-2xl">
+        <AnimalPortrait animal={guestAnimal} className="w-16 h-16 sm:w-20 sm:h-20 shrink-0" />
+        <div className="text-left">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#3B281E]">
+            {isAdd ? 'Скільки стало разом?' : 'Скільки залишилося?'}
+          </h2>
+          <p className="text-sm sm:text-base font-bold text-[#5D473A] leading-snug">
+            {storyText}
+          </p>
+        </div>
+      </div>
+
+      {/* Visual treats board */}
+      <div className="w-full max-w-2xl rounded-3xl bg-white border-3 border-[#3B281E]/18 px-4 py-5 flex flex-col items-center gap-4 shadow-xs">
+        {isAdd ? (
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-5">
+            <div
+              data-testid="add-sub-group-first"
+              className="flex flex-col items-center justify-center gap-1.5 min-h-[4.5rem] px-3 py-2 rounded-2xl bg-[#FFFDF8] border-2 border-[#3B281E]/12"
+            >
+              {firstRows.map((row, rIdx) => (
+                <div key={rIdx} className="flex items-center justify-center gap-1.5">
+                  {row.map((idx) => (
+                    <TreatSvg
+                      key={idx}
+                      visual={challenge.treatId}
+                      className="w-10 h-10 sm:w-12 sm:h-12"
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="w-11 h-11 rounded-full bg-[#EEF6E6] border-2 border-[#2D6A4F]/55 flex items-center justify-center font-display text-3xl font-bold text-[#2D6A4F] shrink-0"
+            >
+              +
+            </span>
+
+            <div
+              data-testid="add-sub-group-second"
+              className="flex flex-col items-center justify-center gap-1.5 min-h-[4.5rem] px-3 py-2 rounded-2xl bg-[#F4FAEE] border-2 border-[#2D6A4F]/25"
+            >
+              {secondRows.map((row, rIdx) => (
+                <div key={rIdx} className="flex items-center justify-center gap-1.5">
+                  {row.map((idx) => (
+                    <TreatSvg
+                      key={idx}
+                      visual={challenge.treatId}
+                      className="w-10 h-10 sm:w-12 sm:h-12"
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div
+            data-testid="add-sub-group-sub"
+            className="flex flex-col items-center justify-center gap-2"
+          >
+            {splitIntoBalancedRows(
+              Array.from({ length: challenge.firstCount }, (_, idx) => idx),
+              5
+            ).map((row, rIdx) => (
+              <div key={rIdx} className="flex items-center justify-center gap-2">
+                {row.map((idx) => {
+                  const isRemoved = idx >= challenge.answer;
+                  return (
+                    <div
+                      key={idx}
+                      data-removed={isRemoved ? 'true' : 'false'}
+                      className={`relative flex items-center justify-center p-1 rounded-xl transition-opacity ${
+                        isRemoved ? 'opacity-45 bg-[#FCEEE9]' : ''
+                      }`}
+                    >
+                      <TreatSvg
+                        visual={challenge.treatId}
+                        className="w-11 h-11 sm:w-12 sm:h-12"
+                      />
+                      {isRemoved && (
+                        <svg
+                          viewBox="0 0 40 40"
+                          aria-hidden="true"
+                          className="absolute inset-0 w-full h-full pointer-events-none"
+                        >
+                          <line
+                            x1="7"
+                            y1="33"
+                            x2="33"
+                            y2="7"
+                            stroke="#C94A38"
+                            strokeWidth="4"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {challenge.showEquation && (
+          <div
+            data-testid="add-sub-equation"
+            className="flex items-center justify-center gap-2.5 sm:gap-3 font-display text-3xl sm:text-4xl font-bold text-[#3B281E] tabular-nums"
+          >
+            <span>{challenge.firstCount}</span>
+            <span className={isAdd ? 'text-[#2D6A4F]' : 'text-[#C94A38]'}>{symbol}</span>
+            <span>{challenge.secondCount}</span>
+            <span className="text-[#7A6454]">=</span>
+            <span
+              className={`inline-flex items-center justify-center min-w-[2.75rem] h-11 sm:h-12 px-2 rounded-xl border-3 ${
+                done
+                  ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#2D6A4F]'
+                  : 'bg-[#FDF4E3] border-dashed border-[#E9961A] text-[#C97B1A]'
+              }`}
+            >
+              {done ? challenge.answer : '?'}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <TaskChoiceDivider />
+
+      <BalancedChoiceGrid
+        items={challenge.choices}
+        getKey={(num) => num}
+        gapClass="gap-3 sm:gap-4"
+        renderItem={(num) => {
+          const isCorrect = done && num === challenge.answer;
+          const isWiggling = wiggleKey === `addsub-${num}`;
+          return (
+            <button
+              type="button"
+              disabled={done}
+              data-testid={`add-sub-choice-${num}`}
+              onClick={() => onChoose(num)}
+              className={`w-18 h-18 sm:w-20 sm:h-20 rounded-2xl border-3 border-b-5 font-display text-3xl sm:text-4xl font-bold tabular-nums transition-transform cursor-pointer disabled:cursor-default ${
+                isCorrect
+                  ? 'bg-[#EEF6E6] border-[#2D6A4F] text-[#2D6A4F] scale-105'
+                  : isWiggling
+                    ? 'bg-[#FCEEE9] border-[#D95D39] text-[#B43D1E] animate-wiggle-soft'
+                    : done
+                      ? 'bg-white border-[#3B281E]/18 text-[#8A7567] opacity-60'
+                      : 'bg-white hover:bg-[#FDF4E3] border-[#3B281E]/25 text-[#3B281E] hover:-translate-y-0.5 active:translate-y-0.5'
+              }`}
+            >
+              {num}
+            </button>
+          );
+        }}
+      />
+
+      {!done && (
+        <button
+          type="button"
+          onClick={() => soundEngine.speakUk([challenge.spokenPrompt])}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white hover:bg-[#F7EFE0] border-2 border-[#3B281E]/20 text-[#3B281E] font-extrabold text-sm cursor-pointer"
+        >
+          <Volume2 className="w-4 h-4 text-[#2D6A4F]" />
+          <span>Послухати ще раз</span>
+        </button>
+      )}
+
+      {feedback && (
+        <p
+          role="status"
+          className={`text-base sm:text-lg font-extrabold ${
+            feedbackTone === 'good' ? 'text-[#2D6A4F]' : 'text-[#C9502A]'
+          }`}
+        >
+          {feedback}
+        </p>
+      )}
+
+      {done && (
+        <button
+          type="button"
+          data-testid="visit-next-stage-btn"
+          onClick={onNext}
+          aria-label="Перейти до наступного етапу"
+          className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#2D6A4F] hover:bg-[#23563F] text-white font-display font-bold text-2xl border-b-4 border-[#1B4332] shadow-md transition-transform hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer animate-hop-in"
+        >
+          <span>Далі</span>
+          <ArrowRight className="w-6 h-6" />
+        </button>
+      )}
+    </section>
+  );
+}
+
